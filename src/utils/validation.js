@@ -92,3 +92,65 @@ export const isValidAsset = (asset) =>
   HEX_COLOR.test(asset.color) &&
   isOptional(asset.ratio, (ratio) => asset.type === 'stock' && isPositive(ratio)) &&
   isOptional(asset.localSymbol, isText)
+
+// A credit card (cards.json): its limit is in pesos and `last4` (optional) are the last
+// four digits of its number, the only part of it that is ever kept. `closingDay` and
+// `dueDay` are the usual days of the month, and `statements` the real dates of the
+// statements that have them loaded, one per month at most.
+const isDayOfMonth = (day) => Number.isInteger(day) && day >= 1 && day <= 31
+
+// A day that exists: JavaScript reads 31/11 as 01/12, so it has to come back the same.
+const isDay = (date) => {
+  if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return false
+  const parsed = new Date(`${date}T00:00:00Z`)
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date
+}
+
+// The real dates of one statement of a card: `month` ('YYYY-MM') names it, `closing` is the
+// day it closes (in that month, or a few days into the one before or after) and `due` the
+// day it is paid, after it closes. They can be in the future: the bank announces them.
+const isStatement = (statement) =>
+  typeof statement?.month === 'string' &&
+  /^\d{4}-(0[1-9]|1[0-2])$/.test(statement.month) &&
+  isDay(statement.closing) &&
+  isDay(statement.due) &&
+  statement.due > statement.closing &&
+  Math.abs(monthsBetween(statement.month, statement.closing.slice(0, 7))) <= 1
+
+const monthsBetween = (from, to) => {
+  const index = (month) => Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7))
+  return index(to) - index(from)
+}
+
+const isStatementList = (statements) =>
+  Array.isArray(statements) &&
+  statements.every(isStatement) &&
+  new Set(statements.map((statement) => statement.month)).size === statements.length
+
+export const isValidCard = (card) =>
+  isText(card.id) &&
+  isText(card.name) &&
+  isPositive(card.limit) &&
+  HEX_COLOR.test(card.color) &&
+  isOptional(card.last4, (last4) => typeof last4 === 'string' && /^\d{4}$/.test(last4)) &&
+  isOptional(card.closingDay, isDayOfMonth) &&
+  isOptional(card.dueDay, isDayOfMonth) &&
+  isOptional(card.statements, isStatementList) &&
+  // The day it closes and the day it is paid go together.
+  (card.closingDay === undefined) === (card.dueDay === undefined)
+
+const MAX_INSTALLMENTS = 120
+
+// An expense made with a card (card-expenses.json): the whole `amount`, in pesos, paid in
+// `installments` monthly ones (1 is a single payment). Dated by day, never in the future.
+export const isValidCardExpense = (expense, today = localDay()) =>
+  isText(expense.id) &&
+  isText(expense.cardId) &&
+  typeof expense.date === 'string' &&
+  expense.date.length === 10 &&
+  isValidDate(expense.date, today) &&
+  isText(expense.description) &&
+  isPositive(expense.amount) &&
+  Number.isInteger(expense.installments) &&
+  expense.installments >= 1 &&
+  expense.installments <= MAX_INSTALLMENTS

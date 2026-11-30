@@ -1274,3 +1274,315 @@ tbody tr:hover {
   text-align: center;
   color: var(--muted);
 }
+
+/* Credit cards screen (/credit-card) */
+
+.nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.nav-link:hover {
+  color: var(--text);
+}
+
+/* The summary next to the total: the same box as the gain, without the gain's colors. */
+.gain-card--neutral {
+  border-color: var(--border);
+  box-shadow: none;
+}
+
+.gain-card--neutral strong {
+  color: var(--text);
+}
+
+/* The cards go first and take the narrow column. */
+@media (min-width: 900px) {
+  .charts--cards {
+    grid-template-columns: minmax(360px, 1fr) 1.6fr;
+  }
+}
+
+.cards-panel__top {
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
+}
+
+.cards-panel__stats {
+  margin-top: 16px;
+}
+
+.cards-panel__empty .card-face {
+  max-width: 380px;
+  margin: 0 auto;
+}
+
+.card-stack {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* A card, in its own color. The text is dark: the palette is all light tones. */
+.card-face {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 100%;
+  max-width: 380px;
+  aspect-ratio: 1.586;
+  padding: 16px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--card-color), color-mix(in srgb, var(--card-color) 62%, #1c1c24));
+  color: #111;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+}
+
+.card-face__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+.card-face__name {
+  overflow: hidden;
+  font-size: clamp(18px, 2vw, 24px);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The frame where the next card goes. */
+.card-face--empty {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: none;
+  border: 2px dashed var(--border);
+  box-shadow: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.card-face--empty:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+/* The edge of the cards behind the one on top. */
+.card-stack__peek {
+  width: 88%;
+  max-width: 334px;
+  height: 12px;
+  border-radius: 0 0 12px 12px;
+  background: color-mix(in srgb, var(--card-color) 72%, #000);
+}
+
+.card-stack__peek + .card-stack__peek {
+  width: 76%;
+  max-width: 288px;
+}
+
+.card-stack__toggle {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-top: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.card-stack__toggle:hover {
+  border-color: var(--accent);
+}
+
+/* How much of the limit is in use: it fills from the bottom. */
+.limit-meter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  width: 104px;
+  padding: 10px 8px;
+  background: var(--surface-2);
+  border-radius: 12px;
+  text-align: center;
+}
+
+.limit-meter .label {
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.limit-meter strong {
+  font-size: 14px;
+}
+
+.limit-meter__track {
+  display: flex;
+  align-items: flex-end;
+  flex: 1;
+  width: 100%;
+  min-height: 90px;
+  margin-top: 8px;
+  overflow: hidden;
+  background: var(--border);
+  border-radius: 8px;
+}
+
+.limit-meter__track span {
+  width: 100%;
+  background: linear-gradient(180deg, #c084fc, var(--accent-2));
+}
+
+.limit-meter__track.is-full span,
+.card-list__bar.is-full span {
+  background: var(--down);
+}
+
+/* Every card, unfolded. */
+.card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card-list__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.card-list__item.is-selected {
+  border-color: var(--accent);
+}
+
+.card-list__main {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 10px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.card-list__chip {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 22px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--card-color, var(--border));
+}
+
+.card-list__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-list__amounts {
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.card-list__bar {
+  grid-column: 1 / -1;
+  height: 4px;
+  overflow: hidden;
+  background: var(--border);
+  border-radius: 2px;
+}
+
+.card-list__bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent-2);
+}
+
+.card-list .card-face--empty {
+  max-width: none;
+  aspect-ratio: auto;
+  padding: 14px;
+}
+
+.chart-tooltip--stacked {
+  display: grid;
+  gap: 2px;
+}
+
+/* A tab per card: with many of them they take a second row. */
+.tabs--wrap {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+.expenses__actions {
+  justify-content: flex-end;
+}
+
+/* The whole palette in place, inside a form. */
+.color-picker--inline {
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 6px 4px;
+}
+
+/* The form's own styles for labels and inputs don't apply to the swatches. */
+.modal__form .color-picker__custom {
+  display: block;
+}
+
+.modal__form .color-picker__custom input {
+  padding: 0;
+  border: none;
+}
+
+/* The real dates of a statement, in the card form. */
+.statement {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 4px;
+}
+
+.statement__reset {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}

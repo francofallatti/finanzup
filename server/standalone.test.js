@@ -114,9 +114,41 @@ describe('standalone server', () => {
     expect((await fetch(`${url}/api/transactions`)).status).toBe(500)
   })
 
+  it('keeps credit cards and their expenses, but does not delete a card that has expenses', async () => {
+    const card = { id: 'c1', name: 'Visa', limit: 1000, color: '#60a5fa' }
+    const expense = { id: 'e1', cardId: 'c1', date: '2026-01-06', description: 'Super', amount: 300, installments: 3 }
+    expect(await get('/api/cards')).toEqual([])
+    expect(await get('/api/card-expenses')).toEqual([])
+
+    expect((await send('/api/cards', 'POST', card)).status).toBe(201)
+    expect((await send('/api/cards', 'POST', card)).status).toBe(409)
+    expect((await send('/api/card-expenses', 'POST', { ...expense, installments: 0 })).status).toBe(400)
+    expect((await send('/api/card-expenses', 'POST', expense)).status).toBe(201)
+    expect((await send('/api/cards', 'PATCH', { id: 'c1', changes: { limit: 2000, last4: '1234' } })).status).toBe(200)
+    expect((await send('/api/cards', 'PATCH', { id: 'c1', changes: { closingDay: 25 } })).status).toBe(400)
+    expect((await send('/api/cards', 'PATCH', { id: 'c1', changes: { closingDay: 25, dueDay: 5 } })).status).toBe(200)
+    const statements = [{ month: '2026-01', closing: '2026-01-29', due: '2026-02-09' }]
+    expect((await send('/api/cards', 'PATCH', { id: 'c1', changes: { statements } })).status).toBe(200)
+    expect((await send('/api/cards', 'PATCH', { id: 'c1', changes: { statements: [{ month: '2026-01' }] } })).status).toBe(400)
+    expect(
+      (await send('/api/cards', 'PATCH', { id: 'c1', changes: { closingDay: null, dueDay: null, statements: null } }))
+        .status,
+    ).toBe(200)
+    expect((await send('/api/card-expenses', 'PATCH', { id: 'e1', changes: { amount: 600 } })).status).toBe(200)
+    expect(JSON.parse(fs.readFileSync(dataFile('cards.json'), 'utf8'))).toEqual([{ ...card, limit: 2000, last4: '1234' }])
+
+    expect((await send('/api/cards', 'DELETE', { ids: ['c1'] })).status).toBe(409)
+    expect((await send('/api/card-expenses', 'DELETE', { ids: ['e1'] })).status).toBe(200)
+    expect((await send('/api/cards', 'DELETE', { ids: ['c1'] })).status).toBe(200)
+    expect(await get('/api/cards')).toEqual([])
+    // The portfolio's documents are untouched.
+    expect(await get('/api/transactions')).toEqual([])
+  })
+
   it('serves the built app, and nothing else', async () => {
     const home = await fetch(`${url}/`)
 
+    expect(await (await fetch(`${url}/credit-card`)).text()).toBe('<p>app</p>')
     expect(await home.text()).toBe('<p>app</p>')
     expect(home.headers.get('content-type')).toBe('text/html; charset=utf-8')
     expect((await fetch(`${url}/missing.js`)).status).toBe(404)

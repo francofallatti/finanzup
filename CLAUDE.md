@@ -1,6 +1,6 @@
 # Portfolio Tracker
 
-Dashboard personal para seguir un portfolio de cripto y acciones. Proyecto 100% vibe-coded: Claude decide e implementa; el usuario dice qué quiere y revisa el resultado en el navegador.
+Dashboard personal para seguir un portfolio de cripto y acciones. Tiene una segunda pantalla, en `/credit-card`, para las tarjetas de crédito (ver "Tarjetas de crédito"). Proyecto 100% vibe-coded: Claude decide e implementa; el usuario dice qué quiere y revisa el resultado en el navegador.
 
 ## Cómo trabajar acá
 
@@ -17,7 +17,7 @@ Dashboard personal para seguir un portfolio de cripto y acciones. Proyecto 100% 
 - `npm run dev`: dev server en http://localhost:5173, sobre los datos de `src/data/`.
 - `npm run build`: build de producción (la app sola: sin el servidor local no carga datos).
 - `npm run build:exe`: arma `dist-exe/PortfolioTracker.exe`, la app en un solo archivo que corre sin Node (ver "Ejecutable"). Necesita Bun instalado.
-- `npm test`: tests con Vitest (`vitest run`). Cubren `utils/portfolio.js` y `utils/history.js`, de donde sale toda la plata, `utils/validation.js`, que decide qué se puede guardar, y el servidor local (`server/standalone.test.js`, contra una carpeta temporal). Los componentes no tienen tests.
+- `npm test`: tests con Vitest (`vitest run`). Cubren `utils/portfolio.js` y `utils/history.js`, de donde sale toda la plata, `utils/cards.js` (lo mismo para las tarjetas), `utils/validation.js`, que decide qué se puede guardar, y el servidor local (`server/standalone.test.js`, contra una carpeta temporal). Los componentes no tienen tests.
 - `npm run restore -- <backup.csv>`: restaura un backup sin abrir la app (ver "Backup"). Es la salida cuando un JSON roto no la deja cargar.
 - `npm run lint`: ESLint 9 (`eslint.config.js`): recomendadas de JS más las reglas de hooks de React (`rules-of-hooks` es error, `exhaustive-deps` es aviso).
 
@@ -33,7 +33,9 @@ React 18 + Vite 8, JavaScript (sin TypeScript), Recharts 3 para gráficos, lucid
 
 ```
 src/
-  App.jsx            estado principal y composición de la página
+  main.jsx           elige la pantalla según la dirección y carga sus datos
+  App.jsx            el portfolio (`/`): estado principal y composición de la página
+  CreditCardsApp.jsx las tarjetas de crédito (`/credit-card`): lo mismo para esa pantalla
   components/        PortfolioHeader, LiveStatus, HistoryChart, AllocationChart, AssetsTable,
                      AssetDetail, CashDetail y CatalogPanel (paneles laterales), PriceChart (precio de un activo
                      con sus compras y ventas, dentro de AssetDetail), TransactionModal, AssetPicker,
@@ -41,6 +43,9 @@ src/
                      FinnhubKeyModal (cargar, cambiar o quitar la key de Finnhub),
                      ColorPicker, ConfirmButton (confirmación en dos clics para acciones destructivas),
                      CurrencyToggle (USD | ARS en el encabezado)
+  components/cards/  la pantalla de tarjetas: CardsPanel (las tarjetas apiladas y el límite en uso),
+                     SpendingChart (gastos por día, mes o año), ExpensesTable (todos los gastos),
+                     CardModal y ExpenseModal (agregar o editar una tarjeta o un gasto)
   hooks/             useLiveQuotes (cotizaciones), useSnapshots (guarda el historial),
                      useGroupHistory (serie del gráfico de historia por grupo), useAssetPrices (precios pasados
                      de un activo, para PriceChart), useCloseOnEscape,
@@ -56,7 +61,8 @@ src/
                      format.js (moneda y fechas),
                      colors.js (paleta de activos y color del efectivo),
                      validation.js (validadores de los documentos JSON, los usa `server/api.js`),
-                     backup.js (el backup en CSV: exportar, leer, validar y comparar)
+                     backup.js (el backup en CSV: exportar, leer, validar y comparar),
+                     cards.js (cálculos de las tarjetas: cuotas, límite en uso y series del gráfico)
                      *.test.js: tests de Vitest al lado de cada archivo
   data/              documentos JSON (ver abajo)
 server/              api.js (la API local: lee y escribe los JSON, guarda la key y reenvía a Yahoo),
@@ -90,7 +96,7 @@ Reglas:
 - PPC = costo promedio ponderado de las compras, comisión incluida. Las ventas bajan la cantidad sin cambiar el PPC. Una renta en especie suma unidades a costo 0, así que baja el PPC. Un split multiplica la cantidad por `splitRatio` (`newShares / oldShares`) y divide el PPC por lo mismo: lo invertido no cambia, no mueve plata ni cuenta como aporte. Resultado realizado de una venta = (precio − PPC) × cantidad − comisión.
 - `cashImpact` y `quantityImpact` dicen cuánto mueve cada transacción el efectivo y la cantidad de su símbolo. `buildLedger` y `replayValue` usan `quantityImpact`; para un tipo nuevo de transacción, empezá por esas dos. La excepción es el split: su efecto depende de lo que se tiene, así que `quantityImpact` da 0 y `buildLedger` y `replayValue` lo aplican aparte.
 - Una posición con cantidad ≤ 1e-9 se considera cerrada: sale de las tenencias (tabla, torta, totales) y pasa a `buildClosedPositions` (cantidad 0, realizado, rentas y `lastDate`). En la tabla van abajo, en "Posiciones cerradas (N) · Realizado ±$X", colapsadas y filtradas por grupo, con su realizado en la columna +/-. Un activo sin transacciones no es ni una cosa ni la otra.
-- Los tres archivos son arrays. La app no los importa: los pide al arrancar (`loadData` en `services/dataStore.js`, con `GET` a cada ruta), así un build no lleva datos adentro y el mismo sirve para cualquier portfolio. Escritura: `POST /api/transactions`, `/api/history` y `/api/assets` agregan un ítem al array (responden 409 si ya existe: `/api/assets` por `symbol`, `/api/transactions` por `id`, así reimportar del broker no duplica órdenes). `DELETE /api/transactions` con `{ ids }` borra órdenes; `DELETE /api/assets` (ids = símbolos) borra activos y responde 409 si alguno tiene transacciones o es USDT (`findDeleteError`, con `usedSymbols`). `PATCH` con `{ id, changes }` modifica un ítem (un campo en `null` se quita): en `/api/assets` (id = `symbol`) `color`, `name`, `category` y `ratio` (símbolo y tipo no); en `/api/transactions`, `date`, `quantity`, `price`, `fee`, `funding`, `proceeds`, `amount`, `newShares` y `oldShares` (tipo y símbolo no: para eso se borra y se carga de nuevo). Todo esto es `server/api.js` (`createApi({ dataDir, safetyDir })`), que corre en el dev server y en el ejecutable; un build servido como archivos sueltos no tiene dónde leer ni guardar y muestra un aviso. Toda la API rechaza con 403 los pedidos que traen un `Origin` distinto al propio (`isSameOrigin`), así otra web abierta en el navegador no puede leer ni tocar los datos.
+- Los tres archivos son arrays (y también los dos de las tarjetas, ver "Tarjetas de crédito"). La app no los importa: los pide al arrancar (`loadData` en `services/dataStore.js`, con `GET` a cada ruta), así un build no lleva datos adentro y el mismo sirve para cualquier portfolio. Escritura: `POST /api/transactions`, `/api/history` y `/api/assets` agregan un ítem al array (responden 409 si ya existe: `/api/assets` por `symbol`, `/api/transactions` por `id`, así reimportar del broker no duplica órdenes). `DELETE /api/transactions` con `{ ids }` borra órdenes; `DELETE /api/assets` (ids = símbolos) borra activos y responde 409 si alguno tiene transacciones o es USDT (`findDeleteError`, con `usedSymbols`). `PATCH` con `{ id, changes }` modifica un ítem (un campo en `null` se quita): en `/api/assets` (id = `symbol`) `color`, `name`, `category` y `ratio` (símbolo y tipo no); en `/api/transactions`, `date`, `quantity`, `price`, `fee`, `funding`, `proceeds`, `amount`, `newShares` y `oldShares` (tipo y símbolo no: para eso se borra y se carga de nuevo). Todo esto es `server/api.js` (`createApi({ dataDir, safetyDir })`), que corre en el dev server y en el ejecutable; un build servido como archivos sueltos no tiene dónde leer ni guardar y muestra un aviso. Toda la API rechaza con 403 los pedidos que traen un `Origin` distinto al propio (`isSameOrigin`), así otra web abierta en el navegador no puede leer ni tocar los datos.
 - Antes de guardar o borrar, `findLedgerError` reproduce todo en orden de fecha y bloquea si alguna venta queda sin compras previas que la cubran o si el efectivo queda negativo en algún momento.
 - Para hacer escribible un documento nuevo, sumalo a `stores` en `server/api.js` con su validador, que va en `utils/validation.js` con su test (los números tienen que ser números de verdad, no texto) (`uniqueKey` para evitar duplicados, `idKey` para habilitar DELETE, `findDeleteError` para bloquear borrados, `editable: { key, fields }` para habilitar PATCH sobre esos campos). Desde el front, usá `saveItem` / `deleteItems` / `updateItem` de `services/dataStore.js`.
 
@@ -243,6 +249,35 @@ En el formulario de transacción, `AssetPicker` busca primero en el catálogo y 
 - Moneda en USD con formato en-US (`$6,351.61`); pesos en es-AR sin decimales (`$ 27.456.188`, compacto en el eje: `$27,5 M`); fechas en es-AR.
 - Layout ancho (max-width 1800px, padding lateral chico) y responsive hasta mobile. La tabla de activos hace scroll horizontal.
 
+## Tarjetas de crédito (`/credit-card`)
+
+Una segunda pantalla, con el mismo estilo, para llevar los gastos de las tarjetas. No comparte nada con el portfolio: tiene sus documentos, sus cálculos y sus componentes. Lo pendiente está en `roadmap-creditcard.md`.
+
+- No hay router: `main.jsx` mira `location.pathname` y carga una pantalla o la otra (`import()`, así ninguna lleva el código de la otra) con sus datos (`loadData` o `loadCardData`). Cualquier otra dirección muestra el portfolio. En el ejecutable, `server/standalone.js` sirve la misma página para las direcciones de `PAGES`: una pantalla nueva se suma ahí y en `SCREENS` de `main.jsx`. Por ahora se entra escribiendo la dirección; la pantalla de tarjetas tiene un enlace al portfolio.
+- Documentos, en `src/data/` (se versionan; en la rama `release` van vacíos, y el servidor los crea vacíos si faltan):
+  - `cards.json`: `{ id, name, limit, color, last4?, closingDay?, dueDay? }`. `limit` en pesos; `last4` son los últimos 4 dígitos, como texto. Nunca se guarda el número de la tarjeta. `closingDay` y `dueDay` son el día del mes en que cierra el resumen y el día en que vence (enteros de 1 a 31): van los dos o ninguno. `statements` (opcional) son las fechas reales de los resúmenes que las tienen cargadas: `[{ month, closing, due }]`, uno por mes como mucho, con `month` en `YYYY-MM` y las fechas en `YYYY-MM-DD` (pueden ser futuras; `due` va después de `closing`, y `closing` cae en `month` o en el mes de al lado).
+  - `card-expenses.json`: `{ id, cardId, date, description, amount, installments }`. `amount` es el total en pesos; `installments`, la cantidad de cuotas (1 es un pago), entero de 1 a 120. `date` es `YYYY-MM-DD`, sin hora y nunca futura.
+  - Endpoints: `/api/cards` y `/api/card-expenses`, con `POST`, `PATCH` y `DELETE` como los demás (`stores` en `server/api.js`, validadores `isValidCard` e `isValidCardExpense`). Una tarjeta con gastos no se puede borrar (409): la pantalla borra primero sus gastos y después la tarjeta, y el botón lo avisa ("¿Quitar con sus 3 gastos?").
+- Todo es en pesos (`formatARS`). No usa `useMoney` ni el selector de moneda: eso es del portfolio, que guarda en dólares.
+- No se guarda nada derivado: todo sale de `utils/cards.js`, con tests.
+  - `statementOf(month, card)`: el resumen de un mes, `{ month, closing, due, estimated }`. Si la tarjeta tiene sus fechas reales en `statements`, son esas. Si no, se estima con los días fijos: cierra el día de cierre de `month` y vence el día de vencimiento, de ese mismo mes si viene después del cierre (cierra el 5, vence el 20) y del siguiente si no (cierra el 25, vence el 5). Un día que el mes no tiene (31 en febrero) pasa a ser el último. Un resumen lleva el nombre del mes en que cierra su estimación, aunque el cierre real caiga unos días adentro del mes de al lado.
+  - `statementMonth(date, card)`: el resumen en el que entra una compra: el primero que cierra ese día o después (el día de cierre todavía entra). `dueDate(month, card)` es su vencimiento y `openStatement(card, today)` el resumen abierto hoy.
+  - Una tarjeta sin días ni fechas cierra con el mes y vence el último día: cada cuota cae en el mes de la compra y los siguientes.
+  - `installmentPlan(expense, card)`: una cuota por resumen desde el que le toca a la compra, cada una con su `month` (el resumen) y su `due` (el día en que vence). Se calcula en centavos y la última se lleva el resto, así suman exacto el total.
+  - `expenseStatus(expense, card, today)`: una cuota se da por pagada cuando pasa su vencimiento (el mismo día todavía se debe). Las que faltan (`remaining`) son lo que ocupa del límite. `due` es lo que vence en el mes calendario de hoy, ya haya pasado o no, y `dueNext` lo del mes siguiente.
+  - `cardUsage` y `totalUsage`: por tarjeta y en total, `used`, `available` (negativo si se pasó), `due` y `dueNext`. `cardUsage` suma a cada tarjeta su resumen abierto (`statement`).
+  - `spendingSeries(expenses, view, today, cards)`: los puntos del gráfico. Por día, lo comprado en cada uno de los últimos 30 días, al total. Por mes y por año, las cuotas que vencen en cada período (por su `due`, no por la fecha de compra), desde el primer gasto (o seis meses atrás) hasta la última cuota comprometida; los períodos que todavía no llegaron van marcados `upcoming`.
+- El banco corre el cierre y el vencimiento unos días cada mes, por eso los días fijos son solo la estimación: las fechas de verdad se cargan resumen por resumen, a mano, desde el formulario de la tarjeta. Un resumen sin fechas cargadas sigue estimado, y una compra hecha justo en esos días puede caer en el de al lado hasta que se corrija. Corregir un resumen no toca los demás.
+- Un resumen cerrado no se mueve solo. Como la estimación sigue los días de la tarjeta, al cambiarlos `CardModal` guarda en `statements` los resúmenes que ya cerraron, con las fechas que tenían (`closedStatements(card, expenses, today)`: desde el del primer gasto de la tarjeta hasta el último cerrado). El día nuevo vale solo para los abiertos. No pasa al cargar los días por primera vez: ahí sí se reacomoda todo. Un resumen cerrado solo cambia si se le editan las fechas a mano.
+- No hay pagos: cada resumen se da por pagado entero en su vencimiento. Está en el roadmap.
+- La pantalla (`CreditCardsApp`): el encabezado (límite en uso, lo que vence este mes y el que viene, y lo disponible), `CardsPanel` y `SpendingChart` lado a lado, y abajo `ExpensesTable`.
+  - `cardFilter` (`'all'` o el id de una tarjeta) vive en `CreditCardsApp`: lo cambian las pestañas de la tabla y la lista de tarjetas, y filtra la tabla, el gráfico y la barra de límite.
+  - `CardsPanel`: la tarjeta elegida (o la primera) arriba y el borde de las otras asomando; al lado, la barra vertical del límite (del total, o de la tarjeta elegida). El botón redondo despliega todas, cada una con su barra, el lápiz, el tacho (dos clics) y el marco vacío para agregar otra. Sin tarjetas, solo el marco vacío. En la lista, cada tarjeta dice cuándo cierra y cuándo vence su resumen abierto, y si es una estimación.
+  - `CardModal` pide el día de cierre y el de vencimiento (opcionales, juntos). Con los dos cargados muestra los resúmenes del mes pasado, de este y del que viene con sus fechas: las estimadas se corrigen ahí (pasan a guardarse en `statements`) y "Volver a estimar" quita las guardadas. `ExpenseModal` avisa cuándo vence la primera cuota y la última, con el día exacto si la tarjeta tiene cierre.
+  - Las barras se ponen rojas desde el 90% del límite (`NEARLY_FULL`). Se puede cargar un gasto que pase el límite.
+  - `SpendingChart`: "Día | Mes | Año" (estado local, arranca en "Mes"). La línea punteada son las cuotas por vencer; comparte el último punto con la llena para que se unan, y por eso el tooltip es propio (un solo monto por período).
+- El color de una tarjeta sale de la misma paleta que los activos (`ColorPicker`, `pickColor`). Son tonos claros, así que el texto de la tarjeta va oscuro.
+
 ## Pendientes
 
-Están en `ROADMAP.md`, con prioridad y notas: arriba "Pendiente" y al final "Hecho", los dos con las mismas secciones numeradas por tema. Al terminar un ítem, marcalo con `[x]` y pasalo a su sección dentro de "Hecho" (si la sección no está en "Hecho", agregala respetando la numeración).
+Lo de las tarjetas de crédito está en `roadmap-creditcard.md`. Lo demás está en `ROADMAP.md`, con prioridad y notas: arriba "Pendiente" y al final "Hecho", los dos con las mismas secciones numeradas por tema. Al terminar un ítem, marcalo con `[x]` y pasalo a su sección dentro de "Hecho" (si la sección no está en "Hecho", agregala respetando la numeración).

@@ -1,0 +1,374 @@
+import { describe, expect, it } from 'vitest'
+import {
+  addMonths,
+  cardUsage,
+  closedStatements,
+  dueDate,
+  expenseStatus,
+  installmentPlan,
+  openStatement,
+  spendingSeries,
+  statementMonth,
+  statementOf,
+  totalUsage,
+  usedShare,
+} from './cards.js'
+
+const expense = (extra = {}) => ({
+  id: 'e1',
+  cardId: 'visa',
+  date: '2026-10-15',
+  description: 'Heladera',
+  amount: 600,
+  installments: 1,
+  ...extra,
+})
+const CARDS = [
+  { id: 'visa', name: 'Visa', limit: 1000, color: '#60a5fa' },
+  { id: 'master', name: 'Master', limit: 500, color: '#f87171' },
+]
+
+describe('addMonths', () => {
+  it('moves across years, forwards and backwards', () => {
+    expect(addMonths('2026-10', 0)).toBe('2026-10')
+    expect(addMonths('2026-10', 3)).toBe('2027-01')
+    expect(addMonths('2026-01', -1)).toBe('2025-12')
+    expect(addMonths('2026-12', 12)).toBe('2027-12')
+  })
+})
+
+// Closes the 25th and is paid the 5th of the next month.
+const CLOSING = { id: 'visa', name: 'Visa', limit: 1000, color: '#60a5fa', closingDay: 25, dueDay: 5 }
+
+describe('statementMonth', () => {
+  it('is the month of the purchase for a card without a closing day', () => {
+    expect(statementMonth('2026-10-31', CARDS[0])).toBe('2026-10')
+    expect(statementMonth('2026-10-31', undefined)).toBe('2026-10')
+  })
+
+  it('is the next month for a purchase made after the closing day', () => {
+    expect(statementMonth('2026-10-15', CLOSING)).toBe('2026-10')
+    expect(statementMonth('2026-10-25', CLOSING)).toBe('2026-10')
+    expect(statementMonth('2026-10-26', CLOSING)).toBe('2026-11')
+    expect(statementMonth('2026-12-30', CLOSING)).toBe('2027-01')
+  })
+
+  it('closes on the last day of a month shorter than the closing day', () => {
+    expect(statementMonth('2027-02-28', { ...CLOSING, closingDay: 31 })).toBe('2027-02')
+  })
+})
+
+describe('statements with their real dates', () => {
+  // November really closed the 28th and is paid the 4th; December closes the 30th.
+  const REAL = {
+    ...CLOSING,
+    statements: [
+      { month: '2026-11', closing: '2026-11-28', due: '2026-12-04' },
+      { month: '2026-12', closing: '2026-12-30', due: '2027-01-11' },
+    ],
+  }
+
+  it('uses the saved dates of a statement and estimates the others', () => {
+    expect(statementOf('2026-11', REAL)).toEqual({
+      month: '2026-11',
+      closing: '2026-11-28',
+      due: '2026-12-04',
+      estimated: false,
+    })
+    expect(statementOf('2026-10', REAL)).toEqual({
+      month: '2026-10',
+      closing: '2026-10-25',
+      due: '2026-11-05',
+      estimated: true,
+    })
+  })
+
+  it('puts a purchase on the first statement that closes that day or later', () => {
+    // The estimate (25th) would have sent these to December.
+    expect(statementMonth('2026-11-26', REAL)).toBe('2026-11')
+    expect(statementMonth('2026-11-28', REAL)).toBe('2026-11')
+    expect(statementMonth('2026-11-29', REAL)).toBe('2026-12')
+    expect(statementMonth('2026-12-30', REAL)).toBe('2026-12')
+    expect(statementMonth('2026-12-31', REAL)).toBe('2027-01')
+    expect(statementMonth('2026-10-26', REAL)).toBe('2026-11')
+  })
+
+  it('follows a closing that lands in the month after or before the one it is named for', () => {
+    const late = { ...CLOSING, closingDay: 30, statements: [{ month: '2026-11', closing: '2026-12-01', due: '2026-12-10' }] }
+    expect(statementMonth('2026-12-01', late)).toBe('2026-11')
+    expect(statementMonth('2026-12-02', late)).toBe('2026-12')
+    const early = { ...CLOSING, closingDay: 1, statements: [{ month: '2026-12', closing: '2026-11-30', due: '2026-12-10' }] }
+    expect(statementMonth('2026-11-30', early)).toBe('2026-12')
+    expect(statementMonth('2026-12-01', early)).toBe('2027-01')
+  })
+
+  it('pays each installment on the real due day of its statement', () => {
+    expect(installmentPlan(expense({ date: '2026-11-27', installments: 3 }), REAL).map((item) => item.due)).toEqual([
+      '2026-12-04',
+      '2027-01-11',
+      '2027-02-05',
+    ])
+  })
+
+  it('tells which statement is open today', () => {
+    expect(openStatement(REAL, '2026-11-29')).toMatchObject({ month: '2026-12', closing: '2026-12-30', estimated: false })
+    expect(openStatement(REAL, '2026-12-31')).toMatchObject({ month: '2027-01', closing: '2027-01-25', estimated: true })
+    expect(openStatement(CARDS[0], '2026-11-29')).toMatchObject({ month: '2026-11', closing: '2026-11-30' })
+  })
+})
+
+describe('closedStatements', () => {
+  const expenses = [expense({ date: '2026-09-10' }), expense({ id: 'other', cardId: 'master', date: '2026-01-01' })]
+
+  it('lists the statements already closed since the first expense of the card, with their dates', () => {
+    const card = { ...CLOSING, statements: [{ month: '2026-10', closing: '2026-10-28', due: '2026-11-06' }] }
+    expect(closedStatements(card, expenses, '2026-11-25')).toEqual([
+      { month: '2026-09', closing: '2026-09-25', due: '2026-10-05' },
+      { month: '2026-10', closing: '2026-10-28', due: '2026-11-06' },
+    ])
+    // The one that closes today is still open.
+    expect(closedStatements(card, expenses, '2026-11-26').at(-1).month).toBe('2026-11')
+  })
+
+  it('is empty for a card without expenses', () => {
+    expect(closedStatements(CLOSING, [], '2026-11-25')).toEqual([])
+  })
+
+  it('keeps old purchases on their statement when the closing day changes', () => {
+    // Bought the 20th, closing the 25th: on the September statement.
+    const bought = [expense({ date: '2026-09-20', installments: 2 })]
+    const before = installmentPlan(bought[0], CLOSING)
+    const changed = { ...CLOSING, closingDay: 15, dueDay: 28 }
+    expect(installmentPlan(bought[0], changed)).not.toEqual(before)
+    const kept = { ...changed, statements: closedStatements(CLOSING, bought, '2026-11-29') }
+    expect(installmentPlan(bought[0], kept)).toEqual(before)
+  })
+})
+
+describe('dueDate', () => {
+  it('is the end of the month for a card without a closing day', () => {
+    expect(dueDate('2026-10', CARDS[0])).toBe('2026-10-31')
+    expect(dueDate('2027-02', CARDS[0])).toBe('2027-02-28')
+  })
+
+  it('is the due day of the next month when it comes before the closing day', () => {
+    expect(dueDate('2026-10', CLOSING)).toBe('2026-11-05')
+    expect(dueDate('2026-12', CLOSING)).toBe('2027-01-05')
+  })
+
+  it('is the due day of the same month when it comes after the closing day', () => {
+    expect(dueDate('2026-10', { ...CLOSING, closingDay: 5, dueDay: 20 })).toBe('2026-10-20')
+  })
+
+  it('is the last day of a month shorter than the due day', () => {
+    expect(dueDate('2027-01', { ...CLOSING, dueDay: 31, closingDay: 31 })).toBe('2027-02-28')
+  })
+})
+
+describe('installmentPlan', () => {
+  it('is a single payment in the month of the expense by default', () => {
+    expect(installmentPlan(expense())).toEqual([{ number: 1, month: '2026-10', due: '2026-10-31', amount: 600 }])
+  })
+
+  it('spreads the installments over the following months', () => {
+    expect(installmentPlan(expense({ installments: 3 }))).toEqual([
+      { number: 1, month: '2026-10', due: '2026-10-31', amount: 200 },
+      { number: 2, month: '2026-11', due: '2026-11-30', amount: 200 },
+      { number: 3, month: '2026-12', due: '2026-12-31', amount: 200 },
+    ])
+  })
+
+  it('starts on the next statement for a purchase made after the closing day', () => {
+    expect(installmentPlan(expense({ date: '2026-10-26', installments: 2 }), CLOSING)).toEqual([
+      { number: 1, month: '2026-11', due: '2026-12-05', amount: 300 },
+      { number: 2, month: '2026-12', due: '2027-01-05', amount: 300 },
+    ])
+  })
+
+  it('adds up to the amount exactly: the last installment takes the remainder', () => {
+    const plan = installmentPlan(expense({ amount: 100, installments: 3 }))
+    expect(plan.map((installment) => installment.amount)).toEqual([33.33, 33.33, 33.34])
+  })
+})
+
+describe('expenseStatus', () => {
+  const inSix = expense({ installments: 6 })
+
+  it('owes everything in the month of the expense', () => {
+    expect(expenseStatus(inSix, CARDS[0], '2026-10-20')).toEqual({
+      installmentAmount: 100,
+      paid: 0,
+      current: 1,
+      remaining: 600,
+      due: 100,
+      dueNext: 100,
+      finished: false,
+      lastDue: '2027-03-31',
+    })
+  })
+
+  it('counts an installment as paid once its month is over', () => {
+    expect(expenseStatus(inSix, CARDS[0], '2026-12-01')).toMatchObject({ paid: 2, current: 3, remaining: 400, due: 100 })
+    expect(expenseStatus(inSix, CARDS[0], '2027-03-31')).toMatchObject({
+      paid: 5,
+      current: 6,
+      remaining: 100,
+      dueNext: 0,
+      finished: false,
+    })
+  })
+
+  it('is finished after the last installment', () => {
+    expect(expenseStatus(inSix, CARDS[0], '2027-04-01')).toMatchObject({
+      paid: 6,
+      current: 6,
+      remaining: 0,
+      due: 0,
+      finished: true,
+    })
+  })
+
+  describe('with a closing day', () => {
+    // Bought after the closing day: paid on 05/12, 05/01 and 05/02.
+    const late = expense({ date: '2026-10-26', installments: 3 })
+
+    it('owes nothing this month for a purchase that went on the next statement', () => {
+      expect(expenseStatus(late, CLOSING, '2026-11-27')).toMatchObject({
+        paid: 0,
+        current: 1,
+        remaining: 600,
+        due: 0,
+        dueNext: 200,
+        lastDue: '2027-02-05',
+      })
+    })
+
+    it('still owes an installment on its due day, and has paid it the day after', () => {
+      expect(expenseStatus(late, CLOSING, '2026-12-05')).toMatchObject({ paid: 0, remaining: 600, due: 200 })
+      expect(expenseStatus(late, CLOSING, '2026-12-06')).toMatchObject({ paid: 1, current: 2, remaining: 400, due: 200 })
+    })
+
+    it('is finished once the last statement is paid', () => {
+      expect(expenseStatus(late, CLOSING, '2027-02-06')).toMatchObject({ paid: 3, remaining: 0, finished: true })
+    })
+  })
+})
+
+describe('usedShare', () => {
+  it('is a % of the limit, kept between 0 and 100', () => {
+    expect(usedShare(250, 1000)).toBe(25)
+    expect(usedShare(1500, 1000)).toBe(100)
+    expect(usedShare(100, 0)).toBe(0)
+  })
+})
+
+describe('cardUsage and totalUsage', () => {
+  const TODAY = '2026-11-15'
+  const expenses = [
+    expense({ id: 'a', installments: 3 }),
+    expense({ id: 'b', date: '2026-08-01', amount: 300 }),
+    expense({ id: 'c', cardId: 'master', date: '2026-11-02', amount: 700 }),
+  ]
+
+  it('gives each card what it has in use, what is left and what falls due in the month', () => {
+    const [visa, master] = cardUsage(CARDS, expenses, TODAY)
+    expect(visa).toMatchObject({ id: 'visa', used: 400, available: 600, due: 200, dueNext: 200, expenseCount: 2 })
+    expect(master).toMatchObject({ id: 'master', used: 700, available: -200, due: 700, dueNext: 0, expenseCount: 1 })
+  })
+
+  it('adds every card up', () => {
+    expect(totalUsage(CARDS, expenses, TODAY)).toEqual({
+      limit: 1500,
+      used: 1100,
+      available: 400,
+      due: 900,
+      dueNext: 200,
+    })
+  })
+
+  it('leaves out the expenses of a card that is gone', () => {
+    expect(totalUsage([CARDS[0]], expenses, TODAY)).toEqual({
+      limit: 1000,
+      used: 400,
+      available: 600,
+      due: 200,
+      dueNext: 200,
+    })
+  })
+
+  it('is all zeros without cards', () => {
+    expect(totalUsage([], [], TODAY)).toEqual({ limit: 0, used: 0, available: 0, due: 0, dueNext: 0 })
+  })
+
+  it('follows the closing and due days of each card', () => {
+    // Visa closes the 25th and is paid the 5th: on 15/11 the October statement is paid.
+    const [visa] = cardUsage([CLOSING, CARDS[1]], expenses, TODAY)
+    expect(visa).toMatchObject({ used: 400, due: 200, dueNext: 200 })
+    expect(totalUsage([CLOSING, CARDS[1]], expenses, '2026-11-05')).toMatchObject({ used: 1300, due: 900 })
+  })
+})
+
+describe('spendingSeries', () => {
+  const expenses = [
+    expense({ id: 'a', date: '2026-10-15', amount: 600, installments: 3 }),
+    expense({ id: 'b', date: '2026-11-20', amount: 50 }),
+    expense({ id: 'c', date: '2026-11-20', amount: 25 }),
+  ]
+
+  it('is empty without expenses', () => {
+    expect(spendingSeries([], 'month', '2026-11-27')).toEqual([])
+  })
+
+  it('by month: the installments of each month, six months back and up to the last one committed', () => {
+    const series = spendingSeries(expenses, 'month', '2026-11-27')
+    expect(series.map((point) => point.key)).toEqual([
+      '2026-06',
+      '2026-07',
+      '2026-08',
+      '2026-09',
+      '2026-10',
+      '2026-11',
+      '2026-12',
+    ])
+    expect(series.slice(-3)).toEqual([
+      { key: '2026-10', amount: 200, upcoming: false },
+      { key: '2026-11', amount: 275, upcoming: false },
+      { key: '2026-12', amount: 200, upcoming: true },
+    ])
+  })
+
+  it('by month: starts at the first expense when it is older than six months', () => {
+    const old = [expense({ date: '2025-02-10' })]
+    const series = spendingSeries(old, 'month', '2026-11-27')
+    expect(series[0]).toEqual({ key: '2025-02', amount: 600, upcoming: false })
+    expect(series.at(-1).key).toBe('2026-11')
+  })
+
+  it('by year: the installments that fall in each year', () => {
+    const acrossYears = [expense({ date: '2026-11-05', amount: 600, installments: 6 })]
+    expect(spendingSeries(acrossYears, 'year', '2026-11-27')).toEqual([
+      { key: '2026', amount: 200, upcoming: false },
+      { key: '2027', amount: 400, upcoming: true },
+    ])
+  })
+
+  it('by month: puts each installment in the month its card is paid', () => {
+    // Bought after the closing day (25th): paid the 5th of December and of January.
+    const late = [expense({ date: '2026-10-26', installments: 2 })]
+    const series = spendingSeries(late, 'month', '2026-11-27', [CLOSING])
+    expect(series.slice(-3)).toEqual([
+      { key: '2026-11', amount: 0, upcoming: false },
+      { key: '2026-12', amount: 300, upcoming: true },
+      { key: '2027-01', amount: 300, upcoming: true },
+    ])
+  })
+
+  it('by day: what was bought each of the last 30 days, at its full amount', () => {
+    const series = spendingSeries(expenses, 'day', '2026-11-27')
+    expect(series).toHaveLength(30)
+    expect(series[0].key).toBe('2026-10-29')
+    expect(series.at(-1)).toEqual({ key: '2026-11-27', amount: 0, upcoming: false })
+    expect(series.find((point) => point.key === '2026-11-20').amount).toBe(75)
+    expect(series.reduce((total, point) => total + point.amount, 0)).toBe(75)
+  })
+})

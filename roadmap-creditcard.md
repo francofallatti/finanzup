@@ -1,0 +1,53 @@
+# Roadmap: tarjetas de crédito
+
+Qué falta en la pantalla de tarjetas (`/credit-card`) y en qué orden. Arriba va lo pendiente y al final lo hecho. Cómo funciona está en `CLAUDE.md`, sección "Tarjetas de crédito".
+
+Se trabaja en la rama `credit-card`. Pasa a `main` y a una release cuando esté estable.
+
+## Pendiente
+
+### 1. Para que los números coincidan con el resumen
+
+- [ ] **Avisar cuando el resumen abierto sigue estimado**, para acordarse de cargar sus fechas, y poder corregir resúmenes más viejos que el del mes pasado.
+- [ ] **Gastos en dólares.** Hoy todo es en pesos. Falta la moneda del gasto y decidir a qué dólar cuenta contra el límite.
+- [ ] **Pagos del resumen.** Marcar un resumen como pagado (total o mínimo) en vez de suponer que cada mes se paga entero. De ahí salen intereses y saldo financiado.
+- [ ] **Cuotas con interés.** Hoy el total se divide en partes iguales: no hay forma de cargar un plan con recargo salvo poniendo el total ya financiado.
+- [ ] **Devoluciones y reintegros** (un gasto negativo, o una promoción que devuelve parte).
+
+### 2. Lo que quedó afuera de la imagen de referencia
+
+- [ ] **Ingresos y gastos totales del mes**, con la variación contra el mes anterior. Los ingresos no existen todavía en la app: habría que cargarlos.
+- [ ] **Límite de gasto mensual** (un presupuesto propio, distinto del límite de la tarjeta), con su anillo de avance.
+- [ ] **Análisis de gastos por categoría** (supermercado, servicios, otros). Necesita que cada gasto tenga categoría.
+- [ ] **Descargar un reporte** del gráfico de gastos.
+- Cupones: descartado.
+
+### 3. Uso diario
+
+- [ ] **Un enlace entre las dos pantallas.** Hoy se entra escribiendo `/credit-card`; desde tarjetas hay un enlace al portfolio, pero no al revés.
+- [ ] **Backup.** El backup en CSV no incluye las tarjetas ni sus gastos.
+- [ ] **Buscar y ordenar en la tabla de gastos** (por descripción, por monto), y paginar cuando sean muchos.
+- [ ] **Gastos que se repiten** (suscripciones, débitos automáticos): cargarlos una vez y que aparezcan cada mes.
+- [ ] **Importar el resumen** del banco (PDF o CSV) en vez de cargar gasto por gasto.
+- [ ] **Aviso al pasar el límite** al cargar un gasto. Hoy se puede cargar igual y la barra queda en rojo.
+- [ ] **Documentar la pantalla en el `README.md`** cuando salga en una release.
+
+### 4. Calidad técnica
+
+- [ ] **Recordar la vista del gráfico** (día, mes o año) y la tarjeta elegida entre visitas.
+- [ ] **Tests de los componentes.** Los cálculos (`utils/cards.js`), los validadores y la API tienen tests; los componentes no, igual que en el portfolio.
+
+## Hecho
+
+### Primera versión
+
+- [x] **Pantalla en `/credit-card`**, con el estilo del portfolio. El home sigue siendo el portfolio.
+- [x] **Tarjetas.** Agregar, editar y quitar, con nombre, límite, color y los últimos 4 dígitos (opcionales). Se ven apiladas, con el marco vacío para sumar otra, y un botón las despliega todas.
+- [x] **Límite en uso.** Una barra que se va llenando: del total, o de la tarjeta elegida. Desplegadas, cada tarjeta tiene la suya. Se pone roja desde el 90%.
+- [x] **Gráfico de gastos** por día, por mes o por año. Por mes y por año muestra las cuotas que caen en cada período, y las que todavía no vencieron van en línea punteada.
+- [x] **Tabla de gastos**, con fecha, descripción, tarjeta, cuotas, monto y lo que resta pagar. Se agregan, editan y borran, y se filtran por tarjeta.
+- [x] **Cuotas.** Un gasto se carga con su total y la cantidad de cuotas; cada una cae en un mes.
+- [x] **Día de cierre y de vencimiento por tarjeta.** Lo comprado después del cierre entra en el resumen siguiente, y cada cuota se da por pagada cuando pasa su vencimiento. "Vence este mes" y "Vence el mes que viene" salen de esas fechas, igual que el gráfico por mes. Una tarjeta sin esos días sigue como antes: cada cuota vence a fin de mes.
+- [x] **Fechas reales de cada resumen.** El banco corre el cierre y el vencimiento unos días cada mes: en el formulario de la tarjeta se corrigen las fechas del resumen del mes pasado, de este y del que viene. Los que no se cargan siguen estimados con los días fijos.
+- [x] **Los resúmenes cerrados no se mueven.** Cambiar el día de cierre o de vencimiento de una tarjeta vale para los resúmenes abiertos: los que ya cerraron quedan guardados con las fechas que tenían, así los gastos viejos no cambian de resumen.
+- [x] **Datos aparte**: `cards.json` y `card-expenses.json`, sin tocar los del portfolio.

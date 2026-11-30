@@ -11,6 +11,9 @@ const sendAsset = (res, asset, path) => {
   res.end(asset.body)
 }
 
+// The app's screens: each one is the same page, which picks what to show from the address.
+const PAGES = ['/', '/credit-card']
+
 // `assets` maps each path of the built app ('/index.html') to `{ type, body }`.
 // Resolves with the server once it listens; rejects if the port is taken (`EADDRINUSE`).
 export function startServer({ dataDir, safetyDir, assets, port, host = '127.0.0.1' }) {
@@ -19,7 +22,7 @@ export function startServer({ dataDir, safetyDir, assets, port, host = '127.0.0.
   const server = http.createServer((req, res) => {
     api(req, res, () => {
       const [path] = req.url.split('?')
-      const asset = assets[path === '/' ? '/index.html' : path]
+      const asset = assets[PAGES.includes(path) ? '/index.html' : path]
       if (asset && req.method === 'GET') return sendAsset(res, asset, path)
 
       res.statusCode = 404

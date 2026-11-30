@@ -30,6 +30,12 @@ export async function loadData() {
   return { assets, transactions, snapshots, settings }
 }
 
+// What the credit cards page starts with: its own two documents.
+export async function loadCardData() {
+  const [cards, expenses] = await Promise.all(['/api/cards', '/api/card-expenses'].map(read))
+  return { cards, expenses }
+}
+
 export const saveItem = (route, item) => request(route, 'POST', item)
 
 export const deleteItems = (route, ids) => request(route, 'DELETE', { ids })

@@ -16,6 +16,8 @@ const arsCompact = new Intl.NumberFormat('es-AR', {
 })
 export const formatARS = (value) => ars.format(value)
 
+export const formatAxisARS = (value) => arsCompact.format(value)
+
 // Next to amounts in pesos, a dollar amount says so: '$1,234.56' → 'US$1,234.56'.
 const labelUSD = (text) => text.replace('$', 'US$')
 

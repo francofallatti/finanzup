@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { isValidAsset, isValidSettings, isValidSnapshot, isValidTransaction, localDay } from './validation.js'
+import {
+  isValidAsset,
+  isValidCard,
+  isValidCardExpense,
+  isValidSettings,
+  isValidSnapshot,
+  isValidTransaction,
+  localDay,
+} from './validation.js'
 
 const TODAY = '2026-11-12'
 const valid = (transaction) => isValidTransaction(transaction, TODAY)
@@ -103,5 +111,77 @@ describe('isValidSettings', () => {
     expect(isValidSettings({ finnhubKey: 'abc', other: true })).toBe(false)
     expect(isValidSettings({})).toBe(false)
     expect(isValidSettings(null)).toBe(false)
+  })
+})
+
+describe('isValidCard', () => {
+  const card = { id: 'c1', name: 'Visa', limit: 500000, color: '#60a5fa' }
+
+  it('accepts a card, with or without its last four digits', () => {
+    expect(isValidCard(card)).toBe(true)
+    expect(isValidCard({ ...card, last4: '0042' })).toBe(true)
+  })
+
+  it('accepts a closing day and a due day, only together and between 1 and 31', () => {
+    expect(isValidCard({ ...card, closingDay: 25, dueDay: 5 })).toBe(true)
+    expect(isValidCard({ ...card, closingDay: 25 })).toBe(false)
+    expect(isValidCard({ ...card, dueDay: 5 })).toBe(false)
+    expect(isValidCard({ ...card, closingDay: 32, dueDay: 5 })).toBe(false)
+    expect(isValidCard({ ...card, closingDay: 25, dueDay: 0 })).toBe(false)
+    expect(isValidCard({ ...card, closingDay: '25', dueDay: 5 })).toBe(false)
+    expect(isValidCard({ ...card, closingDay: 2.5, dueDay: 5 })).toBe(false)
+  })
+
+  it('accepts the real dates of its statements, one per month and due after closing', () => {
+    const statement = { month: '2026-11', closing: '2026-11-28', due: '2026-12-04' }
+    expect(isValidCard({ ...card, statements: [statement] })).toBe(true)
+    expect(isValidCard({ ...card, statements: [{ ...statement, closing: '2026-12-01' }] })).toBe(true)
+    expect(isValidCard({ ...card, statements: [statement, statement] })).toBe(false)
+    expect(isValidCard({ ...card, statements: [{ ...statement, due: '2026-11-28' }] })).toBe(false)
+    expect(isValidCard({ ...card, statements: [{ ...statement, closing: '2026-11-31' }] })).toBe(false)
+    expect(isValidCard({ ...card, statements: [{ ...statement, closing: '2026-13-01' }] })).toBe(false)
+    expect(isValidCard({ ...card, statements: [{ ...statement, closing: '2026-09-28' }] })).toBe(false)
+    expect(isValidCard({ ...card, statements: [{ ...statement, month: '2026-11-01' }] })).toBe(false)
+    expect(isValidCard({ ...card, statements: [{ closing: '2026-11-28', due: '2026-12-04' }] })).toBe(false)
+    expect(isValidCard({ ...card, statements: 'none' })).toBe(false)
+  })
+
+  it('rejects a limit that is not a positive number, a bad color and anything but four digits', () => {
+    expect(isValidCard({ ...card, limit: '500000' })).toBe(false)
+    expect(isValidCard({ ...card, limit: 0 })).toBe(false)
+    expect(isValidCard({ ...card, color: 'blue' })).toBe(false)
+    expect(isValidCard({ ...card, name: '' })).toBe(false)
+    expect(isValidCard({ ...card, last4: '42' })).toBe(false)
+    expect(isValidCard({ ...card, last4: 1234 })).toBe(false)
+  })
+})
+
+describe('isValidCardExpense', () => {
+  const expense = { id: 'e1', cardId: 'c1', date: '2026-11-10', description: 'Super', amount: 1200.5, installments: 3 }
+  const validExpense = (item) => isValidCardExpense(item, TODAY)
+
+  it('accepts an expense in one payment or in installments', () => {
+    expect(validExpense(expense)).toBe(true)
+    expect(validExpense({ ...expense, installments: 1, date: TODAY })).toBe(true)
+  })
+
+  it('rejects a future date, a date with time and one that does not exist', () => {
+    expect(validExpense({ ...expense, date: '2026-11-13' })).toBe(false)
+    expect(validExpense({ ...expense, date: '2026-11-10T10:00' })).toBe(false)
+    expect(validExpense({ ...expense, date: '2026-13-01' })).toBe(false)
+  })
+
+  it('rejects amounts and installments that are not whole positive numbers of the right kind', () => {
+    expect(validExpense({ ...expense, amount: '1200' })).toBe(false)
+    expect(validExpense({ ...expense, amount: 0 })).toBe(false)
+    expect(validExpense({ ...expense, installments: 0 })).toBe(false)
+    expect(validExpense({ ...expense, installments: 2.5 })).toBe(false)
+    expect(validExpense({ ...expense, installments: 121 })).toBe(false)
+    expect(validExpense({ ...expense, installments: undefined })).toBe(false)
+  })
+
+  it('needs a card and a description', () => {
+    expect(validExpense({ ...expense, cardId: '' })).toBe(false)
+    expect(validExpense({ ...expense, description: '' })).toBe(false)
   })
 })

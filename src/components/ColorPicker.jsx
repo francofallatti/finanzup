@@ -5,8 +5,9 @@ import { ASSET_COLORS } from '../utils/colors.js'
 const EDGE_MARGIN = 16
 
 // A dot with the current color. Clicking it opens the palette, plus a native
-// picker for any other color.
-export default function ColorPicker({ value, onChange }) {
+// picker for any other color. With `inline` the palette is laid out in place, always
+// open: for a form, where there is room and a floating menu would be cut off.
+export default function ColorPicker({ value, onChange, inline = false }) {
   const [open, setOpen] = useState(false)
   const rootRef = useRef(null)
   const menuRef = useRef(null)
@@ -55,6 +56,36 @@ export default function ColorPicker({ value, onChange }) {
     return () => input.removeEventListener('change', commit)
   })
 
+  const swatches = (
+    <>
+      {ASSET_COLORS.map((color) => (
+        <button
+          key={color}
+          type="button"
+          className="color-picker__swatch"
+          style={{ background: color }}
+          aria-label={color}
+          aria-pressed={color === value}
+          onClick={() => choose(color)}
+        />
+      ))}
+
+      {isCustom && <span className="color-picker__swatch is-selected" style={{ background: value }} title={value} />}
+
+      <label className="color-picker__swatch color-picker__custom" title="Otro color">
+        <input ref={inputRef} type="color" defaultValue={value} aria-label="Elegir otro color" />
+      </label>
+    </>
+  )
+
+  if (inline) {
+    return (
+      <div className="color-picker color-picker--inline" role="group" aria-label="Colores">
+        {swatches}
+      </div>
+    )
+  }
+
   return (
     <div className="color-picker" ref={rootRef}>
       <button
@@ -69,23 +100,7 @@ export default function ColorPicker({ value, onChange }) {
 
       {open && (
         <div ref={menuRef} className="color-picker__menu" role="group" aria-label="Colores">
-          {ASSET_COLORS.map((color) => (
-            <button
-              key={color}
-              type="button"
-              className="color-picker__swatch"
-              style={{ background: color }}
-              aria-label={color}
-              aria-pressed={color === value}
-              onClick={() => choose(color)}
-            />
-          ))}
-
-          {isCustom && <span className="color-picker__swatch is-selected" style={{ background: value }} title={value} />}
-
-          <label className="color-picker__swatch color-picker__custom" title="Otro color">
-            <input ref={inputRef} type="color" defaultValue={value} aria-label="Elegir otro color" />
-          </label>
+          {swatches}
         </div>
       )}
     </div>

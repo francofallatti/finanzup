@@ -1,0 +1,139 @@
+import { useState } from 'react'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
+import ConfirmButton from '../ConfirmButton.jsx'
+import { expenseStatus } from '../../utils/cards.js'
+import { formatARS, formatIsoDate } from '../../utils/format.js'
+
+// Every expense, the newest first, with where its installments stand `today`
+// (expenseStatus). The tabs narrow it to one card, and the chart with it.
+// `expenses` come already narrowed; `cardFilter` is 'all' or the id of that card.
+export default function ExpensesTable({ expenses, cards, today, cardFilter, onFilterChange, onAdd, onEdit, onDelete }) {
+  const [error, setError] = useState('')
+  const cardOf = (expense) => cards.find((card) => card.id === expense.cardId)
+  // Same day: the one loaded last goes first.
+  const rows = expenses
+    .map((expense, index) => ({ expense, index, status: expenseStatus(expense, cardOf(expense), today) }))
+    .sort((a, b) => b.expense.date.localeCompare(a.expense.date) || b.index - a.index)
+
+  const remove = async (id) => {
+    setError('')
+    try {
+      await onDelete(id)
+    } catch (deleteError) {
+      setError(deleteError.message)
+    }
+  }
+
+  return (
+    <section className="assets">
+      <div className="assets__toolbar">
+        <h3>Gastos</h3>
+
+        <div className="tabs tabs--wrap" role="tablist">
+          <button type="button" role="tab" aria-selected={cardFilter === 'all'} onClick={() => onFilterChange('all')}>
+            Todas
+          </button>
+          {cards.map((card) => (
+            <button
+              key={card.id}
+              type="button"
+              role="tab"
+              aria-selected={cardFilter === card.id}
+              onClick={() => onFilterChange(card.id)}
+            >
+              {card.name}
+            </button>
+          ))}
+        </div>
+
+        <div className="assets__actions">
+          <button
+            type="button"
+            className="add-button"
+            disabled={cards.length === 0}
+            title={cards.length === 0 ? 'Primero agregá una tarjeta' : undefined}
+            onClick={onAdd}
+          >
+            <Plus size={16} /> Agregar gasto
+          </button>
+        </div>
+      </div>
+
+      {error && <p className="modal__error">{error}</p>}
+
+      <div className="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Descripción</th>
+              <th>Tarjeta</th>
+              <th>Cuotas</th>
+              <th className="num">Cuota</th>
+              <th className="num">Total</th>
+              <th className="num">Resta pagar</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ expense, status }) => {
+              const card = cardOf(expense)
+              const inInstallments = expense.installments > 1
+              return (
+                <tr key={expense.id}>
+                  <td>{formatIsoDate(expense.date)}</td>
+                  <td>{expense.description}</td>
+                  <td>
+                    <span className="asset-name">
+                      <span className="card-list__chip" style={{ '--card-color': card?.color }} />
+                      {card?.name ?? 'Tarjeta borrada'}
+                    </span>
+                  </td>
+                  <td title={`${inInstallments ? 'La última cuota vence' : 'Vence'} el ${formatIsoDate(status.lastDue)}`}>
+                    {inInstallments ? `${status.current} de ${expense.installments}` : '1 pago'}
+                  </td>
+                  <td className="num">{formatARS(status.installmentAmount)}</td>
+                  <td className="num">
+                    <strong>{formatARS(expense.amount)}</strong>
+                  </td>
+                  <td className={`num${status.finished ? ' muted' : ''}`}>
+                    {status.finished ? 'Pagado' : formatARS(status.remaining)}
+                  </td>
+                  <td>
+                    <div className="order__actions expenses__actions">
+                      <button
+                        type="button"
+                        className="order__edit"
+                        aria-label={`Editar ${expense.description}`}
+                        onClick={() => onEdit(expense)}
+                      >
+                        <Pencil size={14} />
+                      </button>
+                      <ConfirmButton
+                        className="order__delete"
+                        ariaLabel={`Borrar ${expense.description}`}
+                        confirmLabel="¿Borrar?"
+                        onConfirm={() => remove(expense.id)}
+                      >
+                        <Trash2 size={14} />
+                      </ConfirmButton>
+                    </div>
+                  </td>
+                </tr>
+              )
+            })}
+            {rows.length === 0 && (
+              <tr>
+                <td colSpan={8} className="empty">
+                  {cards.length === 0
+                    ? 'Agregá una tarjeta para empezar a cargar gastos.'
+                    : 'Todavía no hay gastos cargados.'}
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}

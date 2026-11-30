@@ -14,3 +14,6 @@ backups/
 
 # Broker exports and personal spreadsheets used to load the real data.
 import_data/
+
+# Reference image for the credit cards screen.
+img-reference.jpg

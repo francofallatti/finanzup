@@ -1,0 +1,238 @@
+import { useRef, useState } from 'react'
+import { X } from 'lucide-react'
+import ColorPicker from '../ColorPicker.jsx'
+import { useCloseOnEscape } from '../../hooks/useCloseOnEscape.js'
+import { addMonths, closedStatements, monthOf, statementOf } from '../../utils/cards.js'
+import { pickColor } from '../../utils/colors.js'
+import { formatMonth } from '../../utils/format.js'
+
+const isDay = (day) => Number.isInteger(day) && day >= 1 && day <= 31
+const monthLabel = (month) => formatMonth(new Date(`${month}-15T12:00`))
+
+// Adds a card, or edits `editing`. `onSubmit` gets the whole card and throws with the
+// reason when it can't be saved. `usedColors` lets a new card start with a color of its own.
+// With the closing and due days filled in, it offers the statements around `today` with
+// their estimated dates, to correct them with the real ones of the bank.
+// Changing those days only moves the statements still open: the ones already closed are
+// saved with the dates they had, so the `expenses` of the card stay on their statement.
+export default function CardModal({ editing = null, usedColors, expenses, today, onSubmit, onClose }) {
+  const [form, setForm] = useState(() => ({
+    name: editing?.name ?? '',
+    last4: editing?.last4 ?? '',
+    limit: editing ? String(editing.limit) : '',
+    closingDay: editing?.closingDay ? String(editing.closingDay) : '',
+    dueDay: editing?.dueDay ? String(editing.dueDay) : '',
+    color: editing?.color ?? pickColor(`card-${usedColors.length}`, usedColors),
+  }))
+  // The statements with real dates, by month: `{ closing, due }`. The others are estimated.
+  const [statements, setStatements] = useState(() =>
+    Object.fromEntries((editing?.statements ?? []).map(({ month, closing, due }) => [month, { closing, due }])),
+  )
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const pressedBackdrop = useRef(false)
+  useCloseOnEscape(onClose)
+
+  const update = (field) => (event) => setForm((prev) => ({ ...prev, [field]: event.target.value }))
+
+  const days = { closingDay: Number(form.closingDay), dueDay: Number(form.dueDay) }
+  const hasValidDays = isDay(days.closingDay) && isDay(days.dueDay)
+  // Last month's, this month's and the next one: the ones a purchase can still fall on.
+  // The days the card had: its closed statements keep following them.
+  const original = editing?.closingDay ? { closingDay: editing.closingDay, dueDay: editing.dueDay } : null
+  const daysChanged =
+    original !== null && (days.closingDay !== original.closingDay || days.dueDay !== original.dueDay)
+  const estimateOf = (month) => {
+    const before = original && statementOf(month, original)
+    return before && before.closing < today ? before : statementOf(month, days)
+  }
+  const rows = [-1, 0, 1].map((offset) => {
+    const month = addMonths(monthOf(today), offset)
+    return { ...estimateOf(month), ...statements[month], month, estimated: !statements[month] }
+  })
+  const setStatementDate = (row, field) => (event) =>
+    setStatements((prev) => ({
+      ...prev,
+      [row.month]: { closing: row.closing, due: row.due, [field]: event.target.value },
+    }))
+  const estimateAgain = (month) =>
+    setStatements((prev) => Object.fromEntries(Object.entries(prev).filter(([key]) => key !== month)))
+
+  const submit = async (event) => {
+    event.preventDefault()
+    const name = form.name.trim()
+    const limit = Number(form.limit)
+    if (!name) return setError('Ponele un nombre a la tarjeta.')
+    if (!(limit > 0)) return setError('El límite debe ser mayor a 0.')
+    if (form.last4 && !/^\d{4}$/.test(form.last4)) return setError('Los últimos dígitos son 4 números.')
+    const closingDay = Number(form.closingDay)
+    const dueDay = Number(form.dueDay)
+    const hasDays = form.closingDay !== '' || form.dueDay !== ''
+    if (hasDays && !(isDay(closingDay) && isDay(dueDay))) {
+      return setError('El cierre y el vencimiento van juntos, y son un día del 1 al 31.')
+    }
+    const loaded = Object.entries(statements).map(([month, dates]) => ({ month, ...dates }))
+    // With other days, what already closed is saved as it was (the loaded dates win).
+    const kept = daysChanged ? closedStatements({ ...editing, statements: loaded }, expenses, today) : []
+    const realStatements = [...kept.filter(({ month }) => !statements[month]), ...loaded].sort((a, b) =>
+      a.month.localeCompare(b.month),
+    )
+    const wrong = loaded.find(
+      ({ month, closing, due }) =>
+        !closing || !due || due <= closing || monthOf(closing) < addMonths(month, -1) || monthOf(closing) > addMonths(month, 1),
+    )
+    if (wrong) {
+      return setError(
+        `Revisá el resumen de ${monthLabel(wrong.month)}: cierra en ese mes (o unos días antes o después) y vence después de cerrar.`,
+      )
+    }
+
+    setError('')
+    setSaving(true)
+    try {
+      await onSubmit({
+        id: editing?.id ?? crypto.randomUUID(),
+        name,
+        limit,
+        color: form.color,
+        ...(form.last4 && { last4: form.last4 }),
+        ...(hasDays && { closingDay, dueDay }),
+        ...(realStatements.length > 0 && { statements: realStatements }),
+      })
+    } catch (saveError) {
+      setError(saveError.message)
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div
+      className="modal-backdrop"
+      onMouseDown={(event) => {
+        pressedBackdrop.current = event.target === event.currentTarget
+      }}
+      onClick={(event) => pressedBackdrop.current && event.target === event.currentTarget && onClose()}
+    >
+      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="card-modal-title">
+        <div className="modal__header">
+          <h3 id="card-modal-title">{editing ? 'Editar tarjeta' : 'Agregar tarjeta'}</h3>
+          <button type="button" className="icon-button" onClick={onClose} aria-label="Cerrar">
+            <X size={20} />
+          </button>
+        </div>
+
+        <form className="modal__form" onSubmit={submit}>
+          <label>
+            Nombre
+            <input type="text" value={form.name} onChange={update('name')} placeholder="Visa Banco…" autoFocus />
+          </label>
+
+          <div className="modal__row">
+            <label>
+              Límite (ARS)
+              <input type="number" step="any" min="0" value={form.limit} onChange={update('limit')} />
+            </label>
+            <label>
+              Últimos 4 dígitos (opcional)
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={4}
+                value={form.last4}
+                onChange={update('last4')}
+                placeholder="1234"
+                autoComplete="off"
+              />
+            </label>
+          </div>
+
+          <div className="modal__row">
+            <label>
+              Día de cierre (opcional)
+              <input
+                type="number"
+                step="1"
+                min="1"
+                max="31"
+                value={form.closingDay}
+                onChange={update('closingDay')}
+                placeholder="25"
+              />
+            </label>
+            <label>
+              Día de vencimiento
+              <input
+                type="number"
+                step="1"
+                min="1"
+                max="31"
+                value={form.dueDay}
+                onChange={update('dueDay')}
+                placeholder="5"
+              />
+            </label>
+          </div>
+          <p className="modal__hint">
+            Lo comprado después del cierre entra en el resumen siguiente. Sin estos días, cada cuota se da por
+            pagada cuando termina su mes.
+          </p>
+
+          {hasValidDays && (
+            <div className="field">
+              Fechas de cada resumen
+              <p className="modal__hint">
+                El banco las corre unos días cada mes. Corregí las estimadas con las de tu resumen.
+              </p>
+              {daysChanged && (
+                <p className="modal__hint">
+                  El cambio de día vale para los resúmenes abiertos: los que ya cerraron conservan sus fechas.
+                </p>
+              )}
+              {rows.map((row) => (
+                <div key={row.month} className="statement">
+                  <span className="field__label">
+                    Resumen de {monthLabel(row.month)}
+                    {row.estimated ? (
+                      <span className="muted">estimado</span>
+                    ) : (
+                      <button type="button" className="statement__reset" onClick={() => estimateAgain(row.month)}>
+                        Volver a estimar
+                      </button>
+                    )}
+                  </span>
+                  <div className="modal__row">
+                    <label>
+                      Cierra
+                      <input type="date" value={row.closing} onChange={setStatementDate(row, 'closing')} />
+                    </label>
+                    <label>
+                      Vence
+                      <input type="date" value={row.due} onChange={setStatementDate(row, 'due')} />
+                    </label>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="field">
+            Color
+            <ColorPicker inline value={form.color} onChange={(color) => setForm((prev) => ({ ...prev, color }))} />
+          </div>
+
+          <p className="modal__hint">Del número de la tarjeta solo se guardan esos cuatro dígitos.</p>
+          {error && <p className="modal__error">{error}</p>}
+
+          <div className="modal__actions">
+            <button type="button" className="ghost-button" onClick={onClose}>
+              Cancelar
+            </button>
+            <button type="submit" className="add-button" disabled={saving}>
+              {saving ? 'Guardando…' : 'Guardar'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}

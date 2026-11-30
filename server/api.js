@@ -4,7 +4,14 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { usedSymbols } from '../src/utils/portfolio.js'
-import { isValidAsset, isValidSettings, isValidSnapshot, isValidTransaction } from '../src/utils/validation.js'
+import {
+  isValidAsset,
+  isValidCard,
+  isValidCardExpense,
+  isValidSettings,
+  isValidSnapshot,
+  isValidTransaction,
+} from '../src/utils/validation.js'
 import { restoreData } from '../scripts/restoreData.js'
 import { STARTER_ASSETS } from './starterAssets.js'
 
@@ -14,7 +21,14 @@ export const APP_ID = 'portfolio-tracker'
 const YAHOO_URL = 'https://query1.finance.yahoo.com'
 const SETTINGS_FILE = 'settings.json'
 // What each document holds before anything is saved.
-const EMPTY_DOCUMENTS = { 'assets.json': STARTER_ASSETS, 'transactions.json': [], 'history.json': [] }
+const EMPTY_DOCUMENTS = {
+  'assets.json': STARTER_ASSETS,
+  'transactions.json': [],
+  'history.json': [],
+  // The credit cards page (/credit-card) keeps its own documents.
+  'cards.json': [],
+  'card-expenses.json': [],
+}
 
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'))
 
@@ -165,6 +179,25 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
       },
       // Symbol and type stay fixed: every transaction points at them.
       editable: { key: 'symbol', fields: ['color', 'name', 'category', 'ratio'] },
+    },
+    '/api/cards': {
+      file: dataFile('cards.json'),
+      validate: isValidCard,
+      uniqueKey: 'id',
+      idKey: 'id',
+      // A card with expenses stays: they would be left pointing at nothing.
+      findDeleteError: (ids) => {
+        const used = new Set(readJson(dataFile('card-expenses.json')).map((expense) => expense.cardId))
+        return ids.some((id) => used.has(id)) ? 'No se puede borrar una tarjeta que tiene gastos' : null
+      },
+      editable: { key: 'id', fields: ['name', 'last4', 'limit', 'color', 'closingDay', 'dueDay', 'statements'] },
+    },
+    '/api/card-expenses': {
+      file: dataFile('card-expenses.json'),
+      validate: isValidCardExpense,
+      uniqueKey: 'id',
+      idKey: 'id',
+      editable: { key: 'id', fields: ['cardId', 'date', 'description', 'amount', 'installments'] },
     },
   }
 
