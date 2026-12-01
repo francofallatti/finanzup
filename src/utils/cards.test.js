@@ -7,13 +7,17 @@ import {
   dueDate,
   estimatedStatements,
   expenseStatus,
+  financedOf,
   hasDollars,
-  inPesos,
   installmentPlan,
   openStatement,
+  rateOn,
   spendingSeries,
+  statementBalance,
+  statementHistory,
   statementMonth,
   statementOf,
+  statementRate,
   totalUsage,
   usedShare,
 } from './cards.js'
@@ -260,19 +264,68 @@ describe('expenseStatus', () => {
   })
 })
 
-describe('inPesos', () => {
+describe('expenses in dollars', () => {
   const expenses = [expense(), expense({ id: 'usd', amount: 10.5, currency: 'USD', installments: 3 })]
 
-  it('converts the expenses in dollars at the rate and leaves the others', () => {
-    const [pesos, dollars] = inPesos(expenses, 1500.5)
-    expect(pesos).toBe(expenses[0])
-    expect(dollars).toMatchObject({ id: 'usd', amount: 15755.25, installments: 3 })
+  it('converts each installment at the rate of its statement, to the cent', () => {
+    const rateOf = (month) => ({ '2026-10': 1000, '2026-11': 1500.5 })[month]
+    expect(installmentPlan(expenses[1], CARDS[0], rateOf).map(({ month, amount }) => [month, amount])).toEqual([
+      ['2026-10', 3500],
+      ['2026-11', 5251.75],
+      ['2026-12', 0],
+    ])
+    // One in pesos is left as it is.
+    expect(installmentPlan(expenses[0], CARDS[0], rateOf)[0].amount).toBe(600)
   })
 
   it('counts them as 0 without a rate, and still as expenses of their card', () => {
-    const converted = inPesos(expenses, null)
-    expect(converted[1].amount).toBe(0)
-    expect(cardUsage(CARDS, converted, '2026-10-20')[0]).toMatchObject({ used: 600, expenseCount: 2 })
+    expect(cardUsage(CARDS, expenses, '2026-10-20')[0]).toMatchObject({ used: 600, expenseCount: 2 })
+  })
+
+  it('finds the rate of a day, or of the last day before it that has one', () => {
+    const history = new Map([['2026-10-30', 1400]])
+    expect(rateOn(history, '2026-10-30')).toBe(1400)
+    expect(rateOn(history, '2026-11-01')).toBe(1400)
+    expect(rateOn(history, '2026-11-20')).toBe(null)
+    expect(rateOn(history, '2026-10-29')).toBe(null)
+    expect(rateOn(null, '2026-10-30')).toBe(null)
+  })
+
+  it('takes for a statement the saved rate, then the one of the day it was paid, then the one of today', () => {
+    const card = { ...CARDS[0], closingDay: 25, dueDay: 5 }
+    const history = { card: new Map([['2026-11-05', 1400], ['2026-10-30', 1300]]), official: new Map([['2026-11-05', 1100]]) }
+    const dollars = { card: 1500, official: 1200, history }
+    // Still to be paid: today's.
+    expect(statementRate(card, '2026-10', '2026-11-03', dollars)).toBe(1500)
+    // Past its due day: the rate of that day.
+    expect(statementRate(card, '2026-10', '2026-11-20', dollars)).toBe(1400)
+    // Marked as paid before: the rate of the day it was marked.
+    const early = { ...card, payments: [{ month: '2026-10', date: '2026-10-30' }] }
+    expect(statementRate(early, '2026-10', '2026-11-03', dollars)).toBe(1300)
+    // The one loaded from the bank's statement wins.
+    const loaded = { ...card, payments: [{ month: '2026-10', date: '2026-10-30', dollar: 'other', rate: 1333.5 }] }
+    expect(statementRate(loaded, '2026-10', '2026-11-20', dollars)).toBe(1333.5)
+    expect(statementRate(loaded, '2026-11', '2026-11-20', dollars)).toBe(1500)
+    // A card paid with dollars follows the official one.
+    const official = { ...card, dollar: 'official' }
+    expect(statementRate(official, '2026-10', '2026-11-03', dollars)).toBe(1200)
+    expect(statementRate(official, '2026-10', '2026-11-20', dollars)).toBe(1100)
+    // Without the history, or without that day in it, today's; without any, none.
+    expect(statementRate(card, '2026-10', '2026-11-20', { card: 1500 })).toBe(1500)
+    expect(statementRate(card, '2026-09', '2026-11-20', dollars)).toBe(1500)
+    expect(statementRate(card, '2026-10', '2026-11-20', null)).toBe(null)
+  })
+
+  it('keeps a paid statement at its rate in the chart while the ones to come follow today', () => {
+    const card = { ...CARDS[0], closingDay: 25, dueDay: 5, payments: [{ month: '2026-10', date: '2026-11-05', dollar: 'card', rate: 1000 }] }
+    const usd = expense({ id: 'usd', amount: 30, currency: 'USD', installments: 3 })
+    const series = spendingSeries([usd], 'month', '2026-11-20', [card], { card: 1500 })
+    expect(series.filter((point) => point.amount > 0)).toEqual([
+      { key: '2026-11', amount: 10000, upcoming: false },
+      { key: '2026-12', amount: 15000, upcoming: true },
+      { key: '2027-01', amount: 15000, upcoming: true },
+    ])
+    expect(cardUsage([card], [usd], '2026-11-20', { card: 1500 })[0]).toMatchObject({ used: 30000, due: 10000 })
   })
 
   it('tells whether there is any expense in dollars', () => {
@@ -314,16 +367,17 @@ describe('cardUsage and totalUsage', () => {
       dueNextOwed: 200,
       pesos: { used: 1100, due: 900, dueOwed: 900, dueNext: 200, dueNextOwed: 200 },
       usd: { used: 0, due: 0, dueOwed: 0, dueNext: 0, dueNextOwed: 0 },
+      financed: { pesos: 0, usd: 0 },
     })
   })
 
   it('keeps pesos and dollars apart, and counts the dollars against the limit at the rate', () => {
     const mixed = [...expenses, expense({ id: 'd', date: '2026-11-10', amount: 0.3, installments: 3, currency: 'USD' })]
-    const total = totalUsage(CARDS, mixed, TODAY, 1000)
+    const total = totalUsage(CARDS, mixed, TODAY, { card: 1000 })
     expect(total.pesos).toEqual({ used: 1100, due: 900, dueOwed: 900, dueNext: 200, dueNextOwed: 200 })
     expect(total.usd).toEqual({ used: 0.3, due: 0.1, dueOwed: 0.1, dueNext: 0.1, dueNextOwed: 0.1 })
     expect(total).toMatchObject({ used: 1400, available: 100, due: 1000, dueNext: 300 })
-    const [visa] = cardUsage(CARDS, mixed, TODAY, 1000)
+    const [visa] = cardUsage(CARDS, mixed, TODAY, { card: 1000 })
     expect(visa).toMatchObject({ used: 700, usd: { used: 0.3, due: 0.1, dueNext: 0.1 }, pesos: { used: 400 } })
     // Without a rate the dollars are still listed, but take nothing of the limit.
     expect(totalUsage(CARDS, mixed, TODAY)).toMatchObject({ used: 1100, usd: { used: 0.3 } })
@@ -420,9 +474,14 @@ describe('a statement paid before it is due', () => {
       estimated: true,
       pesos: 200,
       usd: 30,
+      carried: { pesos: 0, usd: 0 },
+      payment: null,
       paid: null,
+      unpaid: { pesos: 0, usd: 0 },
       pending: true,
+      rate: null,
     })
+    expect(closedStatement(CLOSING, expenses, '2026-12-03', { card: 1500 })).toMatchObject({ usd: 30, rate: 1500 })
     expect(closedStatement(PAID, expenses, '2026-12-03')).toMatchObject({ paid: '2026-12-01', pending: true })
     expect(closedStatement(PAID, expenses, '2026-12-06')).toMatchObject({ month: '2026-11', pending: false })
     // The day it closes it is still open: the one before is the last closed.
@@ -432,10 +491,73 @@ describe('a statement paid before it is due', () => {
 
   it('splits what falls due this month into paid and still owed, per currency', () => {
     const other = expense({ id: 'd', cardId: 'master', date: '2026-12-02', amount: 70 })
-    const total = totalUsage([PAID, CARDS[1]], [before, dollars, other], '2026-12-03', 1000)
+    const total = totalUsage([PAID, CARDS[1]], [before, dollars, other], '2026-12-03', { card: 1000 })
     expect(total.pesos).toMatchObject({ due: 270, dueOwed: 70 })
     expect(total.usd).toMatchObject({ used: 0, due: 30, dueOwed: 0 })
     expect(total).toMatchObject({ used: 470, due: 30270, dueOwed: 70 })
+  })
+})
+
+describe('a statement paid in part', () => {
+  // Of the November statement ($200 and US$30), $50 and US$10 are paid on 01/12.
+  const payment = { month: '2026-11', date: '2026-12-01', pesos: 50, usd: 10, dollar: 'card', rate: 1000 }
+  const PART = { ...CLOSING, payments: [payment] }
+  const expenses = [
+    expense({ id: 'a', date: '2026-11-10', amount: 600, installments: 3 }),
+    expense({ id: 'c', date: '2026-11-12', amount: 30, currency: 'USD' }),
+  ]
+
+  it('leaves the rest unpaid and carries it to the next statement', () => {
+    expect(closedStatement(PART, expenses, '2026-12-03', { card: 1500 })).toMatchObject({
+      pesos: 200,
+      usd: 30,
+      payment,
+      paid: '2026-12-01',
+      unpaid: { pesos: 150, usd: 20 },
+      rate: 1000,
+    })
+    expect(statementBalance(PART, expenses, '2026-12', '2026-12-28')).toEqual({
+      pesos: 350,
+      usd: 20,
+      carried: { pesos: 150, usd: 20 },
+    })
+    // Before the payment nothing is carried.
+    expect(statementBalance(PART, expenses, '2026-12', '2026-11-30')).toMatchObject({ pesos: 200, usd: 0 })
+  })
+
+  it('keeps what is financed in use, falling due with the next statement', () => {
+    expect(financedOf(PART, expenses, '2026-12-03')).toEqual([{ month: '2026-12', due: '2027-01-05', pesos: 150, usd: 20 }])
+    const [visa] = cardUsage([PART], expenses, '2026-12-03', { card: 1500 })
+    expect(visa.pesos).toMatchObject({ used: 550, due: 200, dueOwed: 0, dueNext: 350, dueNextOwed: 350 })
+    expect(visa.usd).toMatchObject({ used: 20, due: 30, dueOwed: 0, dueNext: 20 })
+    // The dollars left count at today's rate, not at the one of the payment.
+    expect(visa).toMatchObject({ used: 30550, available: -29550, financed: { pesos: 150, usd: 20 } })
+    expect(totalUsage([PART, CARDS[1]], expenses, '2026-12-03', { card: 1500 })).toMatchObject({
+      used: 30550,
+      financed: { pesos: 150, usd: 20 },
+    })
+  })
+
+  it('stops being financed once the next statement is paid or falls due', () => {
+    expect(financedOf(PART, expenses, '2027-01-10')).toEqual([])
+    expect(cardUsage([PART], expenses, '2027-01-10')[0]).toMatchObject({ used: 200, financed: { pesos: 0, usd: 0 } })
+    const settled = { ...CLOSING, payments: [payment, { month: '2026-12', date: '2026-12-28' }] }
+    expect(financedOf(settled, expenses, '2026-12-29')).toEqual([])
+    expect(cardUsage([settled], expenses, '2026-12-29')[0].pesos.used).toBe(200)
+  })
+
+  it('carries on what a second payment in part leaves, and counts a payment of nothing', () => {
+    const again = { ...CLOSING, payments: [payment, { month: '2026-12', date: '2026-12-28', pesos: 100 }] }
+    expect(financedOf(again, expenses, '2026-12-29')).toEqual([{ month: '2027-01', due: '2027-02-05', pesos: 250, usd: 0 }])
+    const none = { ...CLOSING, payments: [{ month: '2026-11', date: '2026-12-05', pesos: 0, usd: 0 }] }
+    expect(financedOf(none, expenses, '2026-12-06')).toMatchObject([{ pesos: 200, usd: 30 }])
+  })
+
+  it('lists the closed statements with their payment, the newest first', () => {
+    const history = statementHistory(PART, expenses, '2026-12-28', { card: 1500 })
+    expect(history.map(({ month }) => month)).toEqual(['2026-12', '2026-11'])
+    expect(history[0]).toMatchObject({ pesos: 350, usd: 20, carried: { pesos: 150, usd: 20 }, payment: null, rate: 1500 })
+    expect(history[1]).toMatchObject({ pesos: 200, usd: 30, unpaid: { pesos: 150, usd: 20 }, rate: 1000 })
   })
 })
 

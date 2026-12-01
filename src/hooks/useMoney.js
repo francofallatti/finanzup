@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react'
-import { fetchDollarRates } from '../services/dolarApi.js'
+import { fetchDollarHistory, fetchDollarRates } from '../services/dolarApi.js'
 import { moneyFormatters } from '../utils/format.js'
 
 const REFRESH_INTERVAL = 10 * 60 * 1000
@@ -10,7 +10,7 @@ export const MoneyContext = createContext(moneyFormatters(null))
 
 export const useMoney = () => useContext(MoneyContext)
 
-// The CCL dollar (`{ ccl, updatedAt }`, fetchDollarRates), or null until
+// Today's dollars (`{ ccl, card, official, updatedAt }`, fetchDollarRates), or null until
 // it loads or if it fails. Fetched only while `enabled`, and refreshed every 10 minutes.
 export function useDollarRates(enabled) {
   const [rates, setRates] = useState(null)
@@ -42,4 +42,30 @@ export function useDollarRates(enabled) {
 
   // Loading: wanted, not here yet and not failed.
   return { rates, failed, loading: enabled && !rates && !failed }
+}
+
+// The past rates of the dollars `kinds` (an array of 'card' and 'official'), as
+// `{ [kind]: Map }` (fetchDollarHistory), or null until they load. Asked for once per kind.
+export function useDollarHistory(kinds) {
+  const key = kinds.join(',')
+  const [state, setState] = useState({ history: null, failed: false })
+
+  useEffect(() => {
+    if (!key) return
+    let cancelled = false
+    const wanted = key.split(',')
+    Promise.all(wanted.map(fetchDollarHistory))
+      .then((maps) => {
+        if (cancelled) return
+        setState({ history: Object.fromEntries(wanted.map((kind, index) => [kind, maps[index]])), failed: false })
+      })
+      .catch(() => {
+        if (!cancelled) setState((prev) => ({ ...prev, failed: true }))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [key])
+
+  return state
 }

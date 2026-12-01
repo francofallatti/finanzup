@@ -147,7 +147,8 @@ export default function ExpenseModal({ cards, initialCardId, editing = null, tod
             <p className="modal__hint">Entra en el resumen que vence {dueLabel(plan[0])}.</p>
           )}
           {form.currency === 'USD' && (
-            <p className="modal__hint">Se guarda en dólares y cuenta contra el límite al dólar tarjeta de cada día.</p>
+            <p className="modal__hint">Se guarda en dólares y cuenta contra el límite al dólar de cada día (el tarjeta, o el oficial si la tarjeta
+              lo tiene elegido).</p>
           )}
           {error && <p className="modal__error">{error}</p>}
 

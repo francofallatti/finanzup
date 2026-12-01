@@ -128,13 +128,19 @@ const isStatementList = (statements) =>
   statements.every(isStatement) &&
   new Set(statements.map((statement) => statement.month)).size === statements.length
 
-// A statement marked as paid: `month` names it and `date` is the day it was paid, never
-// in the future. One per month at most.
+// The payment of a statement: `month` names it and `date` is the day it was paid, never
+// in the future. One per month at most. `pesos` and `usd` are what was paid of each
+// currency when it wasn't all of it. `rate` is the pesos per dollar its dollars were paid
+// at and `dollar` which one that was: the card one, the official one or another.
 const isPayment = (payment) =>
   typeof payment?.month === 'string' &&
   /^\d{4}-(0[1-9]|1[0-2])$/.test(payment.month) &&
   isDay(payment.date) &&
-  payment.date <= localDay()
+  payment.date <= localDay() &&
+  isOptional(payment.pesos, isAmount) &&
+  isOptional(payment.usd, isAmount) &&
+  isOptional(payment.rate, isPositive) &&
+  isOptional(payment.dollar, (dollar) => ['card', 'official', 'other'].includes(dollar))
 
 const isPaymentList = (payments) =>
   Array.isArray(payments) &&
@@ -151,6 +157,8 @@ export const isValidCard = (card) =>
   isOptional(card.dueDay, isDayOfMonth) &&
   isOptional(card.statements, isStatementList) &&
   isOptional(card.payments, isPaymentList) &&
+  // Without it, the dollars count at the card dollar.
+  isOptional(card.dollar, (dollar) => dollar === 'official') &&
   // The day it closes and the day it is paid go together.
   (card.closingDay === undefined) === (card.dueDay === undefined)
 

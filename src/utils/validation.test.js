@@ -132,6 +132,19 @@ describe('isValidCard', () => {
     expect(isValidCard({ ...card, closingDay: 2.5, dueDay: 5 })).toBe(false)
   })
 
+  it('accepts the dollar of the card, and a payment in part or with the dollar it was paid at', () => {
+    expect(isValidCard({ ...card, dollar: 'official' })).toBe(true)
+    expect(isValidCard({ ...card, dollar: 'card' })).toBe(false)
+    const payment = { month: '2026-10', date: '2026-11-01' }
+    const paid = (extra) => isValidCard({ ...card, payments: [{ ...payment, ...extra }] })
+    expect(paid({ pesos: 50000, usd: 0, dollar: 'other', rate: 1480.5 })).toBe(true)
+    expect(paid({ dollar: 'card', rate: 1480 })).toBe(true)
+    expect(paid({ pesos: -1 })).toBe(false)
+    expect(paid({ usd: '10' })).toBe(false)
+    expect(paid({ rate: 0 })).toBe(false)
+    expect(paid({ dollar: 'blue' })).toBe(false)
+  })
+
   it('accepts the statements marked as paid, one per month and never in the future', () => {
     const payment = { month: '2026-10', date: '2026-11-01' }
     expect(isValidCard({ ...card, payments: [payment] })).toBe(true)

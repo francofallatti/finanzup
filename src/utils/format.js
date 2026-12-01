@@ -19,9 +19,11 @@ export const formatARS = (value) => ars.format(value)
 export const formatAxisARS = (value) => arsCompact.format(value)
 
 // Pesos and dollars side by side, the way a card statement totals them: '$ 150.000 y
-// US$25.00'. Without dollars, only the pesos.
-export const formatPesosAndDollars = (pesos, dollars) =>
-  dollars ? `${formatARS(pesos)} y US${formatUSD(dollars)}` : formatARS(pesos)
+// US$25.00'. Without dollars, only the pesos; without pesos, only the dollars.
+export const formatPesosAndDollars = (pesos, dollars) => {
+  if (!dollars) return formatARS(pesos)
+  return pesos ? `${formatARS(pesos)} y US${formatUSD(dollars)}` : `US${formatUSD(dollars)}`
+}
 
 // Next to amounts in pesos, a dollar amount says so: '$1,234.56' → 'US$1,234.56'.
 const labelUSD = (text) => text.replace('$', 'US$')

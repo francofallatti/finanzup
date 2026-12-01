@@ -52,7 +52,8 @@ const cards = [
     closingDay: 25,
     dueDay: 5,
     statements: [{ month: '2026-10', closing: '2026-10-28', due: '2026-11-06' }],
-    payments: [{ month: '2026-10', date: '2026-11-02' }],
+    payments: [{ month: '2026-10', date: '2026-11-02', pesos: 1000.5, usd: 0, dollar: 'other', rate: 1480.5 }],
+    dollar: 'official',
   },
 ]
 const expenses = [

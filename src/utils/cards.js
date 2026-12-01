@@ -1,7 +1,9 @@
 // Calculations of the credit cards page. Nothing derived is saved: what is in use, what
 // falls due each month and the chart series all come from the expenses (card-expenses.json)
 // and the closing and due days of their cards (cards.json).
-// Amounts are pesos (inPesos converts the expenses made in dollars). Months are 'YYYY-MM' and days 'YYYY-MM-DD', local, compared as text.
+// Amounts are pesos; an expense made in dollars is converted statement by statement, at the
+// dollar each one was paid at (statementRate). Months are 'YYYY-MM' and days 'YYYY-MM-DD',
+// local, compared as text.
 
 export const monthOf = (date) => date.slice(0, 7)
 
@@ -65,12 +67,58 @@ export function estimatedStatements(card, today) {
   return [...(closed.due >= today ? [closed] : []), open].filter((statement) => statement.estimated)
 }
 
-// The day the statement named `month` of `card` was marked as paid (`card.payments`), or
-// null when it wasn't by `today`. A statement can be paid before it is due.
-export const paidOn = (card, month, today) => {
-  const date = card?.payments?.find((payment) => payment.month === month)?.date
-  return date && date <= today ? date : null
+// The payment of the statement named `month` of `card` (`card.payments`:
+// `{ month, date, pesos?, usd?, dollar?, rate? }`), or null when it wasn't made by `today`.
+// A statement can be paid before it is due.
+export const paymentOf = (card, month, today) => {
+  const payment = card?.payments?.find((item) => item.month === month)
+  return payment && payment.date <= today ? payment : null
 }
+
+// The day that statement was paid, or null.
+export const paidOn = (card, month, today) => paymentOf(card, month, today)?.date ?? null
+
+// A payment that says how much was paid (`pesos`, `usd`) covers a part of its statement;
+// without amounts it covers all of it.
+export const isPartialPayment = (payment) => payment?.pesos !== undefined || payment?.usd !== undefined
+
+// How each dollar is called: "dólar tarjeta", "dólar oficial".
+export const DOLLAR_NAMES = { card: 'tarjeta', official: 'oficial' }
+
+// Which dollar the expenses in dollars of `card` count at: 'card' (the card dollar, for who
+// pays them in pesos) or 'official' (`card.dollar`). It is the one a statement counts at
+// until it is paid; each payment then says which one it was paid at.
+export const dollarKind = (card) => (card?.dollar === 'official' ? 'official' : 'card')
+
+// The rate of `day` in a history (a Map of 'YYYY-MM-DD' to pesos per dollar), or of the last
+// day before it that has one (weekends and holidays have none). null when there is none.
+const DAYS_BACK = 10
+export function rateOn(history, day) {
+  if (!history) return null
+  for (let back = 0; back <= DAYS_BACK; back++) {
+    const rate = history.get(addDays(day, -back))
+    if (rate) return rate
+  }
+  return null
+}
+
+// The pesos per dollar the dollars of the statement `month` of `card` count at on `today`:
+// - the one of its payment (`rate`), which is what the bank charged;
+// - otherwise, once it is paid (marked as paid, or past its due day), the rate of that day;
+// - otherwise today's.
+// `dollars` is `{ card, official, history? }`: today's rate of each kind (see dollarKind)
+// and `history`, the past ones, as a Map per kind (see rateOn). null without any rate.
+export function statementRate(card, month, today, dollars) {
+  const saved = paymentOf(card, month, today)?.rate
+  if (saved) return saved
+  const kind = dollarKind(card)
+  const due = dueDate(month, card)
+  const paid = paidOn(card, month, today) ?? (due < today ? due : null)
+  return (paid && rateOn(dollars?.history?.[kind], paid)) || (dollars?.[kind] ?? null)
+}
+
+// The rate of each statement of `card`, as installmentPlan takes it.
+export const ratesOf = (card, today, dollars) => (month) => statementRate(card, month, today, dollars)
 
 // The statements of `card` that closed before `today`, from the one of its first expense,
 // as `{ month, closing, due }` with the dates they have now (real or estimated). Saving them
@@ -91,17 +139,22 @@ export function closedStatements(card, expenses, today) {
 // The installments of an expense: one per statement of its card, from the one the purchase
 // goes on. `month` is the statement's and `due` the day it is paid. They are worked out in
 // cents and the last one takes what the division leaves, so they add up to the amount exactly.
-export function installmentPlan({ date, amount, installments = 1 }, card) {
+// The amounts are in the currency of the expense. With `rateOf` (the pesos per dollar of a
+// statement, by its month: see ratesOf), the ones of an expense in dollars come in pesos,
+// each at the rate of its statement and to the cent; without a rate they count as 0.
+export function installmentPlan({ date, amount, installments = 1, currency }, card, rateOf) {
   const cents = Math.round(amount * 100)
   const each = Math.floor(cents / installments)
   const first = statementMonth(date, card)
+  const convert = Boolean(rateOf) && currency === 'USD'
   return Array.from({ length: installments }, (_, index) => {
     const month = addMonths(first, index)
+    const own = index === installments - 1 ? cents - each * (installments - 1) : each
     return {
       number: index + 1,
       month,
       due: dueDate(month, card),
-      amount: (index === installments - 1 ? cents - each * (installments - 1) : each) / 100,
+      amount: (convert ? Math.round(own * (rateOf(month) ?? 0)) : own) / 100,
     }
   })
 }
@@ -114,8 +167,9 @@ const sum = (amounts) => Math.round(amounts.reduce((total, amount) => total + am
 // calendar month (already or not) and `dueNext` the next one; `dueOwed` and `dueNextOwed`
 // are the part of each still owed. `current` is the number of the first installment still owed
 // (the last one once it's all paid) and `lastDue` the day the last one is paid.
-export function expenseStatus(expense, card, today) {
-  const plan = installmentPlan(expense, card)
+// With `rateOf` an expense in dollars is counted in pesos (see installmentPlan).
+export function expenseStatus(expense, card, today, rateOf) {
+  const plan = installmentPlan(expense, card, rateOf)
   const owed = plan.filter((installment) => installment.due >= today && !paidOn(card, installment.month, today))
   const month = monthOf(today)
   const dueIn = (target, list = plan) =>
@@ -134,14 +188,6 @@ export function expenseStatus(expense, card, today) {
   }
 }
 
-// The expenses with their amount in pesos: one in dollars (`currency: 'USD'`) is converted
-// at `rate` (pesos per dollar), to the cent. Everything here that adds amounts up takes
-// them like this. Without a rate (null) a dollar expense counts as 0 until there is one.
-export const inPesos = (expenses, rate) =>
-  expenses.map((expense) =>
-    expense.currency === 'USD' ? { ...expense, amount: Math.round(expense.amount * (rate ?? 0) * 100) / 100 } : expense,
-  )
-
 export const hasDollars = (expenses) => expenses.some((expense) => expense.currency === 'USD')
 
 // How full something is, as a % between 0 and 100 (a card over its limit shows full).
@@ -150,9 +196,13 @@ export const usedShare = (used, limit) => (limit > 0 ? Math.min(Math.max((used /
 const byId = (cards) => new Map(cards.map((card) => [card.id, card]))
 
 // What a list of expenses adds up to: still owed, and paid this month and the next one,
-// each with the part of it still owed.
-const owedOf = (expenses, cardOf, today) => {
-  const statuses = expenses.map((expense) => expenseStatus(expense, cardOf.get(expense.cardId), today))
+// each with the part of it still owed. Each expense in its own currency, or, with `dollars`
+// (see statementRate; null counts the dollars as 0), all of them in pesos.
+const owedOf = (expenses, cardOf, today, dollars) => {
+  const statuses = expenses.map((expense) => {
+    const card = cardOf.get(expense.cardId)
+    return expenseStatus(expense, card, today, dollars === undefined ? undefined : ratesOf(card, today, dollars))
+  })
   return {
     used: sum(statuses.map((status) => status.remaining)),
     due: sum(statuses.map((status) => status.due)),
@@ -162,72 +212,138 @@ const owedOf = (expenses, cardOf, today) => {
   }
 }
 
-// The last statement of `card` that closed before `today`, the one that is paid next:
-// its dates, what it adds up to in each currency (`pesos`, `usd`), the day it was marked
-// as paid (`paid`, or null) and whether it is still to fall due (`pending`: once its due
-// day is past it counts as paid anyway). `expenses` are the ones of the card.
-export function closedStatement(card, expenses, today) {
-  const statement = statementOf(addMonths(statementMonth(today, card), -1), card)
-  const total = (list) =>
+const NOTHING = { pesos: 0, usd: 0 }
+
+// What the statement `month` of `card` adds up to in each currency (`pesos`, `usd`): its
+// installments plus what was left unpaid of the one before (`carried`).
+export function statementBalance(card, expenses, month, today) {
+  const of = (inDollars) =>
     sum(
-      list.flatMap((expense) =>
-        installmentPlan(expense, card)
-          .filter((installment) => installment.month === statement.month)
-          .map((installment) => installment.amount),
-      ),
+      expenses
+        .filter((expense) => expense.cardId === card.id && (expense.currency === 'USD') === inDollars)
+        .flatMap((expense) =>
+          installmentPlan(expense, card)
+            .filter((installment) => installment.month === month)
+            .map((installment) => installment.amount),
+        ),
     )
-  const inDollars = (expense) => expense.currency === 'USD'
+  const carried = unpaidOf(card, expenses, addMonths(month, -1), today)
+  return { pesos: sum([of(false), carried.pesos]), usd: sum([of(true), carried.usd]), carried }
+}
+
+// What was left unpaid of the statement `month`, in each currency: nothing unless it was
+// paid in part. It goes on to the next statement.
+export function unpaidOf(card, expenses, month, today) {
+  const payment = paymentOf(card, month, today)
+  if (!isPartialPayment(payment)) return NOTHING
+  const { pesos, usd } = statementBalance(card, expenses, month, today)
+  const left = (total, paid) => Math.max(sum([total, -(paid ?? total)]), 0)
+  return { pesos: left(pesos, payment.pesos), usd: left(usd, payment.usd) }
+}
+
+// What is financed on `today`: what was left of the statements of `card` paid in part,
+// while the statement it went on to (`month`, paid on `due`) is not paid nor past its due day.
+export function financedOf(card, expenses, today) {
+  return (card.payments ?? [])
+    .filter((payment) => isPartialPayment(payment) && payment.date <= today)
+    .map((payment) => {
+      const month = addMonths(payment.month, 1)
+      return { month, due: dueDate(month, card), ...unpaidOf(card, expenses, payment.month, today) }
+    })
+    .filter((item) => !paidOn(card, item.month, today) && item.due >= today && (item.pesos > 0 || item.usd > 0))
+}
+
+// The statement `month` of `card` on `today`: its dates, what it adds up to in each
+// currency (`pesos`, `usd`, with `carried` from the one before), its payment (`payment`,
+// and `paid`, the day), what the payment left unpaid (`unpaid`), whether it is still to
+// fall due (`pending`: once its due day is past it counts as paid anyway) and the pesos
+// per dollar its dollars count at (`rate`, see statementRate).
+export function statementSummary(card, expenses, month, today, dollars = null) {
+  const payment = paymentOf(card, month, today)
+  const statement = statementOf(month, card)
   return {
     ...statement,
-    pesos: total(expenses.filter((expense) => !inDollars(expense))),
-    usd: total(expenses.filter(inDollars)),
-    paid: paidOn(card, statement.month, today),
+    ...statementBalance(card, expenses, month, today),
+    payment,
+    paid: payment?.date ?? null,
+    unpaid: unpaidOf(card, expenses, month, today),
     pending: statement.due >= today,
+    rate: statementRate(card, month, today, dollars),
   }
 }
 
-// `cardOf` is a Map of the cards by id; the expenses must all be of one of them.
+// The last statement of `card` that closed before `today`, the one that is paid next.
+export const closedStatement = (card, expenses, today, dollars = null) =>
+  statementSummary(card, expenses, addMonths(statementMonth(today, card), -1), today, dollars)
+
+// Every statement of `card` that closed before `today`, the newest first (statementSummary).
+export const statementHistory = (card, expenses, today, dollars = null) =>
+  closedStatements(card, expenses, today)
+    .map(({ month }) => statementSummary(card, expenses, month, today, dollars))
+    .reverse()
+
+// What the `expenses` of `cards` add up to against `limit`.
 // The limit is one, in pesos: `used`, `due` and `dueNext` have the dollars converted at
-// `rate`. What is owed in each currency, the way the bank's statement lists it, is in
-// `pesos` and `usd`.
-const usageOf = (limit, expenses, cardOf, today, rate) => {
+// the rate of each statement (`dollars`, see statementRate). What is owed in each currency,
+// the way the bank's statement lists it, is in `pesos` and `usd`. What was left of a
+// statement paid in part (`financed`) is owed too, and falls due with the next statement.
+const usageOf = (limit, expenses, cards, today, dollars) => {
+  const cardOf = byId(cards)
   const inDollars = (expense) => expense.currency === 'USD'
-  const all = owedOf(inPesos(expenses, rate), cardOf, today)
+  const carries = cards.flatMap((card) => financedOf(card, expenses, today).map((item) => ({ ...item, card })))
+  const month = monthOf(today)
+  const withCarries = (owed, amountOf) => {
+    const dueIn = (target) => sum(carries.filter((item) => monthOf(item.due) === target).map(amountOf))
+    const now = dueIn(month)
+    const next = dueIn(addMonths(month, 1))
+    return {
+      used: sum([owed.used, ...carries.map(amountOf)]),
+      due: sum([owed.due, now]),
+      dueOwed: sum([owed.dueOwed, now]),
+      dueNext: sum([owed.dueNext, next]),
+      dueNextOwed: sum([owed.dueNextOwed, next]),
+    }
+  }
+  const converted = (item) =>
+    item.pesos + Math.round(item.usd * (statementRate(item.card, item.month, today, dollars) ?? 0) * 100) / 100
+  const all = withCarries(owedOf(expenses, cardOf, today, dollars), converted)
   return {
     limit,
     ...all,
     available: limit - all.used,
-    pesos: owedOf(expenses.filter((expense) => !inDollars(expense)), cardOf, today),
-    usd: owedOf(expenses.filter(inDollars), cardOf, today),
+    pesos: withCarries(owedOf(expenses.filter((expense) => !inDollars(expense)), cardOf, today), (item) => item.pesos),
+    usd: withCarries(owedOf(expenses.filter(inDollars), cardOf, today), (item) => item.usd),
+    financed: { pesos: sum(carries.map((item) => item.pesos)), usd: sum(carries.map((item) => item.usd)) },
   }
 }
 
 // Each card with what it has in use on `today` (`used`), what is left of its limit
 // (`available`, negative when over it), what is paid this month and the next one (`due`,
-// `dueNext`), all in pesos with the dollars at `rate` (null: they count as 0); the same
-// three per currency (`pesos`, `usd`), how many expenses it has, the statement that is
+// `dueNext`), all in pesos with the dollars at `dollars` (see statementRate; null: they
+// count as 0); the same
+// three per currency (`pesos`, `usd`), what is financed (`financed`), how many expenses it
+// has, the statement that is
 // open (`statement`), the last one that closed (`closed`, see closedStatement) and the ones
 // whose dates are still an estimate (`toConfirm`, see estimatedStatements).
-export function cardUsage(cards, expenses, today, rate = null) {
-  const cardOf = byId(cards)
+export function cardUsage(cards, expenses, today, dollars = null) {
   return cards.map((card) => {
     const own = expenses.filter((expense) => expense.cardId === card.id)
     return {
       ...card,
-      ...usageOf(card.limit, own, cardOf, today, rate),
+      ...usageOf(card.limit, own, [card], today, dollars),
       expenseCount: own.length,
       statement: openStatement(card, today),
-      closed: closedStatement(card, own, today),
+      closed: closedStatement(card, own, today, dollars),
       toConfirm: estimatedStatements(card, today),
     }
   })
 }
 
 // The same, for every card together. Expenses of a card that no longer exists don't count.
-export function totalUsage(cards, expenses, today, rate = null) {
+export function totalUsage(cards, expenses, today, dollars = null) {
   const cardOf = byId(cards)
   const limit = sum(cards.map((card) => card.limit))
-  return usageOf(limit, expenses.filter((expense) => cardOf.has(expense.cardId)), cardOf, today, rate)
+  return usageOf(limit, expenses.filter((expense) => cardOf.has(expense.cardId)), cards, today, dollars)
 }
 
 const addTo = (totals, key, amount) => totals.set(key, (totals.get(key) ?? 0) + amount)
@@ -254,12 +370,21 @@ const MONTHS_SHOWN = 6
 //   `upcoming`.
 // - 'year': the same, per year.
 // `cards` give each expense its closing and due days. Empty without expenses.
-export function spendingSeries(expenses, view, today, cards = []) {
+// With `dollars` (see statementRate) the expenses in dollars count in pesos, each
+// installment at the rate of its statement; without it, every amount counts as it is.
+export function spendingSeries(expenses, view, today, cards = [], dollars) {
   if (!expenses.length) return []
   const totals = new Map()
+  const cardOf = byId(cards)
+  const planOf = (expense) => {
+    const card = cardOf.get(expense.cardId)
+    return installmentPlan(expense, card, dollars === undefined ? undefined : ratesOf(card, today, dollars))
+  }
 
   if (view === 'day') {
-    for (const expense of expenses) addTo(totals, expense.date.slice(0, 10), expense.amount)
+    for (const expense of expenses) {
+      addTo(totals, expense.date.slice(0, 10), sum(planOf(expense).map((installment) => installment.amount)))
+    }
     return Array.from({ length: DAYS_SHOWN }, (_, index) => {
       const key = addDays(today, index - DAYS_SHOWN + 1)
       return { key, amount: sum([totals.get(key) ?? 0]), upcoming: false }
@@ -267,9 +392,8 @@ export function spendingSeries(expenses, view, today, cards = []) {
   }
 
   const current = view === 'year' ? today.slice(0, 4) : monthOf(today)
-  const cardOf = byId(cards)
   for (const expense of expenses) {
-    for (const { due, amount } of installmentPlan(expense, cardOf.get(expense.cardId))) {
+    for (const { due, amount } of planOf(expense)) {
       addTo(totals, view === 'year' ? due.slice(0, 4) : monthOf(due), amount)
     }
   }

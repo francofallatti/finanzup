@@ -18,6 +18,7 @@ const monthLabel = (month) => formatMonth(new Date(`${month}-15T12:00`))
 // back to the first expense of the card, are shown on demand.
 // Changing those days only moves the statements still open: the ones already closed are
 // saved with the dates they had, so the `expenses` of the card stay on their statement.
+// It also asks which dollar the expenses in dollars count at until they are paid.
 export default function CardModal({ editing = null, usedColors, expenses, today, onSubmit, onClose }) {
   const [form, setForm] = useState(() => ({
     name: editing?.name ?? '',
@@ -26,6 +27,7 @@ export default function CardModal({ editing = null, usedColors, expenses, today,
     closingDay: editing?.closingDay ? String(editing.closingDay) : '',
     dueDay: editing?.dueDay ? String(editing.dueDay) : '',
     color: editing?.color ?? pickColor(`card-${usedColors.length}`, usedColors),
+    dollar: editing?.dollar ?? 'card',
   }))
   // The statements with real dates, by month: `{ closing, due }`. The others are estimated.
   const [statements, setStatements] = useState(() =>
@@ -114,6 +116,7 @@ export default function CardModal({ editing = null, usedColors, expenses, today,
         ...(realStatements.length > 0 && { statements: realStatements }),
         // Marked from the panel, not from this form.
         ...(editing?.payments && { payments: editing.payments }),
+        ...(form.dollar === 'official' && { dollar: 'official' }),
       })
     } catch (saveError) {
       setError(saveError.message)
@@ -191,6 +194,18 @@ export default function CardModal({ editing = null, usedColors, expenses, today,
           <p className="modal__hint">
             Lo comprado después del cierre entra en el resumen siguiente. Sin estos días, cada cuota se da por
             pagada cuando termina su mes.
+          </p>
+
+          <label>
+            Gastos en dólares
+            <select value={form.dollar} onChange={update('dollar')}>
+              <option value="card">Los pago en pesos (dólar tarjeta)</option>
+              <option value="official">Los pago con mis dólares (dólar oficial)</option>
+            </select>
+          </label>
+          <p className="modal__hint">
+            Es el dólar al que cuentan contra el límite mientras no se pagan. Al pagar cada resumen se elige a
+            cuál se pagó.
           </p>
 
           {hasValidDays && (

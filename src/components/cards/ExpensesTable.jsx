@@ -1,19 +1,19 @@
 import { useState } from 'react'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import ConfirmButton from '../ConfirmButton.jsx'
-import { expenseStatus } from '../../utils/cards.js'
+import { dollarKind, expenseStatus } from '../../utils/cards.js'
 import { formatARS, formatIsoDate, formatUSD } from '../../utils/format.js'
 
 // Every expense, the newest first, with where its installments stand `today`
 // (expenseStatus). The tabs narrow it to one card, and the chart with it.
 // `expenses` come already narrowed; `cardFilter` is 'all' or the id of that card.
-// An expense in dollars shows in dollars, with what it is in pesos at `usdRate` (null
-// without a rate) on hover.
+// An expense in dollars shows in dollars, with what it is in pesos at today's dollar of its
+// card on hover (`dollars`: `{ card, official }`, null without a rate).
 export default function ExpensesTable({
   expenses,
   cards,
   today,
-  usdRate,
+  dollars,
   cardFilter,
   onFilterChange,
   onOpenBackup,
@@ -97,8 +97,12 @@ export default function ExpensesTable({
               const inInstallments = expense.installments > 1
               const inDollars = expense.currency === 'USD'
               const money = (amount) => (inDollars ? `US${formatUSD(amount)}` : formatARS(amount))
+              const official = dollarKind(card) === 'official'
+              const usdRate = dollars?.[dollarKind(card)]
               const pesos = (amount) =>
-                inDollars && usdRate ? `${formatARS(amount * usdRate)} al dólar tarjeta de hoy` : undefined
+                inDollars && usdRate
+                  ? `${formatARS(amount * usdRate)} al dólar ${official ? 'oficial' : 'tarjeta'} de hoy`
+                  : undefined
               return (
                 <tr key={expense.id}>
                   <td>{formatIsoDate(expense.date)}</td>

@@ -5,24 +5,32 @@ import CardModal from './components/cards/CardModal.jsx'
 import CardsPanel, { DueNote } from './components/cards/CardsPanel.jsx'
 import ExpenseModal from './components/cards/ExpenseModal.jsx'
 import ExpensesTable from './components/cards/ExpensesTable.jsx'
+import PaymentModal from './components/cards/PaymentModal.jsx'
+import StatementsModal from './components/cards/StatementsModal.jsx'
 import SpendingChart from './components/cards/SpendingChart.jsx'
 import { deleteItems, restoreBackup, saveItem, updateItem } from './services/dataStore.js'
-import { useDollarRates } from './hooks/useMoney.js'
-import { cardUsage, hasDollars, inPesos, totalUsage } from './utils/cards.js'
+import { useDollarHistory, useDollarRates } from './hooks/useMoney.js'
+import { DOLLAR_NAMES, cardUsage, dollarKind, hasDollars, statementSummary, totalUsage } from './utils/cards.js'
 import { formatARS, formatPesosAndDollars } from './utils/format.js'
 import { localDay } from './utils/validation.js'
 
-// The last card dollar that was fetched, kept in the browser to start with it next time
-// and for when the rates don't load.
-const RATE_KEY = 'card-dollar'
-const savedRate = () => {
+// The last dollars that were fetched (`{ card, official }`), kept in the browser to start
+// with them next time and for when the rates don't load.
+const RATES_KEY = 'card-dollars'
+const savedRates = () => {
+  const rate = (value) => (Number(value) > 0 ? Number(value) : null)
   try {
-    const rate = Number(localStorage.getItem(RATE_KEY))
-    return rate > 0 ? rate : null
+    const saved = JSON.parse(localStorage.getItem(RATES_KEY)) ?? {}
+    // 'card-dollar' is where the card dollar was kept before there were two.
+    return { card: rate(saved.card) ?? rate(localStorage.getItem('card-dollar')), official: rate(saved.official) }
   } catch {
-    return null
+    return { card: null, official: null }
   }
 }
+
+// The past rates are asked for of both dollars: a payment can be at either.
+const HISTORY_KINDS = ['card', 'official']
+const NO_KINDS = []
 
 // The credit cards screen (/credit-card): the cards with how much of their limit is in
 // use, what is spent over time and every expense. It keeps its own documents (cards.json
@@ -36,27 +44,45 @@ export default function CreditCardsApp({ initial }) {
   const [cardModal, setCardModal] = useState(null)
   const [expenseModal, setExpenseModal] = useState(null)
   const [backupOpen, setBackupOpen] = useState(false)
+  // The statement whose payment is being loaded (`{ cardId, month }`), and whether the
+  // list of past statements is open: it hides while a payment is.
+  const [paymentModal, setPaymentModal] = useState(null)
+  const [historyOpen, setHistoryOpen] = useState(false)
 
   // Pesos and dollars are owed apart, but the limit is one: against it, and in the chart, the
-  // dollars count in pesos at today's card dollar, asked for only when there are any.
+  // dollars count in pesos. Each card says at which dollar (the card one or the official
+  // one); a statement already paid keeps the rate it was paid at. Asked for only when
+  // there are expenses in dollars.
   const withDollars = hasDollars(expenses)
   const { rates, failed: rateFailed } = useDollarRates(withDollars)
-  const [lastRate, setLastRate] = useState(savedRate)
-  const usdRate = rates?.card ?? lastRate
+  const [lastRates, setLastRates] = useState(savedRates)
   useEffect(() => {
-    if (!rates?.card) return
-    setLastRate(rates.card)
-    try {
-      localStorage.setItem(RATE_KEY, String(rates.card))
-    } catch {
-      // Without storage the rate is just fetched again next time.
-    }
+    if (!rates) return
+    setLastRates((prev) => {
+      const next = { card: rates.card ?? prev.card, official: rates.official ?? prev.official }
+      try {
+        localStorage.setItem(RATES_KEY, JSON.stringify(next))
+      } catch {
+        // Without storage the rates are just fetched again next time.
+      }
+      return next
+    })
   }, [rates])
+  // The dollars in use: the ones of the cards that have expenses in dollars.
+  const dollarKinds = useMemo(() => {
+    const inDollars = new Set(expenses.filter((expense) => expense.currency === 'USD').map((expense) => expense.cardId))
+    return [...new Set(cards.filter((card) => inDollars.has(card.id)).map(dollarKind))].sort()
+  }, [cards, expenses])
+  const { history, failed: historyFailed } = useDollarHistory(withDollars ? HISTORY_KINDS : NO_KINDS)
+  const dollars = useMemo(
+    () => ({ card: rates?.card ?? lastRates.card, official: rates?.official ?? lastRates.official, history }),
+    [rates, lastRates, history],
+  )
+  const knownKinds = dollarKinds.filter((kind) => dollars[kind])
 
   const today = localDay()
-  const pesoExpenses = useMemo(() => inPesos(expenses, usdRate), [expenses, usdRate])
-  const usage = useMemo(() => cardUsage(cards, expenses, today, usdRate), [cards, expenses, today, usdRate])
-  const total = useMemo(() => totalUsage(cards, expenses, today, usdRate), [cards, expenses, today, usdRate])
+  const usage = useMemo(() => cardUsage(cards, expenses, today, dollars), [cards, expenses, today, dollars])
+  const total = useMemo(() => totalUsage(cards, expenses, today, dollars), [cards, expenses, today, dollars])
   const selectedCard = cards.find((card) => card.id === cardFilter) ?? null
   const ofSelected = useCallback(
     (list) => (selectedCard ? list.filter((expense) => expense.cardId === selectedCard.id) : list),
@@ -64,11 +90,12 @@ export default function CreditCardsApp({ initial }) {
   )
   // The table shows each expense in its own currency; the chart adds them up in pesos.
   const shownExpenses = useMemo(() => ofSelected(expenses), [ofSelected, expenses])
-  const chartExpenses = useMemo(() => ofSelected(pesoExpenses), [ofSelected, pesoExpenses])
 
   const closeCardModal = useCallback(() => setCardModal(null), [])
   const closeExpenseModal = useCallback(() => setExpenseModal(null), [])
   const closeBackup = useCallback(() => setBackupOpen(false), [])
+  const closePaymentModal = useCallback(() => setPaymentModal(null), [])
+  const closeHistory = useCallback(() => setHistoryOpen(false), [])
 
   const saveCard = async (card) => {
     if (cardModal.card) {
@@ -80,6 +107,7 @@ export default function CreditCardsApp({ initial }) {
         closingDay: fields.closingDay ?? null,
         dueDay: fields.dueDay ?? null,
         statements: fields.statements ?? null,
+        dollar: fields.dollar ?? null,
       }
       await updateItem('/api/cards', id, changes)
       setCards((prev) => prev.map((item) => (item.id === id ? card : item)))
@@ -90,13 +118,11 @@ export default function CreditCardsApp({ initial }) {
     setCardModal(null)
   }
 
-  // Marks the statement `month` of a card as paid today, or takes the mark back.
-  const setStatementPaid = async (id, month, paid) => {
+  // Saves the payment of the statement `month` of a card, or takes it back (null).
+  const savePayment = async (id, month, payment) => {
     const card = cards.find((item) => item.id === id)
-    const others = (card.payments ?? []).filter((payment) => payment.month !== month)
-    const payments = paid
-      ? [...others, { month, date: today }].sort((a, b) => a.month.localeCompare(b.month))
-      : others
+    const others = (card.payments ?? []).filter((item) => item.month !== month)
+    const payments = (payment ? [...others, payment] : others).sort((a, b) => a.month.localeCompare(b.month))
     await updateItem('/api/cards', id, { payments: payments.length ? payments : null })
     setCards((prev) =>
       prev.map((item) => {
@@ -106,7 +132,9 @@ export default function CreditCardsApp({ initial }) {
         return payments.length ? { ...rest, payments } : rest
       }),
     )
+    setPaymentModal(null)
   }
+  const payingCard = paymentModal && cards.find((card) => card.id === paymentModal.cardId)
 
   // A card goes with its expenses: the server won't delete one that still has them.
   const deleteCard = async (id) => {
@@ -143,18 +171,27 @@ export default function CreditCardsApp({ initial }) {
     setCardFilter('all')
   }
 
-  // What the menu lists under "Conexiones": this screen only asks for the card dollar.
+  // What the menu lists under "Conexiones": this screen only asks for the dollar, today's
+  // and the one of the days the statements were paid.
   const menu = useAppMenu()
+  const paused = { status: 'idle', label: 'En pausa', hint: 'Se pide solo si hay gastos en dólares' }
   const connections = [
-    withDollars
-      ? { name: 'Dólar tarjeta', source: 'dolarapi', status: rateFailed ? 'error' : rates ? 'live' : 'connecting' }
-      : {
-          name: 'Dólar tarjeta',
-          source: 'dolarapi',
-          status: 'idle',
-          label: 'En pausa',
-          hint: 'Se pide solo si hay gastos en dólares',
-        },
+    {
+      name: 'Dólar de hoy',
+      source: 'dolarapi',
+      ...(withDollars ? { status: rateFailed ? 'error' : rates ? 'live' : 'connecting' } : paused),
+    },
+    {
+      name: 'Dólar histórico',
+      source: 'argentinadatos',
+      ...(withDollars
+        ? {
+            status: historyFailed ? 'error' : history ? 'live' : 'connecting',
+            label: history && !historyFailed ? 'Cargado' : undefined,
+            hint: 'El dólar del día en que se pagó cada resumen. Si falla, cuentan al de hoy.',
+          }
+        : paused),
+    },
   ]
 
   return (
@@ -172,12 +209,13 @@ export default function CreditCardsApp({ initial }) {
           </div>
           <span className="label">en uso de {formatARS(total.limit)} de límite</span>
           {withDollars &&
-            (usdRate ? (
+            (knownKinds.length > 0 ? (
               <span
                 className="label"
-                title="El límite es uno solo, en pesos: los dólares lo ocupan al dólar tarjeta de hoy"
+                title="El límite es uno solo, en pesos: los dólares lo ocupan al dólar de hoy que usa cada tarjeta"
               >
-                Contra el límite: {formatARS(total.used)}, con los US$ al dólar tarjeta ({formatARS(usdRate)})
+                Contra el límite: {formatARS(total.used)}, con los US$ al dólar{' '}
+                {knownKinds.map((kind) => `${DOLLAR_NAMES[kind]} (${formatARS(dollars[kind])})`).join(' u ')}
               </span>
             ) : (
               <span className="label down">Sin cotización del dólar: los US$ no cuentan contra el límite</span>
@@ -213,16 +251,23 @@ export default function CreditCardsApp({ initial }) {
           onAdd={() => setCardModal({ card: null })}
           onEdit={(card) => setCardModal({ card })}
           onDelete={deleteCard}
-          onSetPaid={setStatementPaid}
+          onPay={(card, month) => setPaymentModal({ cardId: card.id, month })}
+          onOpenHistory={() => setHistoryOpen(true)}
         />
-        <SpendingChart expenses={chartExpenses} cards={cards} today={today} scope={selectedCard?.name} />
+        <SpendingChart
+          expenses={shownExpenses}
+          cards={cards}
+          today={today}
+          dollars={dollars}
+          scope={selectedCard?.name}
+        />
       </section>
 
       <ExpensesTable
         expenses={shownExpenses}
         cards={cards}
         today={today}
-        usdRate={usdRate}
+        dollars={dollars}
         cardFilter={selectedCard?.id ?? 'all'}
         onFilterChange={setCardFilter}
         onOpenBackup={() => setBackupOpen(true)}
@@ -239,6 +284,28 @@ export default function CreditCardsApp({ initial }) {
           today={today}
           onSubmit={saveCard}
           onClose={closeCardModal}
+        />
+      )}
+
+      {historyOpen && !paymentModal && (
+        <StatementsModal
+          cards={selectedCard ? [selectedCard] : cards}
+          expenses={expenses}
+          today={today}
+          dollars={dollars}
+          onPay={(card, month) => setPaymentModal({ cardId: card.id, month })}
+          onClose={closeHistory}
+        />
+      )}
+
+      {payingCard && (
+        <PaymentModal
+          card={payingCard}
+          statement={statementSummary(payingCard, expenses, paymentModal.month, today, dollars)}
+          dollars={dollars}
+          today={today}
+          onSubmit={(payment) => savePayment(payingCard.id, paymentModal.month, payment)}
+          onClose={closePaymentModal}
         />
       )}
 

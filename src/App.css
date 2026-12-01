@@ -1791,3 +1791,72 @@ tbody tr:hover {
   font-size: 12px;
   cursor: pointer;
 }
+
+/* The buttons at the right of a card's header. */
+.card__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.card__actions .ghost-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.statement-list__text .down {
+  font-size: 13px;
+}
+
+/* A modal that lists things instead of asking for them. */
+.modal--wide {
+  max-width: 640px;
+}
+
+/* The statements that already closed, per card (StatementsModal.jsx). */
+.statement-history {
+  margin-top: 16px;
+}
+
+.statement-history h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.statement-history ul {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.statement-history li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.statement-history__main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 14px;
+}
+
+.statement-history__main .muted,
+.statement-history__main .down {
+  font-size: 13px;
+}
+
+.statement-history li .ghost-button {
+  flex-shrink: 0;
+}

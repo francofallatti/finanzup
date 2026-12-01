@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { CalendarClock, ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from 'lucide-react'
+import { CalendarClock, ChevronDown, ChevronUp, History, Pencil, Plus, Trash2 } from 'lucide-react'
 import ConfirmButton from '../ConfirmButton.jsx'
-import { usedShare } from '../../utils/cards.js'
+import { DOLLAR_NAMES, dollarKind, isPartialPayment, usedShare } from '../../utils/cards.js'
 import { formatARS, formatIsoDate, formatMonth, formatPesosAndDollars } from '../../utils/format.js'
 
 // Only the last four digits are ever kept; a card without them shows none.
@@ -28,6 +28,18 @@ export function DueNote({ usage, field = 'due' }) {
     </span>
   )
 }
+
+// What a closed statement with dollars adds up to all in pesos, and at which dollar: the one
+// of its payment, or today's of its card while it has none.
+const pesosNote = (card) => {
+  const { pesos, usd, rate, payment } = card.closed
+  const dollar = payment?.rate
+    ? `al ${payment.dollar === 'other' ? 'dólar' : `dólar ${DOLLAR_NAMES[payment.dollar]}`} de ${formatARS(rate)}`
+    : `al dólar ${DOLLAR_NAMES[dollarKind(card)]} de hoy (${formatARS(rate)})`
+  return `Todo en pesos: ${formatARS(pesos + usd * rate)}, ${dollar}`
+}
+
+const hasAmounts = ({ pesos, usd }) => pesos > 0 || usd > 0
 
 // "el resumen de dic 26 tiene" or "los resúmenes de nov 26 y dic 26 tienen".
 const estimatedNote = (statements) => {
@@ -98,11 +110,23 @@ function LimitMeter({ label, used, limit }) {
 // What is measured against the limit is in pesos, dollars included; what falls due is
 // listed per currency.
 // `selectedId` (null for all) also narrows the chart and the table; `onSelect` gets an id or 'all'.
-// A statement that closed and is still to fall due is listed to be marked as paid
-// (`onSetPaid(cardId, month, paid)`): from then on it stops taking limit.
+// A statement that closed and is still to fall due is listed to load its payment
+// (`onPay(card, month)` opens the form): from then on it stops taking limit, but for what
+// the payment leaves unpaid. With dollars on it, it says what it all adds up to in pesos and
+// at which dollar. `onOpenHistory` opens the list of the statements that already closed.
 // A card whose current statements still have estimated dates says so, with a button that
 // opens its form to load the real ones.
-export default function CardsPanel({ cards, total, selectedId, onSelect, onAdd, onEdit, onDelete, onSetPaid }) {
+export default function CardsPanel({
+  cards,
+  total,
+  selectedId,
+  onSelect,
+  onAdd,
+  onEdit,
+  onDelete,
+  onPay,
+  onOpenHistory,
+}) {
   const [expanded, setExpanded] = useState(false)
   const [error, setError] = useState('')
   const top = cards.find((card) => card.id === selectedId) ?? cards[0]
@@ -116,15 +140,6 @@ export default function CardsPanel({ cards, total, selectedId, onSelect, onAdd, 
 
   // The cards with a statement still on estimated dates.
   const toConfirm = (metered ? [metered] : cards).filter((card) => card.toConfirm.length > 0)
-
-  const setPaid = async (card, paid) => {
-    setError('')
-    try {
-      await onSetPaid(card.id, card.closed.month, paid)
-    } catch (payError) {
-      setError(payError.message)
-    }
-  }
 
   const remove = async (card) => {
     setError('')
@@ -140,9 +155,19 @@ export default function CardsPanel({ cards, total, selectedId, onSelect, onAdd, 
       <div className="card__header">
         <h3>Tarjetas</h3>
         {cards.length > 0 && (
-          <button type="button" className="add-button add-button--small" onClick={onAdd}>
-            <Plus size={14} /> Agregar tarjeta
-          </button>
+          <div className="card__actions">
+            <button
+              type="button"
+              className="ghost-button"
+              title="Los resúmenes que ya cerraron: cuánto sumaron, cómo se pagaron y a qué dólar"
+              onClick={onOpenHistory}
+            >
+              <History size={14} /> Resúmenes
+            </button>
+            <button type="button" className="add-button add-button--small" onClick={onAdd}>
+              <Plus size={14} /> Agregar tarjeta
+            </button>
+          </div>
         )}
       </div>
 
@@ -201,36 +226,59 @@ export default function CardsPanel({ cards, total, selectedId, onSelect, onAdd, 
             </div>
           </dl>
 
+          {hasAmounts((metered ?? total).financed) && (
+            <p className="chart__note" title="Lo que quedó sin pagar de un resumen pagado en parte: está en el resumen siguiente y ocupa límite">
+              Saldo financiado:{' '}
+              {formatPesosAndDollars((metered ?? total).financed.pesos, (metered ?? total).financed.usd)}
+            </p>
+          )}
+
           {toPay.length > 0 && (
             <ul className="card-list statement-list" aria-label="Resúmenes para pagar">
-              {toPay.map((card) => (
-                <li key={card.id} className="card-list__item">
-                  <span className="card-list__chip" style={{ '--card-color': card.color }} />
-                  <span className="statement-list__text">
-                    <span>
-                      {card.name} · resumen de {monthLabel(card.closed.month)}
+              {toPay.map((card) => {
+                const { closed } = card
+                const partial = isPartialPayment(closed.payment)
+                return (
+                  <li key={card.id} className="card-list__item">
+                    <span className="card-list__chip" style={{ '--card-color': card.color }} />
+                    <span className="statement-list__text">
+                      <span>
+                        {card.name} · resumen de {monthLabel(closed.month)}
+                      </span>
+                      <span className="muted">
+                        {formatPesosAndDollars(closed.pesos, closed.usd)} ·{' '}
+                        {closed.paid
+                          ? `${partial ? 'pago parcial' : 'pagado'} el ${shortDay(closed.paid)}`
+                          : `vence el ${shortDay(closed.due)}${closed.estimated ? ' (estimado)' : ''}`}
+                      </span>
+                      {hasAmounts(closed.carried) && (
+                        <span className="muted">
+                          Incluye {formatPesosAndDollars(closed.carried.pesos, closed.carried.usd)} del resumen anterior
+                        </span>
+                      )}
+                      {closed.usd > 0 && closed.rate && <span className="muted">{pesosNote(card)}</span>}
+                      {hasAmounts(closed.unpaid) && (
+                        <span className="down">
+                          Sin pagar: {formatPesosAndDollars(closed.unpaid.pesos, closed.unpaid.usd)} (pasa al resumen
+                          siguiente)
+                        </span>
+                      )}
                     </span>
-                    <span className="muted">
-                      {formatPesosAndDollars(card.closed.pesos, card.closed.usd)} ·{' '}
-                      {card.closed.paid
-                        ? `pagado el ${shortDay(card.closed.paid)}`
-                        : `vence el ${shortDay(card.closed.due)}${card.closed.estimated ? ' (estimado)' : ''}`}
-                    </span>
-                  </span>
-                  <button
-                    type="button"
-                    className={card.closed.paid ? 'ghost-button' : 'add-button add-button--small'}
-                    title={
-                      card.closed.paid
-                        ? 'Vuelve a contar como deuda hasta su vencimiento'
-                        : 'Deja de ocupar límite desde hoy. Lo comprado después del cierre sigue en el resumen que viene.'
-                    }
-                    onClick={() => setPaid(card, !card.closed.paid)}
-                  >
-                    {card.closed.paid ? 'Deshacer' : 'Marcar pagado'}
-                  </button>
-                </li>
-              ))}
+                    <button
+                      type="button"
+                      className={closed.paid ? 'ghost-button' : 'add-button add-button--small'}
+                      title={
+                        closed.paid
+                          ? 'Cambiar la fecha, el monto o el dólar del pago, o quitarlo'
+                          : 'Lo pagado deja de ocupar límite desde ese día. Lo comprado después del cierre sigue en el resumen que viene.'
+                      }
+                      onClick={() => onPay(card, closed.month)}
+                    >
+                      {closed.paid ? 'Editar pago' : 'Registrar pago'}
+                    </button>
+                  </li>
+                )
+              })}
             </ul>
           )}
 

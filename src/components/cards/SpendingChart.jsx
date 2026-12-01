@@ -30,11 +30,11 @@ const SUMMARY = { day: 'Comprado en 30 días', month: 'Vencido hasta este mes', 
 // year the installments paid in each. The periods still to come are the dashed line:
 // installments already committed. `cards` say when each one is paid (closing and due day)
 // and `scope` names the card when it's not all of them.
-export default function SpendingChart({ expenses, cards, today, scope }) {
+export default function SpendingChart({ expenses, cards, today, dollars, scope }) {
   const [view, setView] = useState('month')
   const data = useMemo(
     () =>
-      spendingSeries(expenses, view, today, cards).map((point, index, points) => {
+      spendingSeries(expenses, view, today, cards, dollars).map((point, index, points) => {
         // Both lines share the last period that isn't still to come, so they join.
         const joins = !point.upcoming && points[index + 1]?.upcoming
         return {
@@ -45,7 +45,7 @@ export default function SpendingChart({ expenses, cards, today, scope }) {
           upcoming: point.upcoming || joins ? point.amount : null,
         }
       }),
-    [expenses, view, today, cards],
+    [expenses, view, today, cards, dollars],
   )
   const spent = data.reduce((sum, point) => sum + (point.spent ?? 0), 0)
   const committed = data.reduce((sum, point) => sum + (point.isUpcoming ? point.amount : 0), 0)
