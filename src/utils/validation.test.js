@@ -132,6 +132,18 @@ describe('isValidCard', () => {
     expect(isValidCard({ ...card, closingDay: 2.5, dueDay: 5 })).toBe(false)
   })
 
+  it('accepts the statements marked as paid, one per month and never in the future', () => {
+    const payment = { month: '2026-10', date: '2026-11-01' }
+    expect(isValidCard({ ...card, payments: [payment] })).toBe(true)
+    expect(isValidCard({ ...card, payments: [] })).toBe(true)
+    expect(isValidCard({ ...card, payments: [payment, payment] })).toBe(false)
+    expect(isValidCard({ ...card, payments: [{ ...payment, date: '2999-01-01' }] })).toBe(false)
+    expect(isValidCard({ ...card, payments: [{ ...payment, date: '2026-11-31' }] })).toBe(false)
+    expect(isValidCard({ ...card, payments: [{ ...payment, month: '2026-13' }] })).toBe(false)
+    expect(isValidCard({ ...card, payments: [{ month: '2026-10' }] })).toBe(false)
+    expect(isValidCard({ ...card, payments: 'all' })).toBe(false)
+  })
+
   it('accepts the real dates of its statements, one per month and due after closing', () => {
     const statement = { month: '2026-11', closing: '2026-11-28', due: '2026-12-04' }
     expect(isValidCard({ ...card, statements: [statement] })).toBe(true)

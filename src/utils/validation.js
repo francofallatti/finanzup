@@ -96,7 +96,8 @@ export const isValidAsset = (asset) =>
 // A credit card (cards.json): its limit is in pesos and `last4` (optional) are the last
 // four digits of its number, the only part of it that is ever kept. `closingDay` and
 // `dueDay` are the usual days of the month, and `statements` the real dates of the
-// statements that have them loaded, one per month at most.
+// statements that have them loaded, one per month at most. `payments` are the statements
+// marked as paid, with the day it was done.
 const isDayOfMonth = (day) => Number.isInteger(day) && day >= 1 && day <= 31
 
 // A day that exists: JavaScript reads 31/11 as 01/12, so it has to come back the same.
@@ -127,6 +128,19 @@ const isStatementList = (statements) =>
   statements.every(isStatement) &&
   new Set(statements.map((statement) => statement.month)).size === statements.length
 
+// A statement marked as paid: `month` names it and `date` is the day it was paid, never
+// in the future. One per month at most.
+const isPayment = (payment) =>
+  typeof payment?.month === 'string' &&
+  /^\d{4}-(0[1-9]|1[0-2])$/.test(payment.month) &&
+  isDay(payment.date) &&
+  payment.date <= localDay()
+
+const isPaymentList = (payments) =>
+  Array.isArray(payments) &&
+  payments.every(isPayment) &&
+  new Set(payments.map((payment) => payment.month)).size === payments.length
+
 export const isValidCard = (card) =>
   isText(card.id) &&
   isText(card.name) &&
@@ -136,6 +150,7 @@ export const isValidCard = (card) =>
   isOptional(card.closingDay, isDayOfMonth) &&
   isOptional(card.dueDay, isDayOfMonth) &&
   isOptional(card.statements, isStatementList) &&
+  isOptional(card.payments, isPaymentList) &&
   // The day it closes and the day it is paid go together.
   (card.closingDay === undefined) === (card.dueDay === undefined)
 

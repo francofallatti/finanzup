@@ -54,6 +54,24 @@ export const dueDate = (month, card) => statementOf(month, card).due
 // The statement a purchase made `today` would go on.
 export const openStatement = (card, today) => statementOf(statementMonth(today, card), card)
 
+// The statements of `card` that still run on estimated dates and matter on `today`: the
+// last one that closed, while it is not due, and the open one, oldest first. Their real
+// dates are worth loading: a purchase made around the closing day can be on the wrong one.
+// Empty for a card without a closing day, which has nothing to estimate.
+export function estimatedStatements(card, today) {
+  if (!card.closingDay) return []
+  const open = openStatement(card, today)
+  const closed = statementOf(addMonths(open.month, -1), card)
+  return [...(closed.due >= today ? [closed] : []), open].filter((statement) => statement.estimated)
+}
+
+// The day the statement named `month` of `card` was marked as paid (`card.payments`), or
+// null when it wasn't by `today`. A statement can be paid before it is due.
+export const paidOn = (card, month, today) => {
+  const date = card?.payments?.find((payment) => payment.month === month)?.date
+  return date && date <= today ? date : null
+}
+
 // The statements of `card` that closed before `today`, from the one of its first expense,
 // as `{ month, closing, due }` with the dates they have now (real or estimated). Saving them
 // in the card before its closing or due day changes keeps the past as it was: an estimate
@@ -91,23 +109,26 @@ export function installmentPlan({ date, amount, installments = 1 }, card) {
 const sum = (amounts) => Math.round(amounts.reduce((total, amount) => total + amount * 100, 0)) / 100
 
 // Where an expense of `card` stands on the day `today`: an installment counts as paid once
-// its due day is past, so the ones due today or later are still owed (`remaining`, what it
-// takes of the card's limit). `due` is what is paid this calendar month (already or not)
-// and `dueNext` the next one. `current` is the number of the first installment still owed
+// its due day is past, or from the day its statement was marked as paid, so the others are
+// still owed (`remaining`, what it takes of the card's limit). `due` is what is paid this
+// calendar month (already or not) and `dueNext` the next one; `dueOwed` and `dueNextOwed`
+// are the part of each still owed. `current` is the number of the first installment still owed
 // (the last one once it's all paid) and `lastDue` the day the last one is paid.
 export function expenseStatus(expense, card, today) {
   const plan = installmentPlan(expense, card)
-  const owed = plan.filter((installment) => installment.due >= today)
+  const owed = plan.filter((installment) => installment.due >= today && !paidOn(card, installment.month, today))
   const month = monthOf(today)
-  const dueIn = (target) =>
-    sum(plan.filter((installment) => monthOf(installment.due) === target).map((installment) => installment.amount))
+  const dueIn = (target, list = plan) =>
+    sum(list.filter((installment) => monthOf(installment.due) === target).map((installment) => installment.amount))
   return {
     installmentAmount: plan[0].amount,
     paid: plan.length - owed.length,
     current: Math.min(plan.length - owed.length + 1, plan.length),
     remaining: sum(owed.map((installment) => installment.amount)),
     due: dueIn(month),
+    dueOwed: dueIn(month, owed),
     dueNext: dueIn(addMonths(month, 1)),
+    dueNextOwed: dueIn(addMonths(month, 1), owed),
     finished: owed.length === 0,
     lastDue: plan.at(-1).due,
   }
@@ -128,13 +149,40 @@ export const usedShare = (used, limit) => (limit > 0 ? Math.min(Math.max((used /
 
 const byId = (cards) => new Map(cards.map((card) => [card.id, card]))
 
-// What a list of expenses adds up to: still owed, paid this month and paid the next one.
+// What a list of expenses adds up to: still owed, and paid this month and the next one,
+// each with the part of it still owed.
 const owedOf = (expenses, cardOf, today) => {
   const statuses = expenses.map((expense) => expenseStatus(expense, cardOf.get(expense.cardId), today))
   return {
     used: sum(statuses.map((status) => status.remaining)),
     due: sum(statuses.map((status) => status.due)),
+    dueOwed: sum(statuses.map((status) => status.dueOwed)),
     dueNext: sum(statuses.map((status) => status.dueNext)),
+    dueNextOwed: sum(statuses.map((status) => status.dueNextOwed)),
+  }
+}
+
+// The last statement of `card` that closed before `today`, the one that is paid next:
+// its dates, what it adds up to in each currency (`pesos`, `usd`), the day it was marked
+// as paid (`paid`, or null) and whether it is still to fall due (`pending`: once its due
+// day is past it counts as paid anyway). `expenses` are the ones of the card.
+export function closedStatement(card, expenses, today) {
+  const statement = statementOf(addMonths(statementMonth(today, card), -1), card)
+  const total = (list) =>
+    sum(
+      list.flatMap((expense) =>
+        installmentPlan(expense, card)
+          .filter((installment) => installment.month === statement.month)
+          .map((installment) => installment.amount),
+      ),
+    )
+  const inDollars = (expense) => expense.currency === 'USD'
+  return {
+    ...statement,
+    pesos: total(expenses.filter((expense) => !inDollars(expense))),
+    usd: total(expenses.filter(inDollars)),
+    paid: paidOn(card, statement.month, today),
+    pending: statement.due >= today,
   }
 }
 
@@ -157,8 +205,9 @@ const usageOf = (limit, expenses, cardOf, today, rate) => {
 // Each card with what it has in use on `today` (`used`), what is left of its limit
 // (`available`, negative when over it), what is paid this month and the next one (`due`,
 // `dueNext`), all in pesos with the dollars at `rate` (null: they count as 0); the same
-// three per currency (`pesos`, `usd`), how many expenses it has and the statement that is
-// open (`statement`).
+// three per currency (`pesos`, `usd`), how many expenses it has, the statement that is
+// open (`statement`), the last one that closed (`closed`, see closedStatement) and the ones
+// whose dates are still an estimate (`toConfirm`, see estimatedStatements).
 export function cardUsage(cards, expenses, today, rate = null) {
   const cardOf = byId(cards)
   return cards.map((card) => {
@@ -168,6 +217,8 @@ export function cardUsage(cards, expenses, today, rate = null) {
       ...usageOf(card.limit, own, cardOf, today, rate),
       expenseCount: own.length,
       statement: openStatement(card, today),
+      closed: closedStatement(card, own, today),
+      toConfirm: estimatedStatements(card, today),
     }
   })
 }

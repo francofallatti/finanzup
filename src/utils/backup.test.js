@@ -52,6 +52,7 @@ const cards = [
     closingDay: 25,
     dueDay: 5,
     statements: [{ month: '2026-10', closing: '2026-10-28', due: '2026-11-06' }],
+    payments: [{ month: '2026-10', date: '2026-11-02' }],
   },
 ]
 const expenses = [

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import BackupModal from './components/BackupModal.jsx'
 import CardModal from './components/cards/CardModal.jsx'
-import CardsPanel from './components/cards/CardsPanel.jsx'
+import CardsPanel, { DueNote } from './components/cards/CardsPanel.jsx'
 import ExpenseModal from './components/cards/ExpenseModal.jsx'
 import ExpensesTable from './components/cards/ExpensesTable.jsx'
 import SpendingChart from './components/cards/SpendingChart.jsx'
@@ -90,6 +90,24 @@ export default function CreditCardsApp({ initial }) {
     setCardModal(null)
   }
 
+  // Marks the statement `month` of a card as paid today, or takes the mark back.
+  const setStatementPaid = async (id, month, paid) => {
+    const card = cards.find((item) => item.id === id)
+    const others = (card.payments ?? []).filter((payment) => payment.month !== month)
+    const payments = paid
+      ? [...others, { month, date: today }].sort((a, b) => a.month.localeCompare(b.month))
+      : others
+    await updateItem('/api/cards', id, { payments: payments.length ? payments : null })
+    setCards((prev) =>
+      prev.map((item) => {
+        if (item.id !== id) return item
+        const rest = { ...item }
+        delete rest.payments
+        return payments.length ? { ...rest, payments } : rest
+      }),
+    )
+  }
+
   // A card goes with its expenses: the server won't delete one that still has them.
   const deleteCard = async (id) => {
     const own = expenses.filter((expense) => expense.cardId === id).map((expense) => expense.id)
@@ -156,6 +174,7 @@ export default function CreditCardsApp({ initial }) {
         <div className="gain-card gain-card--neutral">
           <span className="label">Vence este mes</span>
           <strong>{formatPesosAndDollars(total.pesos.due, total.usd.due)}</strong>
+          <DueNote usage={total} />
           <dl className="gain-card__breakdown">
             <div>
               <dt>Disponible</dt>
@@ -163,7 +182,10 @@ export default function CreditCardsApp({ initial }) {
             </div>
             <div>
               <dt>Vence el mes que viene</dt>
-              <dd>{formatPesosAndDollars(total.pesos.dueNext, total.usd.dueNext)}</dd>
+              <dd>
+                {formatPesosAndDollars(total.pesos.dueNext, total.usd.dueNext)}
+                <DueNote usage={total} field="dueNext" />
+              </dd>
             </div>
           </dl>
         </div>
@@ -178,6 +200,7 @@ export default function CreditCardsApp({ initial }) {
           onAdd={() => setCardModal({ card: null })}
           onEdit={(card) => setCardModal({ card })}
           onDelete={deleteCard}
+          onSetPaid={setStatementPaid}
         />
         <SpendingChart expenses={chartExpenses} cards={cards} today={today} scope={selectedCard?.name} />
       </section>

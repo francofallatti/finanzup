@@ -8,9 +8,8 @@ Se trabaja en la rama `credit-card`. Pasa a `main` y a una release cuando esté 
 
 ### 1. Para que los números coincidan con el resumen
 
-- [ ] **Avisar cuando el resumen abierto sigue estimado**, para acordarse de cargar sus fechas, y poder corregir resúmenes más viejos que el del mes pasado.
 - [ ] **Dólar de cada resumen.** Los gastos en dólares se pasan a pesos al dólar tarjeta de hoy, también las cuotas ya pagadas. Falta guardar a cuánto se pagó cada resumen, y poder elegir otro dólar (el oficial, para quien paga con sus dólares).
-- [ ] **Pagos del resumen.** Marcar un resumen como pagado (total o mínimo) en vez de suponer que cada mes se paga entero. De ahí salen intereses y saldo financiado.
+- [ ] **Pago mínimo o parcial.** Hoy un resumen se paga entero: marcado antes, o solo al pasar su vencimiento. Falta poder pagar menos (o no pagar), y de ahí salen intereses y saldo financiado.
 - [ ] **Cuotas con interés.** Hoy el total se divide en partes iguales: no hay forma de cargar un plan con recargo salvo poniendo el total ya financiado.
 - [ ] **Devoluciones y reintegros** (un gasto negativo, o una promoción que devuelve parte).
 
@@ -48,8 +47,10 @@ Se trabaja en la rama `credit-card`. Pasa a `main` y a una release cuando esté 
 - [x] **Cuotas.** Un gasto se carga con su total y la cantidad de cuotas; cada una cae en un mes.
 - [x] **Día de cierre y de vencimiento por tarjeta.** Lo comprado después del cierre entra en el resumen siguiente, y cada cuota se da por pagada cuando pasa su vencimiento. "Vence este mes" y "Vence el mes que viene" salen de esas fechas, igual que el gráfico por mes. Una tarjeta sin esos días sigue como antes: cada cuota vence a fin de mes.
 - [x] **Fechas reales de cada resumen.** El banco corre el cierre y el vencimiento unos días cada mes: en el formulario de la tarjeta se corrigen las fechas del resumen del mes pasado, de este y del que viene. Los que no se cargan siguen estimados con los días fijos.
+- [x] **Aviso de fechas estimadas.** El panel de tarjetas avisa mientras el resumen abierto, o el que cerró y todavía no venció, sigue con fechas estimadas, con un botón para cargarlas. En el formulario de la tarjeta, "Ver resúmenes anteriores" deja corregir los más viejos que el del mes pasado.
 - [x] **Los resúmenes cerrados no se mueven.** Cambiar el día de cierre o de vencimiento de una tarjeta vale para los resúmenes abiertos: los que ya cerraron quedan guardados con las fechas que tenían, así los gastos viejos no cambian de resumen.
 - [x] **Gastos en dólares.** Un gasto se carga en pesos o en dólares. Los de dólares se ven en dólares en la tabla y cuentan en pesos, al dólar tarjeta de hoy, en el límite y el gráfico.
 - [x] **Pesos y dólares separados.** Lo que se debe se ve por moneda, como en el resumen del banco: "$ 150.000 y US$25.00". Los dólares se pasan a pesos solo para medir el límite y en el gráfico.
+- [x] **Pagar un resumen antes del vencimiento.** Un resumen que ya cerró se marca como pagado y deja de ocupar límite desde ese día, sin esperar al vencimiento. Lo comprado después del cierre sigue en el resumen que viene.
 - [x] **Backup de las tarjetas.** El botón "Backup" de la tabla de gastos descarga un CSV con las tarjetas y sus gastos, y restaura desde uno. Es aparte del backup del portfolio: cada pantalla tiene el suyo y ninguno toca los datos del otro.
 - [x] **Datos aparte**: `cards.json` y `card-expenses.json`, sin tocar los del portfolio.

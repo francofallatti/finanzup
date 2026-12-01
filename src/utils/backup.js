@@ -26,7 +26,7 @@ const TRANSACTION_FIELDS = [
   'oldShares',
   'source',
 ]
-const CARD_FIELDS = ['id', 'name', 'limit', 'color', 'last4', 'closingDay', 'dueDay', 'statements']
+const CARD_FIELDS = ['id', 'name', 'limit', 'color', 'last4', 'closingDay', 'dueDay', 'statements', 'payments']
 const EXPENSE_FIELDS = ['id', 'cardId', 'date', 'description', 'amount', 'installments', 'currency']
 // Each kind of backup: its two records (`key` is where their items go in the backup) and
 // the columns of its file.
@@ -68,7 +68,7 @@ const NUMERIC = new Set([
   'dueDay',
 ])
 // Fields that hold a list: they go as JSON in their cell.
-const LISTS = new Set(['statements'])
+const LISTS = new Set(['statements', 'payments'])
 const NUMBER = /^-?\d+(\.\d+)?(e[+-]?\d+)?$/i
 // The mark some editors put at the start of a UTF-8 file.
 const BOM = 0xfeff

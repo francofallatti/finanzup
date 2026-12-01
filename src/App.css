@@ -1531,6 +1531,58 @@ tbody tr:hover {
   background: var(--accent-2);
 }
 
+.stats dd .label,
+.gain-card__breakdown dd .label {
+  display: block;
+  font-weight: 400;
+}
+
+.gain-card__breakdown dd {
+  text-align: right;
+}
+
+.gain-card__breakdown dd .label {
+  font-size: 12px;
+}
+
+.estimate-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.estimate-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.estimate-list li span {
+  flex: 1;
+  min-width: 0;
+}
+
+.estimate-list svg {
+  flex-shrink: 0;
+}
+
+.statement-list__text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+}
+
+.statement-list__text .muted {
+  font-size: 13px;
+}
+
 .card-list .card-face--empty {
   max-width: none;
   aspect-ratio: auto;

@@ -2,17 +2,20 @@ import { useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import ColorPicker from '../ColorPicker.jsx'
 import { useCloseOnEscape } from '../../hooks/useCloseOnEscape.js'
-import { addMonths, closedStatements, monthOf, statementOf } from '../../utils/cards.js'
+import { addMonths, closedStatements, monthOf, statementMonth, statementOf } from '../../utils/cards.js'
 import { pickColor } from '../../utils/colors.js'
 import { formatMonth } from '../../utils/format.js'
 
 const isDay = (day) => Number.isInteger(day) && day >= 1 && day <= 31
+// How many older statements each press of "Ver resúmenes anteriores" adds.
+const OLDER_STEP = 3
 const monthLabel = (month) => formatMonth(new Date(`${month}-15T12:00`))
 
 // Adds a card, or edits `editing`. `onSubmit` gets the whole card and throws with the
 // reason when it can't be saved. `usedColors` lets a new card start with a color of its own.
 // With the closing and due days filled in, it offers the statements around `today` with
-// their estimated dates, to correct them with the real ones of the bank.
+// their estimated dates, to correct them with the real ones of the bank; the older ones,
+// back to the first expense of the card, are shown on demand.
 // Changing those days only moves the statements still open: the ones already closed are
 // saved with the dates they had, so the `expenses` of the card stay on their statement.
 export default function CardModal({ editing = null, usedColors, expenses, today, onSubmit, onClose }) {
@@ -28,6 +31,8 @@ export default function CardModal({ editing = null, usedColors, expenses, today,
   const [statements, setStatements] = useState(() =>
     Object.fromEntries((editing?.statements ?? []).map(({ month, closing, due }) => [month, { closing, due }])),
   )
+  // How many statements before last month's are listed.
+  const [olderShown, setOlderShown] = useState(0)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const pressedBackdrop = useRef(false)
@@ -46,10 +51,19 @@ export default function CardModal({ editing = null, usedColors, expenses, today,
     const before = original && statementOf(month, original)
     return before && before.closing < today ? before : statementOf(month, days)
   }
-  const rows = [-1, 0, 1].map((offset) => {
-    const month = addMonths(monthOf(today), offset)
-    return { ...estimateOf(month), ...statements[month], month, estimated: !statements[month] }
-  })
+  // The statement of the first expense of the card: nothing older is worth correcting.
+  const firstMonth = editing
+    ? expenses
+        .filter((expense) => expense.cardId === editing.id)
+        .map((expense) => statementMonth(expense.date, editing))
+        .sort()[0]
+    : undefined
+  const offsets = Array.from({ length: olderShown + 3 }, (_, index) => index - olderShown - 1)
+  const rows = offsets
+    .map((offset) => ({ offset, month: addMonths(monthOf(today), offset) }))
+    .filter(({ offset, month }) => offset >= -1 || month >= firstMonth)
+    .map(({ month }) => ({ ...estimateOf(month), ...statements[month], month, estimated: !statements[month] }))
+  const hasOlder = firstMonth !== undefined && firstMonth < rows[0].month
   const setStatementDate = (row, field) => (event) =>
     setStatements((prev) => ({
       ...prev,
@@ -98,6 +112,8 @@ export default function CardModal({ editing = null, usedColors, expenses, today,
         ...(form.last4 && { last4: form.last4 }),
         ...(hasDays && { closingDay, dueDay }),
         ...(realStatements.length > 0 && { statements: realStatements }),
+        // Marked from the panel, not from this form.
+        ...(editing?.payments && { payments: editing.payments }),
       })
     } catch (saveError) {
       setError(saveError.message)
@@ -187,6 +203,11 @@ export default function CardModal({ editing = null, usedColors, expenses, today,
                 <p className="modal__hint">
                   El cambio de día vale para los resúmenes abiertos: los que ya cerraron conservan sus fechas.
                 </p>
+              )}
+              {hasOlder && (
+                <button type="button" className="statement__reset" onClick={() => setOlderShown(olderShown + OLDER_STEP)}>
+                  Ver resúmenes anteriores
+                </button>
               )}
               {rows.map((row) => (
                 <div key={row.month} className="statement">

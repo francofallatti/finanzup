@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from 'lucide-react'
+import { CalendarClock, ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from 'lucide-react'
 import ConfirmButton from '../ConfirmButton.jsx'
 import { usedShare } from '../../utils/cards.js'
-import { formatARS, formatIsoDate, formatPesosAndDollars } from '../../utils/format.js'
+import { formatARS, formatIsoDate, formatMonth, formatPesosAndDollars } from '../../utils/format.js'
 
 // Only the last four digits are ever kept; a card without them shows none.
 const maskedNumber = (card) => (card.last4 ? `•••• ${card.last4}` : '••••')
@@ -14,6 +14,26 @@ const closingNote = ({ closingDay, statement }) =>
   closingDay || !statement.estimated
     ? ` · cierra el ${shortDay(statement.closing)}, vence el ${shortDay(statement.due)}${statement.estimated ? ' (estimado)' : ''}`
     : ''
+
+const monthLabel = (month) => formatMonth(new Date(`${month}-15T12:00`))
+
+// Under what falls due this month (`field` 'due') or the next one ('dueNext'): how much of
+// it is already paid ("Ya pagado", or what is left). Nothing while none of it is.
+export function DueNote({ usage, field = 'due' }) {
+  const owed = `${field}Owed`
+  if (usage[owed] >= usage[field]) return null
+  return (
+    <span className="label up">
+      {usage[owed] > 0 ? `Falta pagar ${formatPesosAndDollars(usage.pesos[owed], usage.usd[owed])}` : 'Ya pagado'}
+    </span>
+  )
+}
+
+// "el resumen de dic 26 tiene" or "los resúmenes de nov 26 y dic 26 tienen".
+const estimatedNote = (statements) => {
+  const names = statements.map(({ month }) => monthLabel(month)).join(' y ')
+  return statements.length === 1 ? `el resumen de ${names} tiene` : `los resúmenes de ${names} tienen`
+}
 
 // From this share of the limit on, the meters turn red.
 const NEARLY_FULL = 90
@@ -78,12 +98,33 @@ function LimitMeter({ label, used, limit }) {
 // What is measured against the limit is in pesos, dollars included; what falls due is
 // listed per currency.
 // `selectedId` (null for all) also narrows the chart and the table; `onSelect` gets an id or 'all'.
-export default function CardsPanel({ cards, total, selectedId, onSelect, onAdd, onEdit, onDelete }) {
+// A statement that closed and is still to fall due is listed to be marked as paid
+// (`onSetPaid(cardId, month, paid)`): from then on it stops taking limit.
+// A card whose current statements still have estimated dates says so, with a button that
+// opens its form to load the real ones.
+export default function CardsPanel({ cards, total, selectedId, onSelect, onAdd, onEdit, onDelete, onSetPaid }) {
   const [expanded, setExpanded] = useState(false)
   const [error, setError] = useState('')
   const top = cards.find((card) => card.id === selectedId) ?? cards[0]
   const behind = cards.filter((card) => card !== top).slice(0, 2)
   const metered = cards.find((card) => card.id === selectedId) ?? null
+
+  // The statements to pay: closed, not yet due and with something on them.
+  const toPay = (metered ? [metered] : cards).filter(
+    ({ closed }) => closed.pending && (closed.pesos > 0 || closed.usd > 0),
+  )
+
+  // The cards with a statement still on estimated dates.
+  const toConfirm = (metered ? [metered] : cards).filter((card) => card.toConfirm.length > 0)
+
+  const setPaid = async (card, paid) => {
+    setError('')
+    try {
+      await onSetPaid(card.id, card.closed.month, paid)
+    } catch (payError) {
+      setError(payError.message)
+    }
+  }
 
   const remove = async (card) => {
     setError('')
@@ -146,13 +187,73 @@ export default function CardsPanel({ cards, total, selectedId, onSelect, onAdd, 
             </div>
             <div>
               <dt>Vence este mes</dt>
-              <dd>{formatPesosAndDollars((metered ?? total).pesos.due, (metered ?? total).usd.due)}</dd>
+              <dd>
+                {formatPesosAndDollars((metered ?? total).pesos.due, (metered ?? total).usd.due)}
+                <DueNote usage={metered ?? total} />
+              </dd>
             </div>
             <div>
               <dt>Vence el mes que viene</dt>
-              <dd>{formatPesosAndDollars((metered ?? total).pesos.dueNext, (metered ?? total).usd.dueNext)}</dd>
+              <dd>
+                {formatPesosAndDollars((metered ?? total).pesos.dueNext, (metered ?? total).usd.dueNext)}
+                <DueNote usage={metered ?? total} field="dueNext" />
+              </dd>
             </div>
           </dl>
+
+          {toPay.length > 0 && (
+            <ul className="card-list statement-list" aria-label="Resúmenes para pagar">
+              {toPay.map((card) => (
+                <li key={card.id} className="card-list__item">
+                  <span className="card-list__chip" style={{ '--card-color': card.color }} />
+                  <span className="statement-list__text">
+                    <span>
+                      {card.name} · resumen de {monthLabel(card.closed.month)}
+                    </span>
+                    <span className="muted">
+                      {formatPesosAndDollars(card.closed.pesos, card.closed.usd)} ·{' '}
+                      {card.closed.paid
+                        ? `pagado el ${shortDay(card.closed.paid)}`
+                        : `vence el ${shortDay(card.closed.due)}${card.closed.estimated ? ' (estimado)' : ''}`}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    className={card.closed.paid ? 'ghost-button' : 'add-button add-button--small'}
+                    title={
+                      card.closed.paid
+                        ? 'Vuelve a contar como deuda hasta su vencimiento'
+                        : 'Deja de ocupar límite desde hoy. Lo comprado después del cierre sigue en el resumen que viene.'
+                    }
+                    onClick={() => setPaid(card, !card.closed.paid)}
+                  >
+                    {card.closed.paid ? 'Deshacer' : 'Marcar pagado'}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {toConfirm.length > 0 && (
+            <ul className="estimate-list" aria-label="Resúmenes con fechas estimadas">
+              {toConfirm.map((card) => (
+                <li key={card.id}>
+                  <CalendarClock size={14} />
+                  <span>
+                    {card.name}: {estimatedNote(card.toConfirm)} fechas estimadas.
+                  </span>
+                  <button
+                    type="button"
+                    className="statement__reset"
+                    title="El banco corre el cierre y el vencimiento unos días cada mes: cargá las de tu resumen"
+                    onClick={() => onEdit(card)}
+                  >
+                    Cargar fechas
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
 
           {expanded && (
             <ul className="card-list">
