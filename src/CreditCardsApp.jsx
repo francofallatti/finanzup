@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ArrowLeft } from 'lucide-react'
+import AppMenu, { MenuButton, useAppMenu } from './components/AppMenu.jsx'
 import BackupModal from './components/BackupModal.jsx'
 import CardModal from './components/cards/CardModal.jsx'
 import CardsPanel, { DueNote } from './components/cards/CardsPanel.jsx'
@@ -40,7 +40,7 @@ export default function CreditCardsApp({ initial }) {
   // Pesos and dollars are owed apart, but the limit is one: against it, and in the chart, the
   // dollars count in pesos at today's card dollar, asked for only when there are any.
   const withDollars = hasDollars(expenses)
-  const { rates } = useDollarRates(withDollars)
+  const { rates, failed: rateFailed } = useDollarRates(withDollars)
   const [lastRate, setLastRate] = useState(savedRate)
   const usdRate = rates?.card ?? lastRate
   useEffect(() => {
@@ -143,13 +143,26 @@ export default function CreditCardsApp({ initial }) {
     setCardFilter('all')
   }
 
+  // What the menu lists under "Conexiones": this screen only asks for the card dollar.
+  const menu = useAppMenu()
+  const connections = [
+    withDollars
+      ? { name: 'Dólar tarjeta', source: 'dolarapi', status: rateFailed ? 'error' : rates ? 'live' : 'connecting' }
+      : {
+          name: 'Dólar tarjeta',
+          source: 'dolarapi',
+          status: 'idle',
+          label: 'En pausa',
+          hint: 'Se pide solo si hay gastos en dólares',
+        },
+  ]
+
   return (
     <div className="app">
+      <AppMenu menu={menu} current="/credit-card" connections={connections} />
       <header className="header">
         <div className="header__aside">
-          <a className="nav-link" href="/">
-            <ArrowLeft size={14} /> Portfolio
-          </a>
+          <MenuButton menu={menu} connections={connections} />
         </div>
 
         <div className="header__total">

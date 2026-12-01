@@ -27,12 +27,13 @@ Mantenimiento:
 - [ ] **Colores fijos en los componentes** (por ejemplo `HistoryChart.jsx`) que duplican los tokens de `App.css`.
 - [ ] **Agregar `.gitattributes`**: git avisa de cambios de fin de línea (LF a CRLF) en varios archivos.
 - [ ] **Limpieza chica:**
-  - "Sin API key (datos de ejemplo)" en `LiveStatus` ya no es cierto: son datos reales con precios guardados.
+  - "Sin API key (datos de ejemplo)" en el estado de las cotizaciones ya no es cierto: son datos reales con precios guardados.
 
 ### 6. Ideas extra
 
 - [ ] **Asignación objetivo y rebalanceo:** definir por ejemplo "60% acciones / 40% cripto" (o un % por activo) y mostrar cuánto se desvió el portfolio y qué comprar para volver.
 - [ ] **Alertas de precio.**
+- [ ] **Panel de conectores.** Una pantalla de configuración con todas las conexiones de la app: ver su estado, cargar sus keys y sumar nuevas (otras APIs de precios, una conexión con IA). Hoy el menú lateral solo muestra el estado de las que usa cada pantalla, y la única key que se carga es la de Finnhub.
 
 ## Hecho
 
@@ -91,4 +92,5 @@ Mantenimiento:
 
 ### 6. Ideas extra
 
+- [x] **Menú lateral.** Un botón en el encabezado despliega la barra con las pantallas (Portfolio, Tarjetas de crédito) y, abajo, las conexiones con su estado (Binance, Finnhub y su key, dólar). Es el lugar donde se suman las pantallas nuevas.
 - [x] **Ver los montos en pesos.** Selector "USD | ARS" en el encabezado, al dólar CCL de hoy de dolarapi.com (empezó con el MEP; el CCL coincide con los pesos del broker). Convierte los valores (total, tabla, gráficos, resúmenes); los registros de órdenes y movimientos quedan en dólares ("US$").

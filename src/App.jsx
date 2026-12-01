@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import PortfolioHeader from './components/PortfolioHeader.jsx'
 import HistoryChart from './components/HistoryChart.jsx'
+import { KeyRound } from 'lucide-react'
+import AppMenu, { MenuButton, useAppMenu } from './components/AppMenu.jsx'
 import AllocationChart from './components/AllocationChart.jsx'
 import AssetsTable from './components/AssetsTable.jsx'
 import AssetDetail from './components/AssetDetail.jsx'
@@ -9,7 +11,6 @@ import CashDetail from './components/CashDetail.jsx'
 import CatalogPanel from './components/CatalogPanel.jsx'
 import CurrencyToggle from './components/CurrencyToggle.jsx'
 import FinnhubKeyModal from './components/FinnhubKeyModal.jsx'
-import LiveStatus from './components/LiveStatus.jsx'
 import TransactionModal from './components/TransactionModal.jsx'
 import { useGroupHistory } from './hooks/useGroupHistory.js'
 import { useLiveQuotes } from './hooks/useLiveQuotes.js'
@@ -50,6 +51,10 @@ const readCurrency = () => {
 
 // `initial` is what the local server has on start: `{ assets, transactions, snapshots }`.
 // `keyAsked`: the Finnhub key form was already answered for this data, with a key or without.
+// Up to three symbols by name; the rest as a count.
+const listSymbols = (symbols) =>
+  symbols.length > 3 ? `${symbols.slice(0, 3).join(', ')} y ${symbols.length - 3} más` : symbols.join(', ')
+
 export default function App({ initial, keyAsked }) {
   const [catalog, setCatalog] = useState(initial.assets)
   const [transactions, setTransactions] = useState(initial.transactions)
@@ -236,16 +241,40 @@ export default function App({ initial, keyAsked }) {
     closeKeyModal()
   }
 
+  // What the menu lists under "Conexiones": the services this screen talks to.
+  const menu = useAppMenu()
+  const someFailed = stockStatus === 'partial' && failedStocks.length > 0
+  const connections = [
+    { name: 'Cripto', source: 'Binance', status: cryptoStatus },
+    {
+      name: 'Acciones',
+      source: 'Finnhub',
+      status: stockStatus,
+      detail: someFailed ? `sin ${listSymbols(failedStocks)}` : null,
+      hint: someFailed ? `No se pudo cotizar: ${failedStocks.join(', ')}. Siguen con su último precio.` : undefined,
+      action: {
+        label: stockStatus === 'disabled' ? 'Cargar key de Finnhub' : 'Key de Finnhub',
+        icon: KeyRound,
+        onClick: () => setKeyModalOpen(true),
+      },
+    },
+    currency === 'ARS'
+      ? { name: 'Dólar CCL', source: 'dolarapi', status: dollar.failed ? 'error' : dollar.rates ? 'live' : 'connecting' }
+      : {
+          name: 'Dólar CCL',
+          source: 'dolarapi',
+          status: 'idle',
+          label: 'En pausa',
+          hint: 'Se pide solo con los montos en pesos',
+        },
+  ]
+
   return (
     <MoneyContext.Provider value={money}>
       <div className="app">
+        <AppMenu menu={menu} current="/" connections={connections} />
         <PortfolioHeader totals={totals} dayChange={dayChange} results={results} returns={returns}>
-          <LiveStatus
-            cryptoStatus={cryptoStatus}
-            stockStatus={stockStatus}
-            failedStocks={failedStocks}
-            onEditKey={() => setKeyModalOpen(true)}
-          />
+          <MenuButton menu={menu} connections={connections} />
           <CurrencyToggle currency={currency} rates={dollar.rates} failed={dollar.failed} onChange={changeCurrency} />
         </PortfolioHeader>
 

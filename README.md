@@ -11,6 +11,7 @@ Dashboard personal para seguir un portfolio de cripto y acciones, con cotizacion
 - **Compras, ventas, rentas (dividendos, staking), splits, depósitos y retiros**, con efectivo en USD y liquidación en USDT para cripto.
 - **CEDEARs y acciones argentinas**: cargás la orden en pesos y se convierte a acciones de EE.UU. y dólares con el ratio y el dólar CCL del día.
 - **Montos en USD o en pesos** (al CCL de hoy).
+- **Tarjetas de crédito**, en otra pantalla: límite en uso, cuotas, cierre y vencimiento de cada resumen y gastos en pesos o en dólares. Se pasa de una a otra desde el menú lateral.
 
 ## Cómo usarlo (Windows, sin instalar nada)
 
@@ -20,7 +21,7 @@ Dashboard personal para seguir un portfolio de cripto y acciones, con cotizacion
 
 Queda abierta una ventana negra: es la app corriendo. Dejala abierta mientras la usás y cerrala para apagarla.
 
-Para cotizar y buscar acciones y ETFs hace falta una key gratis de [Finnhub](https://finnhub.io/register): la app la pide la primera vez y se puede cargar o cambiar después desde "Key de Finnhub", arriba a la izquierda. Sin key, cripto funciona igual.
+Para cotizar y buscar acciones y ETFs hace falta una key gratis de [Finnhub](https://finnhub.io/register): la app la pide la primera vez y se puede cargar o cambiar después desde el menú (el botón de arriba a la izquierda): está abajo, en "Conexiones". Sin key, cripto funciona igual.
 
 Tus datos quedan en la carpeta `data`, al lado del ejecutable. Para actualizar, reemplazá el `.exe` por el nuevo: los datos no se tocan.
 

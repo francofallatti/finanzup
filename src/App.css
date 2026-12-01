@@ -50,40 +50,6 @@ h3 {
   color: var(--down);
 }
 
-/* Live status */
-
-.live-status {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.live-status__item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.live-status__key {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0;
-  background: none;
-  border: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-  text-decoration: underline dotted;
-  text-underline-offset: 3px;
-}
-
-.live-status__key:hover {
-  color: var(--text);
-}
-
 /* Shown instead of the app when the data can't be loaded */
 
 .load-error {
@@ -98,12 +64,6 @@ h3 {
   color: var(--text);
 }
 
-.live-status__dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
-
 .currency-toggle {
   display: flex;
   flex-wrap: wrap;
@@ -112,6 +72,212 @@ h3 {
   margin-top: 12px;
   font-size: 12px;
   color: var(--muted);
+}
+
+/* Side menu (AppMenu.jsx): the screens and, at the bottom, the connections */
+
+body {
+  --menu-width: 264px;
+  transition: padding-left 0.18s ease;
+}
+
+.app-menu {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: var(--menu-width);
+  max-width: 86vw;
+  padding: 16px 10px 12px;
+  overflow-y: auto;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  transform: translateX(-100%);
+  visibility: hidden;
+  transition:
+    transform 0.18s ease,
+    visibility 0s 0.18s;
+}
+
+.app-menu.is-open {
+  transform: none;
+  visibility: visible;
+  transition: transform 0.18s ease;
+}
+
+.app-menu__backdrop {
+  display: none;
+}
+
+/* Wide: the menu pushes the screen aside. Narrow: it opens over it, with a backdrop. */
+@media (min-width: 1100px) {
+  body.menu-open {
+    padding-left: var(--menu-width);
+  }
+}
+
+@media (max-width: 1099px) {
+  .app-menu__backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 4;
+    background: rgba(0, 0, 0, 0.5);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body,
+  .app-menu,
+  .app-menu.is-open {
+    transition: none;
+  }
+}
+
+.app-menu__brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 4px 12px 10px;
+  font-size: 16px;
+}
+
+.app-menu__brand .icon-button {
+  color: var(--muted);
+}
+
+.app-menu__nav {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.app-menu__link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.app-menu__link:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.app-menu__link.is-current {
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.app-menu__link.is-current svg {
+  color: var(--accent);
+}
+
+.app-menu__foot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 12px 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.app-menu__label {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.app-menu__connections {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.connection {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 8px;
+  font-size: 13px;
+}
+
+.connection__status {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.connection__detail,
+.connection__action {
+  grid-column: 2 / -1;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.connection__action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+  padding: 0;
+  background: none;
+  border: none;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+.connection__action:hover {
+  color: var(--text);
+}
+
+.connection__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.menu-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.menu-button:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.menu-button__alert {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--bg);
+  border-radius: 50%;
 }
 
 /* Header */
@@ -1276,19 +1442,6 @@ tbody tr:hover {
 }
 
 /* Credit cards screen (/credit-card) */
-
-.nav-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--muted);
-  font-size: 13px;
-  text-decoration: none;
-}
-
-.nav-link:hover {
-  color: var(--text);
-}
 
 /* The summary next to the total: the same box as the gain, without the gain's colors. */
 .gain-card--neutral {

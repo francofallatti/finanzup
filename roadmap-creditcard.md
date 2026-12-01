@@ -23,7 +23,6 @@ Se trabaja en la rama `credit-card`. Pasa a `main` y a una release cuando esté 
 
 ### 3. Uso diario
 
-- [ ] **Un enlace entre las dos pantallas.** Hoy se entra escribiendo `/credit-card`; desde tarjetas hay un enlace al portfolio, pero no al revés.
 - [ ] **Buscar y ordenar en la tabla de gastos** (por descripción, por monto), y paginar cuando sean muchos.
 - [ ] **Gastos que se repiten** (suscripciones, débitos automáticos): cargarlos una vez y que aparezcan cada mes.
 - [ ] **Importar el resumen** del banco (PDF o CSV) en vez de cargar gasto por gasto.
@@ -53,4 +52,5 @@ Se trabaja en la rama `credit-card`. Pasa a `main` y a una release cuando esté 
 - [x] **Pesos y dólares separados.** Lo que se debe se ve por moneda, como en el resumen del banco: "$ 150.000 y US$25.00". Los dólares se pasan a pesos solo para medir el límite y en el gráfico.
 - [x] **Pagar un resumen antes del vencimiento.** Un resumen que ya cerró se marca como pagado y deja de ocupar límite desde ese día, sin esperar al vencimiento. Lo comprado después del cierre sigue en el resumen que viene.
 - [x] **Backup de las tarjetas.** El botón "Backup" de la tabla de gastos descarga un CSV con las tarjetas y sus gastos, y restaura desde uno. Es aparte del backup del portfolio: cada pantalla tiene el suyo y ninguno toca los datos del otro.
+- [x] **Un enlace entre las dos pantallas.** El menú lateral, igual en las dos, lleva de una a otra.
 - [x] **Datos aparte**: `cards.json` y `card-expenses.json`, sin tocar los del portfolio.
