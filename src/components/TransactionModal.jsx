@@ -330,6 +330,11 @@ export default function TransactionModal({
     }
   }
 
+  // Cash is kept in dollars. An order entered in pesos also shows it in pesos at its CCL,
+  // to compare it with what the broker charged.
+  const withPesos = (usd) =>
+    inPesos && pesos.ccl > 0 ? `${formatUSD(usd)} (≈ ${formatARS(usd * pesos.ccl)})` : formatUSD(usd)
+
   const cashHint = () => {
     if (form.type === 'sell') {
       if (gross <= 0) return ''
@@ -343,7 +348,9 @@ export default function TransactionModal({
       if (funding === 'usdt') {
         return `Se descuentan ${formatQuantity(gross + fee)} ${STABLECOIN} (${formatQuantity(usdtHeld)} disponibles); tu efectivo no cambia.`
       }
-      return `Se descuentan ${formatUSD(gross + fee)} de tu efectivo (${formatUSD(cashBalance)} disponible).`
+      const short = gross + fee - cashBalance
+      const missing = short > 0.005 ? ` No alcanza: faltan ${withPesos(short)}.` : ''
+      return `Se descuentan ${withPesos(gross + fee)} de tu efectivo (${withPesos(cashBalance)} disponible).${missing}`
     }
     if (paidInKind) {
       return `Recompensas o intereses en cripto: suman ${received?.symbol ?? 'unidades del activo'} con costo 0 (baja el PPC) y todo su valor cuenta como ganancia.`
@@ -574,7 +581,7 @@ export default function TransactionModal({
                   Pagar con
                   <div className="segmented segmented--full" role="group" aria-label="Origen de la plata">
                     <button type="button" aria-pressed={funding === 'cash'} onClick={choose('funding', 'cash')}>
-                      Efectivo ({formatUSD(cashBalance)})
+                      Efectivo USD ({formatUSD(cashBalance)})
                     </button>
                     {canUseUsdt && (
                       <button type="button" aria-pressed={funding === 'usdt'} onClick={choose('funding', 'usdt')}>
