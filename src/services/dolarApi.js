@@ -2,7 +2,8 @@
 const RATES_URL = 'https://dolarapi.com/v1/dolares'
 
 // The CCL dollar ("contadoconliqui"), in pesos per dollar at its selling price, and when
-// it was updated.
+// it was updated. `card` is the card dollar ("tarjeta": the official one plus the taxes on
+// a purchase in dollars paid in pesos), or null if it's missing.
 export async function fetchDollarRates() {
   const response = await fetch(RATES_URL)
   if (!response.ok) throw new Error(`DolarApi ${response.status}`)
@@ -11,7 +12,8 @@ export async function fetchDollarRates() {
   const ccl = quotes.find((quote) => quote.casa === 'contadoconliqui')
   if (!ccl) throw new Error('DolarApi has no CCL')
 
-  return { ccl: ccl.venta, updatedAt: Date.parse(ccl.fechaActualizacion) }
+  const card = quotes.find((quote) => quote.casa === 'tarjeta')
+  return { ccl: ccl.venta, card: card?.venta ?? null, updatedAt: Date.parse(ccl.fechaActualizacion) }
 }
 
 // ArgentinaDatos: the daily history of the same rates (no API key, with CORS).

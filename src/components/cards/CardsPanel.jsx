@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from 'lucide-react'
 import ConfirmButton from '../ConfirmButton.jsx'
 import { usedShare } from '../../utils/cards.js'
-import { formatARS, formatIsoDate } from '../../utils/format.js'
+import { formatARS, formatIsoDate, formatPesosAndDollars } from '../../utils/format.js'
 
 // Only the last four digits are ever kept; a card without them shows none.
 const maskedNumber = (card) => (card.last4 ? `•••• ${card.last4}` : '••••')
@@ -75,6 +75,8 @@ function LimitMeter({ label, used, limit }) {
 // the limit is in use, of that card or of all of them. The round button unfolds the list,
 // with a bar per card, where they are edited, deleted and added.
 // `cards` come with their usage (cardUsage) and `total` is the one of all (totalUsage).
+// What is measured against the limit is in pesos, dollars included; what falls due is
+// listed per currency.
 // `selectedId` (null for all) also narrows the chart and the table; `onSelect` gets an id or 'all'.
 export default function CardsPanel({ cards, total, selectedId, onSelect, onAdd, onEdit, onDelete }) {
   const [expanded, setExpanded] = useState(false)
@@ -144,11 +146,11 @@ export default function CardsPanel({ cards, total, selectedId, onSelect, onAdd, 
             </div>
             <div>
               <dt>Vence este mes</dt>
-              <dd>{formatARS((metered ?? total).due)}</dd>
+              <dd>{formatPesosAndDollars((metered ?? total).pesos.due, (metered ?? total).usd.due)}</dd>
             </div>
             <div>
               <dt>Vence el mes que viene</dt>
-              <dd>{formatARS((metered ?? total).dueNext)}</dd>
+              <dd>{formatPesosAndDollars((metered ?? total).pesos.dueNext, (metered ?? total).usd.dueNext)}</dd>
             </div>
           </dl>
 

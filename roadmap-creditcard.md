@@ -9,7 +9,7 @@ Se trabaja en la rama `credit-card`. Pasa a `main` y a una release cuando esté 
 ### 1. Para que los números coincidan con el resumen
 
 - [ ] **Avisar cuando el resumen abierto sigue estimado**, para acordarse de cargar sus fechas, y poder corregir resúmenes más viejos que el del mes pasado.
-- [ ] **Gastos en dólares.** Hoy todo es en pesos. Falta la moneda del gasto y decidir a qué dólar cuenta contra el límite.
+- [ ] **Dólar de cada resumen.** Los gastos en dólares se pasan a pesos al dólar tarjeta de hoy, también las cuotas ya pagadas. Falta guardar a cuánto se pagó cada resumen, y poder elegir otro dólar (el oficial, para quien paga con sus dólares).
 - [ ] **Pagos del resumen.** Marcar un resumen como pagado (total o mínimo) en vez de suponer que cada mes se paga entero. De ahí salen intereses y saldo financiado.
 - [ ] **Cuotas con interés.** Hoy el total se divide en partes iguales: no hay forma de cargar un plan con recargo salvo poniendo el total ya financiado.
 - [ ] **Devoluciones y reintegros** (un gasto negativo, o una promoción que devuelve parte).
@@ -25,7 +25,6 @@ Se trabaja en la rama `credit-card`. Pasa a `main` y a una release cuando esté 
 ### 3. Uso diario
 
 - [ ] **Un enlace entre las dos pantallas.** Hoy se entra escribiendo `/credit-card`; desde tarjetas hay un enlace al portfolio, pero no al revés.
-- [ ] **Backup.** El backup en CSV no incluye las tarjetas ni sus gastos.
 - [ ] **Buscar y ordenar en la tabla de gastos** (por descripción, por monto), y paginar cuando sean muchos.
 - [ ] **Gastos que se repiten** (suscripciones, débitos automáticos): cargarlos una vez y que aparezcan cada mes.
 - [ ] **Importar el resumen** del banco (PDF o CSV) en vez de cargar gasto por gasto.
@@ -50,4 +49,7 @@ Se trabaja en la rama `credit-card`. Pasa a `main` y a una release cuando esté 
 - [x] **Día de cierre y de vencimiento por tarjeta.** Lo comprado después del cierre entra en el resumen siguiente, y cada cuota se da por pagada cuando pasa su vencimiento. "Vence este mes" y "Vence el mes que viene" salen de esas fechas, igual que el gráfico por mes. Una tarjeta sin esos días sigue como antes: cada cuota vence a fin de mes.
 - [x] **Fechas reales de cada resumen.** El banco corre el cierre y el vencimiento unos días cada mes: en el formulario de la tarjeta se corrigen las fechas del resumen del mes pasado, de este y del que viene. Los que no se cargan siguen estimados con los días fijos.
 - [x] **Los resúmenes cerrados no se mueven.** Cambiar el día de cierre o de vencimiento de una tarjeta vale para los resúmenes abiertos: los que ya cerraron quedan guardados con las fechas que tenían, así los gastos viejos no cambian de resumen.
+- [x] **Gastos en dólares.** Un gasto se carga en pesos o en dólares. Los de dólares se ven en dólares en la tabla y cuentan en pesos, al dólar tarjeta de hoy, en el límite y el gráfico.
+- [x] **Pesos y dólares separados.** Lo que se debe se ve por moneda, como en el resumen del banco: "$ 150.000 y US$25.00". Los dólares se pasan a pesos solo para medir el límite y en el gráfico.
+- [x] **Backup de las tarjetas.** El botón "Backup" de la tabla de gastos descarga un CSV con las tarjetas y sus gastos, y restaura desde uno. Es aparte del backup del portfolio: cada pantalla tiene el suyo y ninguno toca los datos del otro.
 - [x] **Datos aparte**: `cards.json` y `card-expenses.json`, sin tocar los del portfolio.

@@ -141,8 +141,9 @@ export const isValidCard = (card) =>
 
 const MAX_INSTALLMENTS = 120
 
-// An expense made with a card (card-expenses.json): the whole `amount`, in pesos, paid in
-// `installments` monthly ones (1 is a single payment). Dated by day, never in the future.
+// An expense made with a card (card-expenses.json): the whole `amount`, in pesos or in
+// dollars with `currency: 'USD'`, paid in `installments` monthly ones (1 is a single
+// payment). Dated by day, never in the future.
 export const isValidCardExpense = (expense, today = localDay()) =>
   isText(expense.id) &&
   isText(expense.cardId) &&
@@ -153,4 +154,5 @@ export const isValidCardExpense = (expense, today = localDay()) =>
   isPositive(expense.amount) &&
   Number.isInteger(expense.installments) &&
   expense.installments >= 1 &&
-  expense.installments <= MAX_INSTALLMENTS
+  expense.installments <= MAX_INSTALLMENTS &&
+  isOptional(expense.currency, (currency) => currency === 'USD')

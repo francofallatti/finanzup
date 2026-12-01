@@ -197,7 +197,7 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
       validate: isValidCardExpense,
       uniqueKey: 'id',
       idKey: 'id',
-      editable: { key: 'id', fields: ['cardId', 'date', 'description', 'amount', 'installments'] },
+      editable: { key: 'id', fields: ['cardId', 'date', 'description', 'amount', 'installments', 'currency'] },
     },
   }
 
@@ -224,8 +224,9 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
       return sendJson(res, 200, settings)
     }
 
-    // PUT replaces the catalog and the transactions with a backup (`{ assets, transactions }`),
-    // after keeping the files it replaces in `safetyDir`.
+    // PUT replaces the catalog and the transactions with a backup of the portfolio
+    // (`{ assets, transactions }`), or the credit cards and their expenses with one of the
+    // cards (`{ cards, expenses }`), after keeping the files it replaces in `safetyDir`.
     if (route === '/api/backup' && method === 'PUT') {
       restoreData(await readBody(req), { dataDir, safetyDir })
       return sendJson(res, 200, { restored: true })

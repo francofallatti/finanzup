@@ -92,6 +92,25 @@ describe('standalone server', () => {
     expect(Date.now() - ping.startedAt).toBeLessThan(60000)
   })
 
+  it('restores a backup of the cards without touching the portfolio, and the other way round', async () => {
+    const card = { id: 'c1', name: 'Visa', limit: 1000, color: '#60a5fa' }
+    const expense = { id: 'e1', cardId: 'c1', date: '2026-01-06', description: 'Super', amount: 300, installments: 3 }
+    const portfolio = { assets: STARTER_ASSETS, transactions: [] }
+    const before = await get('/api/assets')
+    expect((await send('/api/backup', 'PUT', { cards: [card], expenses: [expense] })).status).toBe(200)
+    expect(await get('/api/cards')).toEqual([card])
+    expect(await get('/api/card-expenses')).toEqual([expense])
+    expect(await get('/api/assets')).toEqual(before)
+
+    expect((await send('/api/backup', 'PUT', portfolio)).status).toBe(200)
+    expect(await get('/api/cards')).toEqual([card])
+
+    expect((await send('/api/backup', 'PUT', { cards: [], expenses: [expense] })).status).toBe(400)
+    expect((await send('/api/backup', 'PUT', { ...portfolio, cards: [], expenses: [] })).status).toBe(400)
+    expect((await send('/api/backup', 'PUT', { cards: [], expenses: [] })).status).toBe(200)
+    expect(await get('/api/cards')).toEqual([])
+  })
+
   it('restores a backup and keeps what it replaced', async () => {
     const response = await send('/api/backup', 'PUT', { assets: [...STARTER_ASSETS, asset], transactions: [buy] })
 

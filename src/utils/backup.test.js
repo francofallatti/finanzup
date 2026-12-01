@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { backupFileName, findBackupError, parseBackupCsv, summarizeRestore, toBackupCsv } from './backup.js'
+import {
+  backupFileName,
+  backupKind,
+  findBackupError,
+  parseBackupCsv,
+  summarizeRestore,
+  toBackupCsv,
+} from './backup.js'
 
 const TODAY = '2026-11-12'
 
@@ -34,6 +41,67 @@ const transactions = [
 ]
 
 const data = { assets, transactions }
+
+const cards = [
+  { id: 'c1', name: 'Visa "oro", banco', limit: 1500000, color: '#60a5fa', last4: '0042' },
+  {
+    id: 'c2',
+    name: 'Master',
+    limit: 800000.5,
+    color: '#f87171',
+    closingDay: 25,
+    dueDay: 5,
+    statements: [{ month: '2026-10', closing: '2026-10-28', due: '2026-11-06' }],
+  },
+]
+const expenses = [
+  { id: 'e1', cardId: 'c1', date: '2026-10-15', description: 'Super', amount: 1200.5, installments: 1 },
+  { id: 'e2', cardId: 'c2', date: '2026-10-20', description: 'Pasajes, ida y vuelta', amount: 300, installments: 6, currency: 'USD' },
+]
+const cardData = { cards, expenses }
+
+describe('the backup of the cards', () => {
+  it('rebuilds exactly the cards and their expenses', () => {
+    expect(parseBackupCsv(toBackupCsv(cardData))).toEqual(cardData)
+    expect(parseBackupCsv(toBackupCsv({ cards: [], expenses: [] }))).toEqual({ cards: [], expenses: [] })
+  })
+
+  it('is a file apart from the portfolio one: neither carries the other', () => {
+    expect(backupKind(cardData)).toBe('cards')
+    expect(backupKind(data)).toBe('portfolio')
+    expect(toBackupCsv(cardData)).not.toMatch(/symbol|asset/)
+    expect(toBackupCsv(data).split('\r\n')[0]).not.toMatch(/cardId|statements/)
+    expect(backupKind(parseBackupCsv(toBackupCsv(data)))).toBe('portfolio')
+    expect(backupFileName(new Date(2026, 10, 5), 'cards')).toBe('cards-backup-2026-11-05.csv')
+  })
+
+  it('rejects a row of the portfolio in a file of the cards', () => {
+    const lines = toBackupCsv(cardData).trimEnd().split('\r\n')
+    lines[1] = lines[1].replace('card', 'asset')
+    expect(() => parseBackupCsv(lines.join('\r\n'))).toThrow(/no es un tipo de registro conocido/)
+  })
+
+  it('accepts consistent cards and rejects the ones that are not', () => {
+    expect(findBackupError(cardData, TODAY)).toBeNull()
+    expect(findBackupError({ cards }, TODAY)).toMatch(/tarjetas con sus gastos/)
+    expect(findBackupError({ ...data, ...cardData }, TODAY)).toMatch(/mezcla/)
+    expect(findBackupError({ ...cardData, cards: [{ ...cards[0], limit: 0 }, cards[1]] }, TODAY)).toMatch(/datos inválidos/)
+    expect(findBackupError({ ...cardData, expenses: [{ ...expenses[0], installments: 0 }] }, TODAY)).toMatch(
+      /datos inválidos/,
+    )
+    expect(findBackupError({ ...cardData, cards: [cards[0], cards[0], cards[1]] }, TODAY)).toMatch(/tarjeta repetida/)
+    expect(findBackupError({ ...cardData, expenses: [expenses[0], expenses[0]] }, TODAY)).toMatch(/gasto repetido/)
+    expect(findBackupError({ ...cardData, cards: [cards[0]] }, TODAY)).toMatch(/tarjeta que no está/)
+  })
+
+  it('compares the cards and the expenses with the ones there are', () => {
+    const summary = summarizeRestore({ cards: [cards[0]], expenses: [] }, cardData)
+    expect(summary).toEqual({
+      cards: { total: 2, added: 1, changed: 0, removed: 0 },
+      expenses: { total: 2, added: 2, changed: 0, removed: 0 },
+    })
+  })
+})
 
 describe('toBackupCsv / parseBackupCsv', () => {
   it('rebuilds exactly what was exported', () => {

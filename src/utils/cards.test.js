@@ -5,6 +5,8 @@ import {
   closedStatements,
   dueDate,
   expenseStatus,
+  hasDollars,
+  inPesos,
   installmentPlan,
   openStatement,
   spendingSeries,
@@ -254,6 +256,27 @@ describe('expenseStatus', () => {
   })
 })
 
+describe('inPesos', () => {
+  const expenses = [expense(), expense({ id: 'usd', amount: 10.5, currency: 'USD', installments: 3 })]
+
+  it('converts the expenses in dollars at the rate and leaves the others', () => {
+    const [pesos, dollars] = inPesos(expenses, 1500.5)
+    expect(pesos).toBe(expenses[0])
+    expect(dollars).toMatchObject({ id: 'usd', amount: 15755.25, installments: 3 })
+  })
+
+  it('counts them as 0 without a rate, and still as expenses of their card', () => {
+    const converted = inPesos(expenses, null)
+    expect(converted[1].amount).toBe(0)
+    expect(cardUsage(CARDS, converted, '2026-10-20')[0]).toMatchObject({ used: 600, expenseCount: 2 })
+  })
+
+  it('tells whether there is any expense in dollars', () => {
+    expect(hasDollars(expenses)).toBe(true)
+    expect(hasDollars([expense()])).toBe(false)
+  })
+})
+
 describe('usedShare', () => {
   it('is a % of the limit, kept between 0 and 100', () => {
     expect(usedShare(250, 1000)).toBe(25)
@@ -283,11 +306,25 @@ describe('cardUsage and totalUsage', () => {
       available: 400,
       due: 900,
       dueNext: 200,
+      pesos: { used: 1100, due: 900, dueNext: 200 },
+      usd: { used: 0, due: 0, dueNext: 0 },
     })
   })
 
+  it('keeps pesos and dollars apart, and counts the dollars against the limit at the rate', () => {
+    const mixed = [...expenses, expense({ id: 'd', date: '2026-11-10', amount: 0.3, installments: 3, currency: 'USD' })]
+    const total = totalUsage(CARDS, mixed, TODAY, 1000)
+    expect(total.pesos).toEqual({ used: 1100, due: 900, dueNext: 200 })
+    expect(total.usd).toEqual({ used: 0.3, due: 0.1, dueNext: 0.1 })
+    expect(total).toMatchObject({ used: 1400, available: 100, due: 1000, dueNext: 300 })
+    const [visa] = cardUsage(CARDS, mixed, TODAY, 1000)
+    expect(visa).toMatchObject({ used: 700, usd: { used: 0.3, due: 0.1, dueNext: 0.1 }, pesos: { used: 400 } })
+    // Without a rate the dollars are still listed, but take nothing of the limit.
+    expect(totalUsage(CARDS, mixed, TODAY)).toMatchObject({ used: 1100, usd: { used: 0.3 } })
+  })
+
   it('leaves out the expenses of a card that is gone', () => {
-    expect(totalUsage([CARDS[0]], expenses, TODAY)).toEqual({
+    expect(totalUsage([CARDS[0]], expenses, TODAY)).toMatchObject({
       limit: 1000,
       used: 400,
       available: 600,
@@ -297,7 +334,7 @@ describe('cardUsage and totalUsage', () => {
   })
 
   it('is all zeros without cards', () => {
-    expect(totalUsage([], [], TODAY)).toEqual({ limit: 0, used: 0, available: 0, due: 0, dueNext: 0 })
+    expect(totalUsage([], [], TODAY)).toMatchObject({ limit: 0, used: 0, available: 0, due: 0, dueNext: 0 })
   })
 
   it('follows the closing and due days of each card', () => {

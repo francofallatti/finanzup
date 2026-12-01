@@ -2,12 +2,25 @@ import { useState } from 'react'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import ConfirmButton from '../ConfirmButton.jsx'
 import { expenseStatus } from '../../utils/cards.js'
-import { formatARS, formatIsoDate } from '../../utils/format.js'
+import { formatARS, formatIsoDate, formatUSD } from '../../utils/format.js'
 
 // Every expense, the newest first, with where its installments stand `today`
 // (expenseStatus). The tabs narrow it to one card, and the chart with it.
 // `expenses` come already narrowed; `cardFilter` is 'all' or the id of that card.
-export default function ExpensesTable({ expenses, cards, today, cardFilter, onFilterChange, onAdd, onEdit, onDelete }) {
+// An expense in dollars shows in dollars, with what it is in pesos at `usdRate` (null
+// without a rate) on hover.
+export default function ExpensesTable({
+  expenses,
+  cards,
+  today,
+  usdRate,
+  cardFilter,
+  onFilterChange,
+  onOpenBackup,
+  onAdd,
+  onEdit,
+  onDelete,
+}) {
   const [error, setError] = useState('')
   const cardOf = (expense) => cards.find((card) => card.id === expense.cardId)
   // Same day: the one loaded last goes first.
@@ -47,6 +60,9 @@ export default function ExpensesTable({ expenses, cards, today, cardFilter, onFi
         </div>
 
         <div className="assets__actions">
+          <button type="button" className="ghost-button" onClick={onOpenBackup}>
+            Backup
+          </button>
           <button
             type="button"
             className="add-button"
@@ -79,6 +95,10 @@ export default function ExpensesTable({ expenses, cards, today, cardFilter, onFi
             {rows.map(({ expense, status }) => {
               const card = cardOf(expense)
               const inInstallments = expense.installments > 1
+              const inDollars = expense.currency === 'USD'
+              const money = (amount) => (inDollars ? `US${formatUSD(amount)}` : formatARS(amount))
+              const pesos = (amount) =>
+                inDollars && usdRate ? `${formatARS(amount * usdRate)} al dólar tarjeta de hoy` : undefined
               return (
                 <tr key={expense.id}>
                   <td>{formatIsoDate(expense.date)}</td>
@@ -92,12 +112,17 @@ export default function ExpensesTable({ expenses, cards, today, cardFilter, onFi
                   <td title={`${inInstallments ? 'La última cuota vence' : 'Vence'} el ${formatIsoDate(status.lastDue)}`}>
                     {inInstallments ? `${status.current} de ${expense.installments}` : '1 pago'}
                   </td>
-                  <td className="num">{formatARS(status.installmentAmount)}</td>
-                  <td className="num">
-                    <strong>{formatARS(expense.amount)}</strong>
+                  <td className="num" title={pesos(status.installmentAmount)}>
+                    {money(status.installmentAmount)}
                   </td>
-                  <td className={`num${status.finished ? ' muted' : ''}`}>
-                    {status.finished ? 'Pagado' : formatARS(status.remaining)}
+                  <td className="num" title={pesos(expense.amount)}>
+                    <strong>{money(expense.amount)}</strong>
+                  </td>
+                  <td
+                    className={`num${status.finished ? ' muted' : ''}`}
+                    title={status.finished ? undefined : pesos(status.remaining)}
+                  >
+                    {status.finished ? 'Pagado' : money(status.remaining)}
                   </td>
                   <td>
                     <div className="order__actions expenses__actions">

@@ -2,7 +2,14 @@ import { useRef, useState } from 'react'
 import { Download, Upload, X } from 'lucide-react'
 import ConfirmButton from './ConfirmButton.jsx'
 import { useCloseOnEscape } from '../hooks/useCloseOnEscape.js'
-import { backupFileName, findBackupError, parseBackupCsv, summarizeRestore, toBackupCsv } from '../utils/backup.js'
+import {
+  backupFileName,
+  backupKind,
+  findBackupError,
+  parseBackupCsv,
+  summarizeRestore,
+  toBackupCsv,
+} from '../utils/backup.js'
 
 function download(name, text) {
   const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }))
@@ -13,24 +20,57 @@ function download(name, text) {
   URL.revokeObjectURL(url)
 }
 
-const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`
+const plural = (count, [one, many]) => `${count} ${count === 1 ? one : many}`
 
 // "2 nuevas, 1 distinta y 3 que no están en el backup", or null when nothing changes.
 function describeChanges({ added, changed, removed }, { fresh, different }) {
   const parts = [
-    added && plural(added, fresh[0], fresh[1]),
-    changed && plural(changed, different[0], different[1]),
+    added && plural(added, fresh),
+    changed && plural(changed, different),
     removed && `${removed} que no ${removed === 1 ? 'está' : 'están'} en el backup`,
   ].filter(Boolean)
   if (!parts.length) return null
   return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} y ${parts.at(-1)}`
 }
 
-const TRANSACTION_WORDS = { fresh: ['nueva', 'nuevas'], different: ['distinta', 'distintas'] }
-const ASSET_WORDS = { fresh: ['nuevo', 'nuevos'], different: ['distinto', 'distintos'] }
+const FEMININE = { fresh: ['nueva', 'nuevas'], different: ['distinta', 'distintas'] }
+const MASCULINE = { fresh: ['nuevo', 'nuevos'], different: ['distinto', 'distintos'] }
 
-// Exports the catalog and the transactions to a CSV, and restores them from one.
-export default function BackupModal({ assets, transactions, onRestore, onClose }) {
+// What changes between the backup of the portfolio and the one of the credit cards: the two
+// lists each one holds (`key` in the backup) and how the texts name them. `lost` is the list
+// whose items missing from the backup get a warning.
+const KINDS = {
+  portfolio: {
+    title: 'Backup del portfolio',
+    lists: [
+      { key: 'transactions', name: ['transacción', 'transacciones'], label: 'Transacciones', words: FEMININE },
+      { key: 'assets', name: ['activo', 'activos'], label: 'Activos', words: MASCULINE },
+    ],
+    lost: 'transactions',
+    holds: 'del catálogo: todo lo necesario para reconstruir el portfolio',
+    replaces: 'las transacciones y el catálogo',
+    elsewhere: 'Es un backup de las tarjetas: se restaura desde la pantalla de tarjetas.',
+  },
+  cards: {
+    title: 'Backup de las tarjetas',
+    lists: [
+      { key: 'cards', name: ['tarjeta', 'tarjetas'], label: 'Tarjetas', words: FEMININE },
+      { key: 'expenses', name: ['gasto', 'gastos'], label: 'Gastos', words: MASCULINE },
+    ],
+    lost: 'expenses',
+    holds: 'todo lo necesario para reconstruir las tarjetas',
+    replaces: 'las tarjetas y sus gastos',
+    elsewhere: 'Es un backup del portfolio: se restaura desde la pantalla del portfolio.',
+  },
+}
+
+// Exports the data of a screen to a CSV and restores it from one: the catalog and the
+// transactions on the portfolio (`assets`, `transactions`), the credit cards and their
+// expenses on the cards screen (`cards`, `expenses`). Each screen has its own backup.
+export default function BackupModal({ assets, transactions, cards, expenses, onRestore, onClose }) {
+  const current = cards ? { cards, expenses } : { assets, transactions }
+  const kind = backupKind(current)
+  const { title, lists, lost, holds, replaces, elsewhere } = KINDS[kind]
   // The file chosen to restore: `{ name, backup, summary }`.
   const [chosen, setChosen] = useState(null)
   const [error, setError] = useState('')
@@ -43,8 +83,8 @@ export default function BackupModal({ assets, transactions, onRestore, onClose }
   const exportBackup = () => {
     setNotice('')
     try {
-      const name = backupFileName()
-      download(name, toBackupCsv({ assets, transactions }))
+      const name = backupFileName(new Date(), kind)
+      download(name, toBackupCsv(current))
       setError('')
       setNotice(`Se descargó ${name}. Guardalo fuera de esta compu (por ejemplo en Drive).`)
     } catch (exportError) {
@@ -62,9 +102,10 @@ export default function BackupModal({ assets, transactions, onRestore, onClose }
     setNotice('')
     try {
       const backup = parseBackupCsv(await file.text())
+      if (backupKind(backup) !== kind) throw new Error(elsewhere)
       const backupError = findBackupError(backup)
       if (backupError) throw new Error(`No se puede restaurar: ${backupError}.`)
-      setChosen({ name: file.name, backup, summary: summarizeRestore({ assets, transactions }, backup) })
+      setChosen({ name: file.name, backup, summary: summarizeRestore(current, backup) })
       setError('')
     } catch (fileError) {
       setError(fileError.message)
@@ -85,8 +126,14 @@ export default function BackupModal({ assets, transactions, onRestore, onClose }
     }
   }
 
-  const transactionChanges = chosen && describeChanges(chosen.summary.transactions, TRANSACTION_WORDS)
-  const assetChanges = chosen && describeChanges(chosen.summary.assets, ASSET_WORDS)
+  const count = (source, { key, name }) => plural(source[key].total ?? source[key].length, name)
+  const changes = chosen
+    ? lists
+        .map((list) => ({ label: list.label, text: describeChanges(chosen.summary[list.key], list.words) }))
+        .filter(({ text }) => text)
+    : []
+  const lostList = lists.find((list) => list.key === lost)
+  const lostCount = chosen?.summary[lost].removed ?? 0
 
   return (
     <div
@@ -98,7 +145,7 @@ export default function BackupModal({ assets, transactions, onRestore, onClose }
     >
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="backup-title">
         <div className="modal__header">
-          <h3 id="backup-title">Backup</h3>
+          <h3 id="backup-title">{title}</h3>
           <button type="button" className="icon-button" onClick={onClose} aria-label="Cerrar">
             <X size={20} />
           </button>
@@ -108,9 +155,9 @@ export default function BackupModal({ assets, transactions, onRestore, onClose }
           <section className="backup__section">
             <h4>Exportar</h4>
             <p className="modal__hint">
-              Un CSV con {plural(transactions.length, 'transacción', 'transacciones')} y{' '}
-              {plural(assets.length, 'activo', 'activos')} del catálogo: todo lo necesario para reconstruir el
-              portfolio.
+              Un CSV con {count(current, lists[0])} y {count(current, lists[1])}
+              {kind === 'portfolio' ? ' ' : ': '}
+              {holds}.
             </p>
             <button type="button" className="add-button backup__button" onClick={exportBackup}>
               <Download size={16} /> Descargar backup
@@ -120,8 +167,8 @@ export default function BackupModal({ assets, transactions, onRestore, onClose }
           <section className="backup__section">
             <h4>Restaurar</h4>
             <p className="modal__hint">
-              Reemplaza las transacciones y el catálogo por los de un backup exportado desde acá. No lo abras ni lo
-              guardes con Excel: cambia los números.
+              Reemplaza {replaces} por los de un backup exportado desde acá. No lo abras ni lo guardes con Excel:
+              cambia los números.
             </p>
             <input ref={fileInput} type="file" accept=".csv,text/csv" hidden onChange={chooseFile} />
             <button type="button" className="ghost-button backup__button" onClick={() => fileInput.current.click()}>
@@ -131,21 +178,23 @@ export default function BackupModal({ assets, transactions, onRestore, onClose }
             {chosen && (
               <div className="backup__preview">
                 <p>
-                  <strong>{chosen.name}</strong> tiene{' '}
-                  {plural(chosen.summary.transactions.total, 'transacción', 'transacciones')} y{' '}
-                  {plural(chosen.summary.assets.total, 'activo', 'activos')}.
+                  <strong>{chosen.name}</strong> tiene {count(chosen.summary, lists[0])} y{' '}
+                  {count(chosen.summary, lists[1])}.
                 </p>
-                {transactionChanges || assetChanges ? (
+                {changes.length > 0 ? (
                   <>
                     <p>Comparado con lo que hay ahora:</p>
                     <ul>
-                      {transactionChanges && <li>Transacciones: {transactionChanges}.</li>}
-                      {assetChanges && <li>Activos: {assetChanges}.</li>}
+                      {changes.map(({ label, text }) => (
+                        <li key={label}>
+                          {label}: {text}.
+                        </li>
+                      ))}
                     </ul>
-                    {chosen.summary.transactions.removed > 0 && (
+                    {lostCount > 0 && (
                       <p className="modal__error">
-                        Se van a perder {plural(chosen.summary.transactions.removed, 'transacción', 'transacciones')}{' '}
-                        que no {chosen.summary.transactions.removed === 1 ? 'está' : 'están'} en el backup.
+                        Se van a perder {plural(lostCount, lostList.name)} que no {lostCount === 1 ? 'está' : 'están'}{' '}
+                        en el backup.
                       </p>
                     )}
                     <ConfirmButton

@@ -13,7 +13,11 @@ if (!file) {
 try {
   const backup = parseBackupCsv(fs.readFileSync(file, 'utf8'))
   const keptIn = restoreData(backup)
-  console.log(`Restaurado: ${backup.transactions.length} transacciones y ${backup.assets.length} activos.`)
+  console.log(
+    backup.cards
+      ? `Restaurado: ${backup.cards.length} tarjetas y ${backup.expenses.length} gastos.`
+      : `Restaurado: ${backup.transactions.length} transacciones y ${backup.assets.length} activos.`,
+  )
   console.log(`Los archivos anteriores quedaron en ${keptIn}`)
 } catch (error) {
   console.error(error.code === 'ENOENT' ? `No existe el archivo ${file}` : error.message)

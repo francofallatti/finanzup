@@ -1,7 +1,7 @@
 // Calculations of the credit cards page. Nothing derived is saved: what is in use, what
 // falls due each month and the chart series all come from the expenses (card-expenses.json)
 // and the closing and due days of their cards (cards.json).
-// Amounts are pesos. Months are 'YYYY-MM' and days 'YYYY-MM-DD', local, compared as text.
+// Amounts are pesos (inPesos converts the expenses made in dollars). Months are 'YYYY-MM' and days 'YYYY-MM-DD', local, compared as text.
 
 export const monthOf = (date) => date.slice(0, 7)
 
@@ -113,34 +113,59 @@ export function expenseStatus(expense, card, today) {
   }
 }
 
+// The expenses with their amount in pesos: one in dollars (`currency: 'USD'`) is converted
+// at `rate` (pesos per dollar), to the cent. Everything here that adds amounts up takes
+// them like this. Without a rate (null) a dollar expense counts as 0 until there is one.
+export const inPesos = (expenses, rate) =>
+  expenses.map((expense) =>
+    expense.currency === 'USD' ? { ...expense, amount: Math.round(expense.amount * (rate ?? 0) * 100) / 100 } : expense,
+  )
+
+export const hasDollars = (expenses) => expenses.some((expense) => expense.currency === 'USD')
+
 // How full something is, as a % between 0 and 100 (a card over its limit shows full).
 export const usedShare = (used, limit) => (limit > 0 ? Math.min(Math.max((used / limit) * 100, 0), 100) : 0)
 
 const byId = (cards) => new Map(cards.map((card) => [card.id, card]))
 
-// `cardOf` is a Map of the cards by id; the expenses must all be of one of them.
-const usageOf = (limit, expenses, cardOf, today) => {
+// What a list of expenses adds up to: still owed, paid this month and paid the next one.
+const owedOf = (expenses, cardOf, today) => {
   const statuses = expenses.map((expense) => expenseStatus(expense, cardOf.get(expense.cardId), today))
-  const used = sum(statuses.map((status) => status.remaining))
   return {
-    limit,
-    used,
-    available: limit - used,
+    used: sum(statuses.map((status) => status.remaining)),
     due: sum(statuses.map((status) => status.due)),
     dueNext: sum(statuses.map((status) => status.dueNext)),
   }
 }
 
+// `cardOf` is a Map of the cards by id; the expenses must all be of one of them.
+// The limit is one, in pesos: `used`, `due` and `dueNext` have the dollars converted at
+// `rate`. What is owed in each currency, the way the bank's statement lists it, is in
+// `pesos` and `usd`.
+const usageOf = (limit, expenses, cardOf, today, rate) => {
+  const inDollars = (expense) => expense.currency === 'USD'
+  const all = owedOf(inPesos(expenses, rate), cardOf, today)
+  return {
+    limit,
+    ...all,
+    available: limit - all.used,
+    pesos: owedOf(expenses.filter((expense) => !inDollars(expense)), cardOf, today),
+    usd: owedOf(expenses.filter(inDollars), cardOf, today),
+  }
+}
+
 // Each card with what it has in use on `today` (`used`), what is left of its limit
 // (`available`, negative when over it), what is paid this month and the next one (`due`,
-// `dueNext`), how many expenses it has and the statement that is open (`statement`).
-export function cardUsage(cards, expenses, today) {
+// `dueNext`), all in pesos with the dollars at `rate` (null: they count as 0); the same
+// three per currency (`pesos`, `usd`), how many expenses it has and the statement that is
+// open (`statement`).
+export function cardUsage(cards, expenses, today, rate = null) {
   const cardOf = byId(cards)
   return cards.map((card) => {
     const own = expenses.filter((expense) => expense.cardId === card.id)
     return {
       ...card,
-      ...usageOf(card.limit, own, cardOf, today),
+      ...usageOf(card.limit, own, cardOf, today, rate),
       expenseCount: own.length,
       statement: openStatement(card, today),
     }
@@ -148,10 +173,10 @@ export function cardUsage(cards, expenses, today) {
 }
 
 // The same, for every card together. Expenses of a card that no longer exists don't count.
-export function totalUsage(cards, expenses, today) {
+export function totalUsage(cards, expenses, today, rate = null) {
   const cardOf = byId(cards)
   const limit = sum(cards.map((card) => card.limit))
-  return usageOf(limit, expenses.filter((expense) => cardOf.has(expense.cardId)), cardOf, today)
+  return usageOf(limit, expenses.filter((expense) => cardOf.has(expense.cardId)), cardOf, today, rate)
 }
 
 const addTo = (totals, key, amount) => totals.set(key, (totals.get(key) ?? 0) + amount)

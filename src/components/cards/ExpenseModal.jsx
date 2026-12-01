@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { useCloseOnEscape } from '../../hooks/useCloseOnEscape.js'
 import { installmentPlan } from '../../utils/cards.js'
-import { formatARS, formatIsoDate, formatMonth } from '../../utils/format.js'
+import { formatARS, formatIsoDate, formatMonth, formatUSD } from '../../utils/format.js'
 
 const MAX_INSTALLMENTS = 120
 
@@ -14,6 +14,7 @@ export default function ExpenseModal({ cards, initialCardId, editing = null, tod
     date: editing?.date ?? today,
     description: editing?.description ?? '',
     amount: editing ? String(editing.amount) : '',
+    currency: editing?.currency ?? 'ARS',
     installments: String(editing?.installments ?? 1),
   }))
   const [error, setError] = useState('')
@@ -50,9 +51,10 @@ export default function ExpenseModal({ cards, initialCardId, editing = null, tod
         cardId: form.cardId,
         date: form.date,
         description,
-        // Pesos with cents at most.
+        // Cents at most.
         amount: Math.round(amount * 100) / 100,
         installments,
+        ...(form.currency === 'USD' && { currency: 'USD' }),
       })
     } catch (saveError) {
       setError(saveError.message)
@@ -108,9 +110,19 @@ export default function ExpenseModal({ cards, initialCardId, editing = null, tod
 
           <div className="modal__row">
             <label>
-              Monto total (ARS)
+              Moneda
+              <select value={form.currency} onChange={update('currency')}>
+                <option value="ARS">Pesos</option>
+                <option value="USD">Dólares</option>
+              </select>
+            </label>
+            <label>
+              Monto total ({form.currency})
               <input type="number" step="any" min="0" value={form.amount} onChange={update('amount')} />
             </label>
+          </div>
+
+          <div className="modal__row">
             <label>
               Cuotas
               <input
@@ -126,12 +138,16 @@ export default function ExpenseModal({ cards, initialCardId, editing = null, tod
 
           {plan && plan.length > 1 && (
             <p className="modal__hint">
-              Son {plan.length} cuotas de {formatARS(plan[0].amount)}: la primera vence {dueLabel(plan[0])} y la
+              Son {plan.length} cuotas de{' '}
+              {form.currency === 'USD' ? `US${formatUSD(plan[0].amount)}` : formatARS(plan[0].amount)}: la primera vence {dueLabel(plan[0])} y la
               última {dueLabel(plan.at(-1))}.
             </p>
           )}
           {plan && plan.length === 1 && (card?.closingDay || card?.statements?.length > 0) && (
             <p className="modal__hint">Entra en el resumen que vence {dueLabel(plan[0])}.</p>
+          )}
+          {form.currency === 'USD' && (
+            <p className="modal__hint">Se guarda en dólares y cuenta contra el límite al dólar tarjeta de cada día.</p>
           )}
           {error && <p className="modal__error">{error}</p>}
 

@@ -180,6 +180,12 @@ describe('isValidCardExpense', () => {
     expect(validExpense({ ...expense, installments: undefined })).toBe(false)
   })
 
+  it('accepts dollars as the only other currency', () => {
+    expect(validExpense({ ...expense, currency: 'USD' })).toBe(true)
+    expect(validExpense({ ...expense, currency: 'ARS' })).toBe(false)
+    expect(validExpense({ ...expense, currency: 'EUR' })).toBe(false)
+  })
+
   it('needs a card and a description', () => {
     expect(validExpense({ ...expense, cardId: '' })).toBe(false)
     expect(validExpense({ ...expense, description: '' })).toBe(false)
