@@ -11,7 +11,7 @@ import { build } from 'vite'
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const DIST = path.join(ROOT, 'dist')
 const GENERATED = path.join(ROOT, 'server', 'dist-assets.generated.js')
-const OUT_FILE = path.join('dist-exe', 'PortfolioTracker')
+const OUT_FILE = path.join('dist-exe', 'FinanzUp')
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',

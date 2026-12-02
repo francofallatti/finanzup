@@ -2,7 +2,7 @@
 
 Qué falta en la pantalla de tarjetas (`/credit-card`) y en qué orden. Arriba va lo pendiente y al final lo hecho. Cómo funciona está en `CLAUDE.md`, sección "Tarjetas de crédito".
 
-Se trabaja en la rama `credit-card`. Pasa a `main` y a una release cuando esté estable.
+Lo que es de toda la app está en `ROADMAP.md`.
 
 ## Pendiente
 
@@ -11,12 +11,13 @@ Se trabaja en la rama `credit-card`. Pasa a `main` y a una release cuando esté 
 - [ ] **Intereses del saldo financiado.** Lo que queda sin pagar de un resumen pasa al siguiente, pero los intereses hay que cargarlos a mano como un gasto. Falta estimarlos (con la tasa de la tarjeta) o un tipo de gasto propio para ellos.
 - [ ] **Cuotas con interés.** Hoy el total se divide en partes iguales: no hay forma de cargar un plan con recargo salvo poniendo el total ya financiado.
 - [ ] **Devoluciones y reintegros** (un gasto negativo, o una promoción que devuelve parte).
+- [ ] **"PERCEP.AFIP RG 4815 30%": no sumar.** Anotado tal cual; falta que el usuario explique el detalle.
 
 ### 2. Lo que quedó afuera de la imagen de referencia
 
 - [ ] **Ingresos y gastos totales del mes**, con la variación contra el mes anterior. Los ingresos no existen todavía en la app: habría que cargarlos.
 - [ ] **Límite de gasto mensual** (un presupuesto propio, distinto del límite de la tarjeta), con su anillo de avance.
-- [ ] **Análisis de gastos por categoría** (supermercado, servicios, otros). Necesita que cada gasto tenga categoría.
+- [ ] **Análisis de gastos por categoría** (supermercado, servicios, otros). Necesita que cada gasto tenga categoría (ver `roadmap-categories.md`).
 - [ ] **Descargar un reporte** del gráfico de gastos.
 - Cupones: descartado.
 

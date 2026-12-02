@@ -1,14 +1,15 @@
 // Entry point of the executable (`npm run build:exe`): starts the app and opens it in the
 // browser. The data lives in a `data` folder next to the executable, so replacing the
 // executable with a newer one keeps it.
-//   PortfolioTracker.exe                 starts the app
-//   PortfolioTracker.exe <backup.csv>    restores that backup first (the way back when a
-//                                        broken JSON keeps the app from loading)
+//   FinanzUp.exe                 starts the app
+//   FinanzUp.exe <backup.csv>    restores that backup first (the way back when a
+//                                broken JSON keeps the app from loading)
 import fs from 'node:fs'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
 import { parseBackupCsv } from '../src/utils/backup.js'
 import { restoreData } from '../scripts/restoreData.js'
+import { APP_NAME } from '../src/screens.js'
 import { APP_ID } from './api.js'
 import { startServer } from './standalone.js'
 // Written by scripts/build-exe.js: the built app, each file in base64.
@@ -78,7 +79,7 @@ async function main() {
       return
     }
 
-    console.log(`Portfolio Tracker está corriendo en ${url}`)
+    console.log(`${APP_NAME} está corriendo en ${url}`)
     console.log(`Tus datos se guardan en ${dataDir}`)
     console.log('\nDejá esta ventana abierta mientras lo usás. Para apagarlo, cerrala.')
     openBrowser(url)

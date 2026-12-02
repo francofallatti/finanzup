@@ -167,7 +167,7 @@ export function parseBackupCsv(text) {
   const kind = Object.values(KINDS).find((candidate) => candidate.columns.every((column) => columns.includes(column)))
   if (!kind) {
     throw new Error(
-      'No es un backup de Portfolio Tracker: faltan columnas. Si lo abriste y guardaste con Excel, usá el archivo original.',
+      'No es un backup de FinanzUp: faltan columnas. Si lo abriste y guardaste con Excel, usá el archivo original.',
     )
   }
 

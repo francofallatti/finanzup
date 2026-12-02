@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ChartPie, CreditCard, PanelLeft, X } from 'lucide-react'
+import { ChartPie, ChartSpline, CreditCard, PanelLeft, Tags, Wallet, X } from 'lucide-react'
+import { APP_NAME, SCREENS } from '../screens.js'
 
-// The app's screens, in the order the menu lists them. A new screen is added here, in
-// SCREENS (main.jsx) and in PAGES (server/standalone.js).
-const SCREENS = [
-  { path: '/', label: 'Portfolio', icon: ChartPie },
-  { path: '/credit-card', label: 'Tarjetas de crédito', icon: CreditCard },
-]
+// The icon of each screen (SCREENS, in screens.js) in the menu.
+const ICONS = {
+  '/': ChartPie,
+  '/credit-card': CreditCard,
+  '/expenses': Wallet,
+  '/categories': Tags,
+}
 
 const LABELS = {
   live: 'En vivo',
@@ -126,15 +128,18 @@ export default function AppMenu({ menu, current, connections = [] }) {
     <>
       <aside id="app-menu" className={`app-menu${menu.open ? ' is-open' : ''}`} aria-label="Menú">
         <div className="app-menu__brand">
-          <strong>Portfolio Tracker</strong>
+          <span className="app-menu__name">
+            <ChartSpline size={20} />
+            <strong>{APP_NAME}</strong>
+          </span>
           <button type="button" className="icon-button" aria-label="Ocultar el menú" onClick={menu.close}>
             <X size={18} />
           </button>
         </div>
 
         <nav className="app-menu__nav" aria-label="Pantallas">
-          {SCREENS.map(({ path, label, icon }) => {
-            const Icon = icon
+          {SCREENS.map(({ path, label }) => {
+            const Icon = ICONS[path]
             return (
               <a
                 key={path}

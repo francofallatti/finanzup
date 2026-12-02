@@ -16,7 +16,7 @@ import { restoreData } from '../scripts/restoreData.js'
 import { STARTER_ASSETS } from './starterAssets.js'
 
 // Lets a second launch of the executable tell that the port is taken by another copy of itself.
-export const APP_ID = 'portfolio-tracker'
+export const APP_ID = 'finanzup'
 
 const YAHOO_URL = 'https://query1.finance.yahoo.com'
 const SETTINGS_FILE = 'settings.json'

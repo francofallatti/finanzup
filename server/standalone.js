@@ -1,6 +1,7 @@
 // The app without Vite: one local server that hands the built app to the browser and
 // answers the API. It's what the executable runs (server/exe.js).
 import http from 'node:http'
+import { SCREENS } from '../src/screens.js'
 import { createApi } from './api.js'
 
 const sendAsset = (res, asset, path) => {
@@ -12,7 +13,7 @@ const sendAsset = (res, asset, path) => {
 }
 
 // The app's screens: each one is the same page, which picks what to show from the address.
-const PAGES = ['/', '/credit-card']
+const PAGES = SCREENS.map((screen) => screen.path)
 
 // `assets` maps each path of the built app ('/index.html') to `{ type, body }`.
 // Resolves with the server once it listens; rejects if the port is taken (`EADDRINUSE`).

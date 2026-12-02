@@ -1,6 +1,6 @@
-# Portfolio Tracker
+# FinanzUp
 
-Dashboard personal para seguir un portfolio de cripto y acciones, con cotizaciones en vivo. Corre en tu computadora: los datos quedan en archivos JSON locales y no se suben a ningún lado.
+Tus finanzas personales en un solo lugar. Hoy: un dashboard para seguir un portfolio de cripto y acciones, con cotizaciones en vivo, y otro para las tarjetas de crédito. Antes se llamaba Portfolio Tracker. Corre en tu computadora: los datos quedan en archivos JSON locales y no se suben a ningún lado.
 
 ## Qué hace
 
@@ -15,7 +15,7 @@ Dashboard personal para seguir un portfolio de cripto y acciones, con cotizacion
 
 ## Cómo usarlo (Windows, sin instalar nada)
 
-1. Bajá `PortfolioTracker.exe` de la [última versión](https://github.com/francofallatti/portfolio-tracker/releases/latest) y guardalo en una carpeta propia (por ejemplo `Documentos\PortfolioTracker`).
+1. Bajá `FinanzUp.exe` de la [última versión](https://github.com/francofallatti/finanzup/releases/latest) y guardalo en una carpeta propia (por ejemplo `Documentos\FinanzUp`).
 2. Abrilo con doble clic. La primera vez Windows avisa que no conoce el programa: "Más información" → "Ejecutar de todas formas".
 3. Se abre el navegador con la app. Cargá tu primera operación con "Agregar transacción".
 
@@ -23,7 +23,7 @@ Queda abierta una ventana negra: es la app corriendo. Dejala abierta mientras la
 
 Para cotizar y buscar acciones y ETFs hace falta una key gratis de [Finnhub](https://finnhub.io/register): la app la pide la primera vez y se puede cargar o cambiar después desde el menú (el botón de arriba a la izquierda): está abajo, en "Conexiones". Sin key, cripto funciona igual.
 
-Tus datos quedan en la carpeta `data`, al lado del ejecutable. Para actualizar, reemplazá el `.exe` por el nuevo: los datos no se tocan.
+Tus datos quedan en la carpeta `data`, al lado del ejecutable. Para actualizar, reemplazá el `.exe` por el nuevo: los datos no se tocan. Si tenías `PortfolioTracker.exe`, poné `FinanzUp.exe` en la misma carpeta y borrá el viejo: usa la misma carpeta `data`.
 
 ## Cómo correrlo desde el código
 
@@ -56,7 +56,7 @@ Con el ejecutable están en la carpeta `data`, a su lado; desde el código, en `
 - `history.json`: snapshots del valor, de respaldo. Se crea solo y git lo ignora.
 - `settings.json`: tu key de Finnhub, si la cargaste desde la app. Git lo ignora.
 
-Para hacer un backup, usá el botón "Backup" de la tabla: descarga un CSV con tus operaciones y el catálogo. La pantalla de tarjetas (`/credit-card`) tiene su propio botón "Backup", con las tarjetas y sus gastos en otro archivo. Guardalo fuera de la compu (por ejemplo en Drive) y no lo abras con Excel, que cambia los números. Para volver a ese punto, "Backup" → "Elegir archivo…"; si la app no abre, arrastrá el CSV sobre `PortfolioTracker.exe` (o, desde el código, `npm run restore -- <backup.csv>`). Lo que la restauración reemplaza queda en `backups/`.
+Para hacer un backup, usá el botón "Backup" de la tabla: descarga un CSV con tus operaciones y el catálogo. La pantalla de tarjetas (`/credit-card`) tiene su propio botón "Backup", con las tarjetas y sus gastos en otro archivo. Guardalo fuera de la compu (por ejemplo en Drive) y no lo abras con Excel, que cambia los números. Para volver a ese punto, "Backup" → "Elegir archivo…"; si la app no abre, arrastrá el CSV sobre `FinanzUp.exe` (o, desde el código, `npm run restore -- <backup.csv>`). Lo que la restauración reemplaza queda en `backups/`.
 
 Si subís tu copia a un repo público, **no commitees `assets.json` ni `transactions.json` con tus datos**.
 

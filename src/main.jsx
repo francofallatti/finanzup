@@ -2,16 +2,23 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { loadCardData, loadData } from './services/dataStore.js'
 import { setFinnhubKey } from './services/finnhubQuotes.js'
+import { APP_NAME, SCREENS } from './screens.js'
 import './App.css'
 
 const root = createRoot(document.getElementById('root'))
 
-// The app has two screens and no router: the address picks one. Each is loaded on its
-// own, with its own documents, so neither carries the other.
-const SCREENS = {
+// A screen that is listed but not built yet.
+const comingSoon = (path, description) => async () => {
+  const { default: ComingSoonApp } = await import('./ComingSoonApp.jsx')
+  const { label } = SCREENS.find((screen) => screen.path === path)
+  return <ComingSoonApp path={path} title={label} description={description} />
+}
+
+// The app has no router: the address picks one of SCREENS. Each is loaded on its own,
+// with its own documents, so none carries the others.
+const LOADERS = {
   '/credit-card': async () => {
     const [{ default: CreditCardsApp }, data] = await Promise.all([import('./CreditCardsApp.jsx'), loadCardData()])
-    document.title = 'Tarjetas · Portfolio Tracker'
     return <CreditCardsApp initial={data} />
   },
   '/': async () => {
@@ -19,12 +26,17 @@ const SCREENS = {
     setFinnhubKey(settings.finnhubKey)
     return <App initial={data} keyAsked={settings.keyAsked} />
   },
+  '/expenses': comingSoon('/expenses', 'Acá vas a cargar y seguir tus ingresos y gastos de todos los días.'),
+  '/categories': comingSoon('/categories', 'Acá vas a armar las categorías de tus gastos.'),
 }
-const path = window.location.pathname.replace(/\/+$/, '') || '/'
+// Any other address shows the portfolio.
+const address = window.location.pathname.replace(/\/+$/, '') || '/'
+const path = LOADERS[address] ? address : '/'
+document.title = `${SCREENS.find((screen) => screen.path === path).label} · ${APP_NAME}`
 
 // The data is read from the local server on start, not built into the app: the same
 // build works for any portfolio and carries none.
-;(SCREENS[path] ?? SCREENS['/'])()
+;LOADERS[path]()
   .then((screen) => root.render(<StrictMode>{screen}</StrictMode>))
   .catch((error) => {
     root.render(

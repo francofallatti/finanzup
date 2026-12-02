@@ -1,6 +1,6 @@
-# Portfolio Tracker
+# FinanzUp
 
-Dashboard personal para seguir un portfolio de cripto y acciones. Tiene una segunda pantalla, en `/credit-card`, para las tarjetas de crédito (ver "Tarjetas de crédito"). Proyecto 100% vibe-coded: Claude decide e implementa; el usuario dice qué quiere y revisa el resultado en el navegador.
+App personal para tener las finanzas de una persona en un solo lugar. Hoy tiene dos pantallas hechas: el portfolio de cripto y acciones (`/`) y las tarjetas de crédito (`/credit-card`, ver "Tarjetas de crédito"). Hay otras dos en el menú que todavía no están implementadas: el gestor de gastos (`/expenses`), que va a ser el inicio, y las categorías (`/categories`). Se llamaba Portfolio Tracker: la carpeta del proyecto conserva ese nombre. Los repos son `finanzup-private` (`origin`, privado) y `finanzup` (`public`). Proyecto 100% vibe-coded: Claude decide e implementa; el usuario dice qué quiere y revisa el resultado en el navegador.
 
 ## Cómo trabajar acá
 
@@ -16,7 +16,7 @@ Dashboard personal para seguir un portfolio de cripto y acciones. Tiene una segu
 
 - `npm run dev`: dev server en http://localhost:5173, sobre los datos de `src/data/`.
 - `npm run build`: build de producción (la app sola: sin el servidor local no carga datos).
-- `npm run build:exe`: arma `dist-exe/PortfolioTracker.exe`, la app en un solo archivo que corre sin Node (ver "Ejecutable"). Necesita Bun instalado.
+- `npm run build:exe`: arma `dist-exe/FinanzUp.exe`, la app en un solo archivo que corre sin Node (ver "Ejecutable"). Necesita Bun instalado.
 - `npm test`: tests con Vitest (`vitest run`). Cubren `utils/portfolio.js` y `utils/history.js`, de donde sale toda la plata, `utils/cards.js` (lo mismo para las tarjetas), `utils/validation.js`, que decide qué se puede guardar, y el servidor local (`server/standalone.test.js`, contra una carpeta temporal). Los componentes no tienen tests.
 - `npm run restore -- <backup.csv>`: restaura un backup sin abrir la app (ver "Backup"). Es la salida cuando un JSON roto no la deja cargar.
 - `npm run lint`: ESLint 9 (`eslint.config.js`): recomendadas de JS más las reglas de hooks de React (`rules-of-hooks` es error, `exhaustive-deps` es aviso).
@@ -34,9 +34,11 @@ React 18 + Vite 8, JavaScript (sin TypeScript), Recharts 3 para gráficos, lucid
 ```
 src/
   main.jsx           elige la pantalla según la dirección y carga sus datos
+  screens.js         el nombre de la app y la lista de pantallas (ver "Pantallas")
   App.jsx            el portfolio (`/`): estado principal y composición de la página
   CreditCardsApp.jsx las tarjetas de crédito (`/credit-card`): lo mismo para esa pantalla
-  components/        AppMenu (el menú lateral de las dos pantallas, ver "Menú lateral"),
+  ComingSoonApp.jsx  una pantalla que está en el menú pero todavía no está implementada
+  components/        AppMenu (el menú lateral de todas las pantallas, ver "Menú lateral"),
                      PortfolioHeader, HistoryChart, AllocationChart, AssetsTable,
                      AssetDetail, CashDetail y CatalogPanel (paneles laterales), PriceChart (precio de un activo
                      con sus compras y ventas, dentro de AssetDetail), TransactionModal, AssetPicker,
@@ -73,6 +75,7 @@ server/              api.js (la API local: lee y escribe los JSON, guarda la key
 scripts/             restoreData.js (reemplaza los JSON por un backup; lo usan la API y el comando),
                      restore.js (`npm run restore`), build-exe.js (`npm run build:exe`)
 backups/             lo que reemplazó cada restauración (local, en `.gitignore`)
+public/              `favicon.svg`, el ícono de la app (el `chart-spline` de Lucide)
 vite.config.js       plugin `json-store`, que monta `server/api.js` en el dev server sobre `src/data/`
 eslint.config.js     reglas de ESLint
 ```
@@ -117,20 +120,30 @@ Hay dos backups, uno por pantalla, y ninguno lleva los datos del otro: el del po
 
 ## Ejecutable
 
-Para usar la app sin instalar Node: un solo archivo (`PortfolioTracker.exe`, unos 86 MB) que se baja de los Releases del repo público y se abre con doble clic.
+Para usar la app sin instalar Node: un solo archivo (`FinanzUp.exe`, unos 86 MB) que se baja de los Releases del repo público y se abre con doble clic.
 
 - `npm run build:exe` (`scripts/build-exe.js`) hace el build de Vite, escribe cada archivo de `dist/` en base64 en `server/dist-assets.generated.js` y compila `server/exe.js` con `bun build --compile`, que mete adentro el runtime de Bun. Sale en `dist-exe/`. Las dos cosas generadas están en `.gitignore`: el ejecutable no se commitea (GitHub rechaza archivos de más de 100 MB y cada versión engordaría el repo), se sube como Release.
 - Al abrirlo, `server/exe.js` levanta `startServer` (`server/standalone.js`: la app compilada más `server/api.js`) en `http://127.0.0.1:4783` y abre el navegador. El puerto es fijo porque el navegador guarda las preferencias y las últimas cotizaciones por dirección. Si está ocupado por otra copia de la app (`GET /api/ping`), solo abre el navegador, salvo que esa copia haya arrancado hace menos de 15 segundos (un doble clic que entró dos veces abriría dos pestañas); si lo ocupa otra cosa, prueba los 9 siguientes.
 - Los datos van en una carpeta `data/` al lado del ejecutable (los tres JSON, `settings.json` y `backups/`), creada vacía la primera vez (catálogo solo con USDT). Reemplazar el ejecutable por uno más nuevo no los toca.
 - Queda una ventana de consola con la dirección; cerrarla apaga la app.
-- `PortfolioTracker.exe <backup.csv>` (o arrastrar el CSV sobre el ejecutable) restaura ese backup antes de arrancar: es el `npm run restore` de quien no tiene Node.
+- `FinanzUp.exe <backup.csv>` (o arrastrar el CSV sobre el ejecutable) restaura ese backup antes de arrancar: es el `npm run restore` de quien no tiene Node.
 - No lleva datos ni la key: el build no importa los JSON ni lee `.env.local`.
 - No está firmado: Windows muestra "Windows protegió su PC" la primera vez ("Más información" → "Ejecutar de todas formas"). Solo se arma para Windows.
 - `server/` usa `node:http`, así corre igual en Node (los tests, el dev server) y en Bun (el ejecutable).
 
+## Pantallas
+
+No hay router: la dirección elige la pantalla y cambiar de una a otra recarga la página.
+
+- `src/screens.js` tiene el nombre de la app (`APP_NAME`) y la lista de pantallas (`SCREENS`: `{ path, label }`, en el orden del menú). La leen el menú, `main.jsx` y el servidor local (`PAGES` en `server/standalone.js`, que sirve la misma página para cada dirección).
+- `main.jsx` mira `location.pathname` y carga la pantalla de esa dirección (`LOADERS`, con `import()`, así ninguna lleva el código de las otras) con sus datos, y pone el título de la pestaña ("Tarjetas de crédito · FinanzUp"). Cualquier otra dirección muestra el portfolio.
+- Una pantalla nueva se suma en `SCREENS`, con su ícono en `ICONS` (`components/AppMenu.jsx`) y lo que muestra en `LOADERS` (`main.jsx`). Mientras no esté hecha, `comingSoon(path, description)` muestra `ComingSoonApp`: el menú, el nombre y "Todavía no está implementada". Así están hoy `/expenses` (Gestor de gastos) y `/categories` (Categorías).
+- El nombre visible sale de `APP_NAME`, salvo en `index.html` (el título antes de cargar) y en el mensaje de un backup que no es de la app (`utils/backup.js`). `APP_ID` (`server/api.js`) es el que usa el ejecutable para reconocer otra copia suya.
+- El ícono es el `chart-spline` de Lucide: `ChartSpline` al lado del nombre en el menú y `public/favicon.svg` (los mismos trazos, en el color de `--accent`) en la pestaña.
+
 ## Menú lateral
 
-Las dos pantallas comparten `components/AppMenu.jsx`: una barra lateral que se despliega con el botón de arriba a la izquierda del encabezado (`MenuButton`). Arriba lista las pantallas (`SCREENS`: Portfolio y Tarjetas de crédito, con la actual marcada) y abajo, en "Conexiones", los servicios que usa esa pantalla con su estado.
+Todas las pantallas comparten `components/AppMenu.jsx`: una barra lateral que se despliega con el botón de arriba a la izquierda del encabezado (`MenuButton`). Arriba va el ícono con el nombre de la app, después las pantallas (`SCREENS`, con la actual marcada) y abajo, en "Conexiones", los servicios que usa esa pantalla con su estado.
 
 - Cada pantalla llama a `useAppMenu()` y le pasa el resultado (`menu`) a `<AppMenu>` y a `<MenuButton>`, junto con sus `connections`: `[{ name, source, status, label?, detail?, hint?, action? }]`. El portfolio arma Cripto (Binance), Acciones (Finnhub, con el botón de la key) y Dólar CCL (dolarapi, "En pausa" mientras los montos están en dólares); tarjetas, el dólar de hoy (dolarapi) y el histórico (argentinadatos), los dos "En pausa" sin gastos en dólares.
 - Los enlaces son `<a href>` comunes: no hay router, cambiar de pantalla recarga la página.
@@ -266,7 +279,7 @@ En el formulario de transacción, `AssetPicker` busca primero en el catálogo y 
 
 Una segunda pantalla, con el mismo estilo, para llevar los gastos de las tarjetas. No comparte nada con el portfolio: tiene sus documentos, sus cálculos y sus componentes. Lo pendiente está en `roadmap-creditcard.md`.
 
-- No hay router: `main.jsx` mira `location.pathname` y carga una pantalla o la otra (`import()`, así ninguna lleva el código de la otra) con sus datos (`loadData` o `loadCardData`). Cualquier otra dirección muestra el portfolio. En el ejecutable, `server/standalone.js` sirve la misma página para las direcciones de `PAGES`: una pantalla nueva se suma ahí, en `SCREENS` de `main.jsx` y en `SCREENS` de `AppMenu.jsx`, que es de donde sale el menú con el que se pasa de una a otra.
+- Carga sus datos con `loadCardData` (ver "Pantallas" para cómo se elige la pantalla).
 - Documentos, en `src/data/` (se versionan; en la rama `release` van vacíos, y el servidor los crea vacíos si faltan):
   - `cards.json`: `{ id, name, limit, color, last4?, closingDay?, dueDay? }`. `limit` en pesos; `last4` son los últimos 4 dígitos, como texto. Nunca se guarda el número de la tarjeta. `closingDay` y `dueDay` son el día del mes en que cierra el resumen y el día en que vence (enteros de 1 a 31): van los dos o ninguno. `statements` (opcional) son las fechas reales de los resúmenes que las tienen cargadas: `[{ month, closing, due }]`, uno por mes como mucho, con `month` en `YYYY-MM` y las fechas en `YYYY-MM-DD` (pueden ser futuras; `due` va después de `closing`, y `closing` cae en `month` o en el mes de al lado). `payments` (opcional) son los pagos de los resúmenes: `[{ month, date, pesos?, usd?, dollar?, rate? }]`, uno por mes como mucho, con el día del pago (`YYYY-MM-DD`, nunca futuro). `pesos` y `usd` son lo que se pagó de cada moneda cuando no fue todo (sin ellos, el resumen se pagó entero). `rate` son los pesos por dólar a los que se pagaron sus dólares y `dollar` cuál fue: `card` (tarjeta), `official` (oficial) u `other` (otro, cargado a mano). `dollar: 'official'` en la tarjeta (opcional) dice que sus gastos en dólares cuentan al dólar oficial mientras no se pagan; sin el campo, al dólar tarjeta.
   - `card-expenses.json`: `{ id, cardId, date, description, amount, installments, currency? }`. `amount` es el total, en pesos o, con `currency: 'USD'`, en dólares (no hay otra moneda; sin `currency` son pesos); `installments`, la cantidad de cuotas (1 es un pago), entero de 1 a 120. `date` es `YYYY-MM-DD`, sin hora y nunca futura.
@@ -307,4 +320,12 @@ Una segunda pantalla, con el mismo estilo, para llevar los gastos de las tarjeta
 
 ## Pendientes
 
-Lo de las tarjetas de crédito está en `roadmap-creditcard.md`. Lo demás está en `ROADMAP.md`, con prioridad y notas: arriba "Pendiente" y al final "Hecho", los dos con las mismas secciones numeradas por tema. Al terminar un ítem, marcalo con `[x]` y pasalo a su sección dentro de "Hecho" (si la sección no está en "Hecho", agregala respetando la numeración).
+Hay cinco roadmaps, uno general y uno por pantalla:
+
+- `ROADMAP.md`: la app entera (nombre, estructura, datos compartidos entre pantallas, el ejecutable, calidad técnica).
+- `roadmap-portfolio.md`: el portfolio. Era el roadmap general hasta el cambio de nombre, así que tiene casi toda la historia.
+- `roadmap-creditcard.md`: las tarjetas de crédito.
+- `roadmap-expenses.md`: el gestor de gastos.
+- `roadmap-categories.md`: las categorías.
+
+Todos llevan arriba "Pendiente" y al final "Hecho"; en el general y en el del portfolio, los dos con las mismas secciones numeradas por tema. Al terminar un ítem, marcalo con `[x]` y pasalo a su sección dentro de "Hecho" (si la sección no está en "Hecho", agregala respetando la numeración).

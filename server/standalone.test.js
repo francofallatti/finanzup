@@ -88,7 +88,7 @@ describe('standalone server', () => {
   it('says which app it is and since when, for a second launch to find it', async () => {
     const ping = await get('/api/ping')
 
-    expect(ping.app).toBe('portfolio-tracker')
+    expect(ping.app).toBe('finanzup')
     expect(Date.now() - ping.startedAt).toBeLessThan(60000)
   })
 
@@ -168,6 +168,7 @@ describe('standalone server', () => {
     const home = await fetch(`${url}/`)
 
     expect(await (await fetch(`${url}/credit-card`)).text()).toBe('<p>app</p>')
+    expect(await (await fetch(`${url}/expenses`)).text()).toBe('<p>app</p>')
     expect(await home.text()).toBe('<p>app</p>')
     expect(home.headers.get('content-type')).toBe('text/html; charset=utf-8')
     expect((await fetch(`${url}/missing.js`)).status).toBe(404)
