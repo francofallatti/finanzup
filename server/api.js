@@ -8,12 +8,14 @@ import {
   isValidAsset,
   isValidCard,
   isValidCardExpense,
+  isValidCategory,
   isValidSettings,
   isValidSnapshot,
   isValidTransaction,
 } from '../src/utils/validation.js'
 import { restoreData } from '../scripts/restoreData.js'
 import { STARTER_ASSETS } from './starterAssets.js'
+import { STARTER_CATEGORIES } from './starterCategories.js'
 
 // Lets a second launch of the executable tell that the port is taken by another copy of itself.
 export const APP_ID = 'finanzup'
@@ -28,6 +30,8 @@ const EMPTY_DOCUMENTS = {
   // The credit cards page (/credit-card) keeps its own documents.
   'cards.json': [],
   'card-expenses.json': [],
+  // The categories of the whole app (/categories).
+  'categories.json': STARTER_CATEGORIES,
 }
 
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'))
@@ -198,6 +202,14 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
       uniqueKey: 'id',
       idKey: 'id',
       editable: { key: 'id', fields: ['cardId', 'date', 'description', 'amount', 'installments', 'currency'] },
+    },
+    '/api/categories': {
+      file: dataFile('categories.json'),
+      validate: isValidCategory,
+      uniqueKey: 'id',
+      idKey: 'id',
+      // The kind stays fixed: an expense category can't turn into an income one.
+      editable: { key: 'id', fields: ['name', 'color', 'icon'] },
     },
   }
 

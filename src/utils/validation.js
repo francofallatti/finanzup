@@ -1,4 +1,5 @@
 // What the write endpoints (server/api.js) accept in each JSON document.
+import { CATEGORY_ICONS, CATEGORY_KINDS } from './categories.js'
 
 // Local date, with the time of day when it's known.
 const TRANSACTION_DATE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/
@@ -179,3 +180,12 @@ export const isValidCardExpense = (expense, today = localDay()) =>
   expense.installments >= 1 &&
   expense.installments <= MAX_INSTALLMENTS &&
   isOptional(expense.currency, (currency) => currency === 'USD')
+
+// A category (categories.json): `kind` says whether it is for expenses or for income, and
+// `icon` is one of CATEGORY_ICONS.
+export const isValidCategory = (category) =>
+  isText(category.id) &&
+  isText(category.name) &&
+  HEX_COLOR.test(category.color) &&
+  CATEGORY_ICONS.includes(category.icon) &&
+  CATEGORY_KINDS.includes(category.kind)

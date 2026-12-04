@@ -1,6 +1,6 @@
 # FinanzUp
 
-App personal para tener las finanzas de una persona en un solo lugar. Hoy tiene dos pantallas hechas: el portfolio de cripto y acciones (`/`) y las tarjetas de crédito (`/credit-card`, ver "Tarjetas de crédito"). Hay otras dos en el menú que todavía no están implementadas: el gestor de gastos (`/expenses`), que va a ser el inicio, y las categorías (`/categories`). Se llamaba Portfolio Tracker: la carpeta del proyecto conserva ese nombre. Los repos son `finanzup-private` (`origin`, privado) y `finanzup` (`public`). Proyecto 100% vibe-coded: Claude decide e implementa; el usuario dice qué quiere y revisa el resultado en el navegador.
+App personal para tener las finanzas de una persona en un solo lugar. Hoy tiene tres pantallas hechas: el portfolio de cripto y acciones (`/`), las tarjetas de crédito (`/credit-card`, ver "Tarjetas de crédito") y las categorías (`/categories`, ver "Categorías"). Hay otra en el menú que todavía no está implementada: el gestor de gastos (`/expenses`), que va a ser el inicio. Se llamaba Portfolio Tracker: la carpeta del proyecto conserva ese nombre. Los repos son `finanzup-private` (`origin`, privado) y `finanzup` (`public`). Proyecto 100% vibe-coded: Claude decide e implementa; el usuario dice qué quiere y revisa el resultado en el navegador.
 
 ## Cómo trabajar acá
 
@@ -37,6 +37,7 @@ src/
   screens.js         el nombre de la app y la lista de pantallas (ver "Pantallas")
   App.jsx            el portfolio (`/`): estado principal y composición de la página
   CreditCardsApp.jsx las tarjetas de crédito (`/credit-card`): lo mismo para esa pantalla
+  CategoriesApp.jsx  las categorías (`/categories`): lo mismo para esa pantalla
   ComingSoonApp.jsx  una pantalla que está en el menú pero todavía no está implementada
   components/        AppMenu (el menú lateral de todas las pantallas, ver "Menú lateral"),
                      PortfolioHeader, HistoryChart, AllocationChart, AssetsTable,
@@ -46,6 +47,8 @@ src/
                      FinnhubKeyModal (cargar, cambiar o quitar la key de Finnhub),
                      ColorPicker, ConfirmButton (confirmación en dos clics para acciones destructivas),
                      CurrencyToggle (USD | ARS en el encabezado)
+  components/categories/  la pantalla de categorías: CategoryModal (agregar o editar), CategoryIcon y
+                     categoryIcons (el ícono de Lucide de cada nombre de `CATEGORY_ICONS`)
   components/cards/  la pantalla de tarjetas: CardsPanel (las tarjetas apiladas y el límite en uso),
                      SpendingChart (gastos por día, mes o año), ExpensesTable (todos los gastos),
                      CardModal y ExpenseModal (agregar o editar una tarjeta o un gasto),
@@ -66,12 +69,14 @@ src/
                      colors.js (paleta de activos y color del efectivo),
                      validation.js (validadores de los documentos JSON, los usa `server/api.js`),
                      backup.js (los backups en CSV, el del portfolio y el de las tarjetas: exportar, leer, validar y comparar),
-                     cards.js (cálculos de las tarjetas: cuotas, límite en uso y series del gráfico)
+                     cards.js (cálculos de las tarjetas: cuotas, límite en uso y series del gráfico),
+                     categories.js (los tipos, los íconos permitidos y los helpers de las categorías)
                      *.test.js: tests de Vitest al lado de cada archivo
   data/              documentos JSON (ver abajo)
 server/              api.js (la API local: lee y escribe los JSON, guarda la key y reenvía a Yahoo),
                      standalone.js (servidor sin Vite: la app ya compilada más la API),
-                     exe.js (entrada del ejecutable), starterAssets.js (el catálogo de un portfolio vacío)
+                     exe.js (entrada del ejecutable), starterAssets.js (el catálogo de un portfolio vacío),
+                     starterCategories.js (las categorías de arranque)
 scripts/             restoreData.js (reemplaza los JSON por un backup; lo usan la API y el comando),
                      restore.js (`npm run restore`), build-exe.js (`npm run build:exe`)
 backups/             lo que reemplazó cada restauración (local, en `.gitignore`)
@@ -137,7 +142,7 @@ No hay router: la dirección elige la pantalla y cambiar de una a otra recarga l
 
 - `src/screens.js` tiene el nombre de la app (`APP_NAME`) y la lista de pantallas (`SCREENS`: `{ path, label }`, en el orden del menú). La leen el menú, `main.jsx` y el servidor local (`PAGES` en `server/standalone.js`, que sirve la misma página para cada dirección).
 - `main.jsx` mira `location.pathname` y carga la pantalla de esa dirección (`LOADERS`, con `import()`, así ninguna lleva el código de las otras) con sus datos, y pone el título de la pestaña ("Tarjetas de crédito · FinanzUp"). Cualquier otra dirección muestra el portfolio.
-- Una pantalla nueva se suma en `SCREENS`, con su ícono en `ICONS` (`components/AppMenu.jsx`) y lo que muestra en `LOADERS` (`main.jsx`). Mientras no esté hecha, `comingSoon(path, description)` muestra `ComingSoonApp`: el menú, el nombre y "Todavía no está implementada". Así están hoy `/expenses` (Gestor de gastos) y `/categories` (Categorías).
+- Una pantalla nueva se suma en `SCREENS`, con su ícono en `ICONS` (`components/AppMenu.jsx`) y lo que muestra en `LOADERS` (`main.jsx`). Mientras no esté hecha, `comingSoon(path, description)` muestra `ComingSoonApp`: el menú, el nombre y "Todavía no está implementada". Así está hoy `/expenses` (Gestor de gastos).
 - El nombre visible sale de `APP_NAME`, salvo en `index.html` (el título antes de cargar) y en el mensaje de un backup que no es de la app (`utils/backup.js`). `APP_ID` (`server/api.js`) es el que usa el ejecutable para reconocer otra copia suya.
 - El ícono es el `chart-spline` de Lucide: `ChartSpline` al lado del nombre en el menú y `public/favicon.svg` (los mismos trazos, en el color de `--accent`) en la pestaña.
 
@@ -317,6 +322,16 @@ Una segunda pantalla, con el mismo estilo, para llevar los gastos de las tarjeta
   - Las barras se ponen rojas desde el 90% del límite (`NEARLY_FULL`). Se puede cargar un gasto que pase el límite.
   - `SpendingChart`: "Día | Mes | Año" (estado local, arranca en "Mes"). La línea punteada son las cuotas por vencer; comparte el último punto con la llena para que se unan, y por eso el tooltip es propio (un solo monto por período).
 - El color de una tarjeta sale de la misma paleta que los activos (`ColorPicker`, `pickColor`). Son tonos claros, así que el texto de la tarjeta va oscuro.
+
+## Categorías (`/categories`)
+
+La tercera pantalla, con el mismo estilo: las categorías de toda la app, separadas en gastos e ingresos. Todavía nada las usa (ni las tarjetas ni el gestor de gastos); lo pendiente está en `roadmap-categories.md`.
+
+- Carga sus datos con `loadCategories` (`GET /api/categories`) y no usa `MoneyContext` ni toca los otros documentos.
+- Documento `categories.json` en `src/data/` (se versiona): `{ id, name, color, icon, kind }`. Una app sin el archivo lo crea con las categorías de arranque (`STARTER_CATEGORIES` en `server/starterCategories.js`: 11 de gastos y 3 de ingresos, con ids fijos como `cat-supermercado`), y la rama `release` lo lleva con esas mismas (`build-release.mjs`). Se pueden cambiar o borrar como cualquier otra; si se borran todas, el archivo queda `[]` y no se vuelven a crear. `kind` es `expense` o `income`; `icon` es uno de `CATEGORY_ICONS` (`utils/categories.js`), que el validador `isValidCategory` exige. `components/categories/categoryIcons.js` mapea cada nombre a su ícono de Lucide, y hay un test que comprueba que no sobra ni falta ninguno: un ícono nuevo se suma en los dos.
+- Endpoint `/api/categories` con `POST`, `PATCH` y `DELETE` (`stores` en `server/api.js`). `PATCH` edita `name`, `color` e `icon`; el `kind` no se cambia. Todavía no hay `findDeleteError`: cuando los gastos apunten a una categoría, borrarla en uso tiene que bloquearse o reasignarse.
+- `CategoriesApp`: dos listas (Gastos e Ingresos), cada una con "Agregar", y por fila el ícono sobre su color, el nombre, el lápiz y el tacho (dos clics, `ConfirmButton`). `CategoryModal` pide nombre, ícono y color (`ColorPicker`, con un color libre de arranque por `pickColor`) y muestra una vista previa; el tipo es el de la lista desde la que se abrió. No deja repetir un nombre dentro del mismo tipo, sin importar mayúsculas (`isNameTaken`).
+- Todavía no entra en el backup (ver `roadmap-categories.md`).
 
 ## Pendientes
 

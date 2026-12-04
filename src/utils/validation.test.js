@@ -3,6 +3,7 @@ import {
   isValidAsset,
   isValidCard,
   isValidCardExpense,
+  isValidCategory,
   isValidSettings,
   isValidSnapshot,
   isValidTransaction,
@@ -214,5 +215,22 @@ describe('isValidCardExpense', () => {
   it('needs a card and a description', () => {
     expect(validExpense({ ...expense, cardId: '' })).toBe(false)
     expect(validExpense({ ...expense, description: '' })).toBe(false)
+  })
+})
+
+describe('isValidCategory', () => {
+  const category = { id: 'k1', name: 'Supermercado', color: '#4ade80', icon: 'shopping-cart', kind: 'expense' }
+
+  it('accepts a category of expenses or of income', () => {
+    expect(isValidCategory(category)).toBe(true)
+    expect(isValidCategory({ ...category, kind: 'income', icon: 'banknote' })).toBe(true)
+  })
+
+  it('rejects a missing name, a bad color, an unknown icon or an unknown kind', () => {
+    expect(isValidCategory({ ...category, name: '' })).toBe(false)
+    expect(isValidCategory({ ...category, color: 'green' })).toBe(false)
+    expect(isValidCategory({ ...category, icon: 'rocket' })).toBe(false)
+    expect(isValidCategory({ ...category, kind: 'transfer' })).toBe(false)
+    expect(isValidCategory({ ...category, id: undefined })).toBe(false)
   })
 })

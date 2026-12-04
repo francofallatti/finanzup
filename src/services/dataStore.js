@@ -46,3 +46,6 @@ export const updateItem = (route, id, changes) => request(route, 'PATCH', { id, 
 export const restoreBackup = (backup) => request('/api/backup', 'PUT', backup)
 
 export const saveSettings = (settings) => request('/api/settings', 'PUT', settings)
+
+// What the categories page starts with: its one document.
+export const loadCategories = () => read('/api/categories')

@@ -3,6 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { STARTER_ASSETS } from './starterAssets.js'
+import { STARTER_CATEGORIES } from './starterCategories.js'
 import { startServer } from './standalone.js'
 
 const asset = { symbol: 'ETH', name: 'Ethereum', type: 'crypto', color: '#818cf8', price: 2000 }
@@ -131,6 +132,22 @@ describe('standalone server', () => {
     fs.writeFileSync(dataFile('transactions.json'), '[{')
 
     expect((await fetch(`${url}/api/transactions`)).status).toBe(500)
+  })
+
+  it('starts with the usual categories and keeps changes: kind fixed, name, color and icon editable', async () => {
+    const category = { id: 'k1', name: 'Supermercado', color: '#4ade80', icon: 'shopping-cart', kind: 'expense' }
+    expect(await get('/api/categories')).toEqual(STARTER_CATEGORIES)
+
+    expect((await send('/api/categories', 'POST', category)).status).toBe(201)
+    expect((await send('/api/categories', 'POST', category)).status).toBe(409)
+    expect((await send('/api/categories', 'POST', { ...category, id: 'k2', icon: 'rocket' })).status).toBe(400)
+    expect((await send('/api/categories', 'PATCH', { id: 'k1', changes: { name: 'Súper', icon: 'utensils' } })).status).toBe(200)
+    expect((await send('/api/categories', 'PATCH', { id: 'k1', changes: { kind: 'income' } })).status).toBe(400)
+    expect((await send('/api/categories', 'PATCH', { id: 'k1', changes: { color: 'rojo' } })).status).toBe(400)
+    expect(await get('/api/categories')).toEqual([...STARTER_CATEGORIES, { ...category, name: 'Súper', icon: 'utensils' }])
+
+    expect((await send('/api/categories', 'DELETE', { ids: ['k1'] })).status).toBe(200)
+    expect(await get('/api/categories')).toEqual(STARTER_CATEGORIES)
   })
 
   it('keeps credit cards and their expenses, but does not delete a card that has expenses', async () => {

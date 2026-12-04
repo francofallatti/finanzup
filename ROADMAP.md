@@ -15,7 +15,6 @@ FinanzUp junta en un solo lugar las finanzas de una persona: los gastos de todos
 
 ### 1. Nombre y estructura
 
-- [ ] **Renombrar la carpeta del proyecto** (`PorfolioTracker`), lo único que sigue con el nombre viejo. Al cambiarla se pierde la memoria de Claude Code de este proyecto, que va por ruta: hay que moverla.
 - [ ] **El gestor de gastos como inicio.** Cuando esté listo, `/` pasa a ser el gestor de gastos y el portfolio se muda a `/portfolio`. Cualquier dirección que no existe muestra el inicio.
 - [ ] **Reescribir el `README.md`** para la app entera cuando salgan las pantallas nuevas: hoy presenta el portfolio y nombra las tarjetas.
 - [ ] **Cambiar de pantalla sin recargar.** Hoy cada enlace del menú recarga la página. Con cuatro pantallas conviene un router chico (o uno propio sobre `history`), manteniendo que cada pantalla cargue solo su código.
@@ -35,7 +34,6 @@ FinanzUp junta en un solo lugar las finanzas de una persona: los gastos de todos
 
 ### 4. Usarla fuera de esta compu
 
-- [ ] **Ejecutable con el nombre nuevo.** El próximo Release publica `FinanzUp.exe`: avisar en las notas que reemplaza a `PortfolioTracker.exe` y que la carpeta `data` es la misma.
 - [ ] **Abrirla desde el celular** en la red de casa (hoy el servidor solo escucha en `127.0.0.1`), con las pantallas pensadas para pantalla chica.
 
 ### 5. Calidad técnica
@@ -52,6 +50,7 @@ FinanzUp junta en un solo lugar las finanzas de una persona: los gastos de todos
 
 ### 1. Nombre y estructura
 
+- [x] **Carpeta del proyecto renombrada** a `FinanzUp`, lo último que conservaba el nombre viejo. La memoria de Claude Code, que va por ruta, se movió con ella.
 - [x] **La app se llama FinanzUp**, con su ícono (el `chart-spline` de Lucide) en la pestaña del navegador y en el menú lateral. Cambiaron también el título de cada pantalla y el nombre del ejecutable (`FinanzUp.exe`).
 - [x] **Pantallas en una sola lista** (`src/screens.js`): el menú, la app y el servidor local la leen, así sumar una pantalla es agregarla ahí con su ícono y su contenido.
 - [x] **Gestor de gastos y Categorías en el menú**, en `/expenses` y `/categories`. Por ahora muestran que todavía no están implementadas.
@@ -61,6 +60,7 @@ FinanzUp junta en un solo lugar las finanzas de una persona: los gastos de todos
 
 ### 4. Usarla fuera de esta compu
 
+- [x] **Ejecutable con el nombre nuevo.** El Release `v2026.12.01.5` publicó `FinanzUp.exe`; las notas avisan que reemplaza a `PortfolioTracker.exe` y que la carpeta `data` es la misma.
 - [x] **Ejecutable que corre sin Node** (`npm run build:exe`, con Bun): un `.exe` que se abre con doble clic, guarda los datos en una carpeta `data/` a su lado y se publica en los Releases del repo público. La API local salió de `vite.config.js` a `server/api.js`, que usan el dev server y el ejecutable, y la app ya no importa los JSON: los pide al arrancar.
 
 ### 5. Calidad técnica

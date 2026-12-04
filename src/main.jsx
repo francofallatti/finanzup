@@ -1,6 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { loadCardData, loadData } from './services/dataStore.js'
+import { loadCardData, loadCategories, loadData } from './services/dataStore.js'
 import { setFinnhubKey } from './services/finnhubQuotes.js'
 import { APP_NAME, SCREENS } from './screens.js'
 import './App.css'
@@ -27,7 +27,10 @@ const LOADERS = {
     return <App initial={data} keyAsked={settings.keyAsked} />
   },
   '/expenses': comingSoon('/expenses', 'Acá vas a cargar y seguir tus ingresos y gastos de todos los días.'),
-  '/categories': comingSoon('/categories', 'Acá vas a armar las categorías de tus gastos.'),
+  '/categories': async () => {
+    const [{ default: CategoriesApp }, categories] = await Promise.all([import('./CategoriesApp.jsx'), loadCategories()])
+    return <CategoriesApp initial={categories} />
+  },
 }
 // Any other address shows the portfolio.
 const address = window.location.pathname.replace(/\/+$/, '') || '/'
