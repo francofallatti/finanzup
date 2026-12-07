@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest'
+import { budgetSummary, groupAmount, groupsByCategory, monthSpending } from './budget.js'
+
+const TODAY = '2026-11-12'
+// Closes on the 25th and is paid on the 5th of the next month.
+const visa = { id: 'c1', name: 'Visa', limit: 1000000, color: '#60a5fa', closingDay: 25, dueDay: 5 }
+// Without days: each installment is due in the month of the purchase and the next ones.
+const plain = { id: 'c2', name: 'Master', limit: 1000000, color: '#f87171' }
+
+const categories = [
+  { id: 'services', name: 'Servicios', kind: 'expense' },
+  { id: 'power', name: 'Luz', kind: 'expense', parentId: 'services' },
+  { id: 'gas', name: 'Gas', kind: 'expense', parentId: 'services' },
+  { id: 'fun', name: 'Salidas', kind: 'expense' },
+  { id: 'food', name: 'Supermercado', kind: 'expense' },
+]
+
+describe('groupAmount', () => {
+  it('is the fixed amount, or the share of the income', () => {
+    expect(groupAmount({ amount: 250000 }, 1000000)).toBe(250000)
+    expect(groupAmount({ percent: 30 }, 1000000)).toBe(300000)
+    expect(groupAmount({ percent: 33.3 }, 1000.55)).toBe(333.18)
+    expect(groupAmount({ percent: 30 }, 0)).toBe(0)
+  })
+})
+
+describe('monthSpending', () => {
+  const expense = (fields) => ({ id: 'e', cardId: 'c2', date: '2026-11-03', description: 'x', amount: 300, installments: 1, ...fields })
+
+  it('counts each installment in the month it is due, by category', () => {
+    const expenses = [
+      expense({ id: 'e1', amount: 300, installments: 3, categoryId: 'fun' }),
+      expense({ id: 'e2', amount: 50.5, categoryId: 'fun' }),
+      expense({ id: 'e3', amount: 80 }),
+    ]
+    expect([...monthSpending(expenses, [plain], '2026-11', TODAY)]).toEqual([['fun', 150.5], ['', 80]])
+    expect([...monthSpending(expenses, [plain], '2026-12', TODAY)]).toEqual([['fun', 100]])
+    expect(monthSpending(expenses, [plain], '2026-10', TODAY).size).toBe(0)
+  })
+
+  it('follows the due day of the card, not the day of the purchase', () => {
+    // Bought on Nov 3, on the statement that closes on Nov 25 and is paid on Dec 5.
+    const expenses = [expense({ cardId: 'c1', categoryId: 'food' })]
+    expect(monthSpending(expenses, [visa], '2026-11', TODAY).size).toBe(0)
+    expect(monthSpending(expenses, [visa], '2026-12', TODAY).get('food')).toBe(300)
+  })
+
+  it('counts dollars at the rate of the card, and as nothing without one', () => {
+    const expenses = [expense({ amount: 10, currency: 'USD', categoryId: 'fun' })]
+    expect(monthSpending(expenses, [plain], '2026-11', TODAY, { card: 1500 }).get('fun')).toBe(15000)
+    expect(monthSpending(expenses, [plain], '2026-11', TODAY, {}).get('fun')).toBe(0)
+  })
+})
+
+describe('budgetSummary', () => {
+  const budget = {
+    income: 1000000,
+    groups: [
+      { id: 'g1', name: 'Fijos', color: '#60a5fa', amount: 400000, categoryIds: ['services', 'food'] },
+      { id: 'g2', name: 'Ocio', color: '#f87171', percent: 20, categoryIds: ['fun', 'gas'] },
+    ],
+  }
+
+  it('fills each part with its categories, and a subcategory goes with its category unless listed apart', () => {
+    const spending = new Map([['services', 1000], ['power', 500], ['gas', 300], ['fun', 250000], ['food', 20000.5]])
+    const summary = budgetSummary(budget, categories, spending)
+
+    expect(summary).toMatchObject({ income: 1000000, budgeted: 600000, free: 400000, spent: 271800.5 })
+    const [fixed, fun] = summary.groups
+    expect(fixed).toMatchObject({ budgeted: 400000, spent: 21500.5, remaining: 378499.5 })
+    expect(fixed.items.map(({ category, spent }) => [category.id, spent])).toEqual([
+      ['food', 20000.5],
+      ['services', 1000],
+      ['power', 500],
+    ])
+    // Over its 20% of the income.
+    expect(fun).toMatchObject({ budgeted: 200000, spent: 250300, remaining: -50300 })
+    expect(fun.items.map(({ category }) => category.id)).toEqual(['fun', 'gas'])
+    expect(summary.unassigned).toEqual({ spent: 0, items: [] })
+  })
+
+  it('shows the listed categories with nothing spent, but not the subcategories that only tag along', () => {
+    const [fixed] = budgetSummary(budget, categories, new Map()).groups
+    expect(fixed.items.map(({ category, spent }) => [category.id, spent])).toEqual([['services', 0], ['food', 0]])
+  })
+
+  it('leaves apart what no part takes: other categories, deleted ones and expenses without one', () => {
+    const lone = { ...budget, groups: [budget.groups[1]] }
+    const spending = new Map([['food', 700], ['power', 50], ['', 200], ['deleted', 100.25], ['fun', 10]])
+    const summary = budgetSummary(lone, categories, spending)
+
+    expect(summary.unassigned.spent).toBe(1050.25)
+    expect(summary.unassigned.items.map(({ category, spent }) => [category?.id ?? null, spent])).toEqual([
+      ['food', 700],
+      [null, 300.25],
+      ['power', 50],
+    ])
+    expect(summary.spent).toBe(1060.25)
+  })
+
+  it('says which part has each category', () => {
+    const taken = groupsByCategory(budget)
+    expect(taken.get('gas').name).toBe('Ocio')
+    expect(taken.has('power')).toBe(false)
+  })
+})

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ChartPie, ChartSpline, CreditCard, PanelLeft, Tags, Wallet, X } from 'lucide-react'
+import { ChartPie, ChartSpline, CreditCard, PanelLeft, Tags, Target, Wallet, X } from 'lucide-react'
 import { APP_NAME, SCREENS } from '../screens.js'
 
 // The icon of each screen (SCREENS, in screens.js) in the menu.
@@ -7,6 +7,7 @@ const ICONS = {
   '/': ChartPie,
   '/credit-card': CreditCard,
   '/expenses': Wallet,
+  '/budget': Target,
   '/categories': Tags,
 }
 

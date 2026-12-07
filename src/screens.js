@@ -7,5 +7,6 @@ export const SCREENS = [
   { path: '/', label: 'Portfolio' },
   { path: '/credit-card', label: 'Tarjetas de crédito' },
   { path: '/expenses', label: 'Gestor de gastos' },
+  { path: '/budget', label: 'Presupuesto' },
   { path: '/categories', label: 'Categorías' },
 ]

@@ -1,0 +1,59 @@
+import { useMemo } from 'react'
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { dailySeries } from '../../utils/movements.js'
+import { formatARS, formatAxisARS, formatIsoDate } from '../../utils/format.js'
+
+const COLOR = '#a855f7'
+
+function DayTooltip({ active, payload }) {
+  if (!active || !payload?.length) return null
+  const { date, income, expense } = payload[0].payload
+  return (
+    <div className="chart-tooltip chart-tooltip--stacked">
+      <span className="muted">{formatIsoDate(date)}</span>
+      {expense > 0 && <strong>Gastos {formatARS(expense)}</strong>}
+      {income > 0 && <span className="up">Ingresos {formatARS(income)}</span>}
+      {income === 0 && expense === 0 && <span>Sin movimientos</span>}
+    </div>
+  )
+}
+
+// What went out each day of `month` ('YYYY-MM'). The income is left to the tooltip: one
+// salary would flatten every other bar. `movements` are the ones of that month.
+export default function DailyChart({ movements, month }) {
+  const data = useMemo(
+    () => dailySeries(movements, month).map((point) => ({ ...point, day: Number(point.date.slice(8)) })),
+    [movements, month],
+  )
+
+  return (
+    <div className="card">
+      <div className="card__header">
+        <h3>Gastos por día</h3>
+      </div>
+
+      <div className="chart chart--area">
+        {data.some((point) => point.expense > 0) ? (
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+              <CartesianGrid stroke="#2a2a33" vertical={false} />
+              <XAxis dataKey="day" stroke="#8b8b96" tickLine={false} axisLine={false} fontSize={12} minTickGap={12} />
+              <YAxis
+                stroke="#8b8b96"
+                tickLine={false}
+                axisLine={false}
+                fontSize={12}
+                width={70}
+                tickFormatter={formatAxisARS}
+              />
+              <Tooltip content={<DayTooltip />} cursor={{ fill: '#ffffff0d' }} />
+              <Bar dataKey="expense" fill={COLOR} radius={[3, 3, 0, 0]} isAnimationActive={false} />
+            </BarChart>
+          </ResponsiveContainer>
+        ) : (
+          <p className="chart__empty">Todavía no hay gastos en este mes.</p>
+        )}
+      </div>
+    </div>
+  )
+}

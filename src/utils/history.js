@@ -34,6 +34,9 @@ export const transactionTime = (date) => new Date(date.length === 10 ? `${date}T
 export const firstTransactionTime = (transactions) =>
   Math.min(...transactions.map((transaction) => transactionTime(transaction.date)))
 
+// How far apart the snapshots are saved: one per hour.
+export const SNAPSHOT_INTERVAL = 60 * 60 * 1000
+
 // A history.json point: the total plus its split by asset type, so each group can plot its own line.
 export function buildSnapshot(assets, timestamp) {
   const byType = Object.fromEntries(

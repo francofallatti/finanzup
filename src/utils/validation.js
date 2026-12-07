@@ -73,6 +73,34 @@ export const isValidSnapshot = (snapshot) =>
     (byType) => byType !== null && typeof byType === 'object' && Object.values(byType).every(isAmount),
   )
 
+// A part of the budget: its categories count against its fixed `amount` or its `percent`
+// of the income, exactly one of the two.
+const isValidBudgetGroup = (group) =>
+  group !== null &&
+  typeof group === 'object' &&
+  isText(group.id) &&
+  isText(group.name) &&
+  HEX_COLOR.test(group.color) &&
+  (group.amount === undefined) !== (group.percent === undefined) &&
+  isOptional(group.amount, isPositive) &&
+  isOptional(group.percent, (percent) => isPositive(percent) && percent <= 100) &&
+  Array.isArray(group.categoryIds) &&
+  group.categoryIds.every(isText)
+
+const allDifferent = (values) => new Set(values).size === values.length
+
+// The budget (budget.json): the income of a month and the parts it is split in. A category
+// is in one part at most.
+export const isValidBudget = (budget) =>
+  budget !== null &&
+  typeof budget === 'object' &&
+  Object.keys(budget).sort().join() === 'groups,income' &&
+  isAmount(budget.income) &&
+  Array.isArray(budget.groups) &&
+  budget.groups.every(isValidBudgetGroup) &&
+  allDifferent(budget.groups.map((group) => group.id)) &&
+  allDifferent(budget.groups.flatMap((group) => group.categoryIds))
+
 // The Finnhub key as text; empty means there is none. Nothing else is kept in the settings.
 export const isValidSettings = (settings) =>
   settings !== null &&
@@ -182,6 +210,21 @@ export const isValidCardExpense = (expense, today = localDay()) =>
   isOptional(expense.currency, (currency) => currency === 'USD') &&
   // The category it belongs to (categories.json); the API checks that it exists.
   isOptional(expense.categoryId, isText)
+
+export const MOVEMENT_TYPES = ['income', 'expense']
+
+// A movement of the expense manager (movements.json): money that came in (`income`) or went
+// out (`expense`), in pesos. Dated by day, never in the future. `categoryId` (optional) is
+// its category; the API checks that it exists and is of the movement's kind.
+export const isValidMovement = (movement, today = localDay()) =>
+  isText(movement.id) &&
+  typeof movement.date === 'string' &&
+  movement.date.length === 10 &&
+  isValidDate(movement.date, today) &&
+  MOVEMENT_TYPES.includes(movement.type) &&
+  isPositive(movement.amount) &&
+  isText(movement.description) &&
+  isOptional(movement.categoryId, isText)
 
 // A category (categories.json): `kind` says whether it is for expenses or for income, and
 // `icon` is one of CATEGORY_ICONS. A subcategory has `parentId`; the API checks that it fits.

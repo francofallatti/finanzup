@@ -16,11 +16,8 @@ Lo que es de toda la app (el ejecutable, el menú, las herramientas) está en `R
 
 ### 5. Calidad técnica
 
-- [ ] **Snapshots duplicados con dos pestañas abiertas:** cada pestaña guarda su propio punto por hora.
-
 Mantenimiento:
 
-- [ ] **Partir `TransactionModal.jsx`** (más de 600 líneas, cinco formularios en uno) por tipo de operación, y pasar los textos de ayuda a una función pura con tests.
 - [ ] **Decidir qué hacer con los snapshots**: ya son el respaldo de un respaldo y arrastran bastante código (`useSnapshots`, `/api/history`, `getGroupHistory`, el tramo sombreado). Si quedan, podar los de más de 30 días: `history.json` crece siempre y entra al bundle.
 - [ ] **Colores fijos en los componentes** (por ejemplo `HistoryChart.jsx`) que duplican los tokens de `App.css`.
 - [ ] **Limpieza chica:**
@@ -69,6 +66,8 @@ Mantenimiento:
 
 ### 5. Calidad técnica
 
+- [x] **`TransactionModal.jsx` partido por tipo de operación** (de 680 líneas a 410): los campos de compra y venta (en dólares y en pesos), renta, split y efectivo están en `components/transaction/`, y los textos de ayuda y los campos atados en `utils/transactionForm.js`, con tests. La validación sigue en el formulario.
+- [x] **Un solo snapshot por hora, aunque haya dos pestañas abiertas.** Antes cada pestaña guardaba el suyo. Ahora el servidor no agrega un punto a menos de una hora del último y le devuelve ese a la pestaña que llegó segunda.
 - [x] **El dólar ya no depende del MEP.** `fetchDollarRates` pide solo el CCL, que es el único que se usa (antes fallaba si dolarapi no traía el MEP), y los comentarios que lo nombraban quedaron al día.
 - [x] **Las acciones de posiciones cerradas no se cotizan hasta abrir la sección.** Cada una es una consulta a Finnhub por refresco (el plan gratis da 60 por minuto). Al desplegar "Posiciones cerradas" empiezan a cotizar y siguen actualizándose como las demás.
 - [x] **Las acciones del catálogo que no se tienen ya no se cotizan.** Solo cotizan en vivo las acciones con tenencia. Al elegir en el formulario una que no se tiene, su precio se pide una sola vez en ese momento.

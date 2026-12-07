@@ -13,7 +13,7 @@ Las categorías son de toda la app: las usa el gestor de gastos (`roadmap-expens
 
 ### 3. Más adelante
 
-- [ ] **Presupuesto por categoría**: un tope mensual, con su barra de avance y aviso al pasarlo.
+- [ ] **Presupuesto por categoría**: pasó a su propia pantalla, ver `roadmap-budget.md` (las categorías se agrupan en partes del ingreso; el tope por categoría quedó ahí, para más adelante).
 - [ ] **Reglas para categorizar solo**: si la descripción dice "YPF", va a Transporte. Sirve sobre todo al importar un resumen.
 - [ ] **Unir dos categorías** en una.
 - [ ] **Archivar** una categoría que ya no se usa, sin perder su historia.

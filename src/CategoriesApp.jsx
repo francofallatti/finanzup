@@ -18,7 +18,8 @@ import {
 
 // The categories screen (/categories): the categories of the whole app, apart into the ones
 // for expenses and the ones for income. It keeps its own document (categories.json); the
-// expenses of the cards are only here to know which categories are in use.
+// expenses of the cards and the movements of the expense manager (`initial.expenses`, both
+// together) are only here to know which categories are in use.
 export default function CategoriesApp({ initial }) {
   const [categories, setCategories] = useState(initial.categories)
   const [expenses, setExpenses] = useState(initial.expenses)
@@ -251,7 +252,7 @@ export default function CategoriesApp({ initial }) {
                               inSubcategories > 0 ? `${own} en la categoría y ${inSubcategories} en sus subcategorías` : undefined
                             }
                           >
-                            {count} {count === 1 ? 'gasto' : 'gastos'}
+                            {count} {kind === 'income' ? (count === 1 ? 'ingreso' : 'ingresos') : count === 1 ? 'gasto' : 'gastos'}
                           </span>
                         )}
                         {isSorting ? null : (

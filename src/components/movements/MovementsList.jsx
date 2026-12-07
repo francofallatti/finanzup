@@ -1,0 +1,114 @@
+import { useState } from 'react'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
+import ConfirmButton from '../ConfirmButton.jsx'
+import CategoryIcon from '../categories/CategoryIcon.jsx'
+import { categoryLabel } from '../../utils/categories.js'
+import { formatARS, formatLongDay } from '../../utils/format.js'
+import { groupByDay } from '../../utils/movements.js'
+
+const FILTERS = [
+  { key: 'all', label: 'Todos' },
+  { key: 'expense', label: 'Gastos' },
+  { key: 'income', label: 'Ingresos' },
+]
+
+const signed = (amount) => `${amount < 0 ? '−' : '+'}${formatARS(Math.abs(amount))}`
+
+// The movements of the month, by day (groupByDay): the newest day first, each with what it
+// left. The tabs narrow the list to the expenses or the income. `categories` are all of them.
+export default function MovementsList({ movements, categories, onAdd, onEdit, onDelete }) {
+  const [filter, setFilter] = useState('all')
+  const [error, setError] = useState('')
+  const shown = filter === 'all' ? movements : movements.filter((movement) => movement.type === filter)
+  const categoryOf = (movement) => categories.find((category) => category.id === movement.categoryId)
+
+  const remove = async (id) => {
+    setError('')
+    try {
+      await onDelete(id)
+    } catch (deleteError) {
+      setError(deleteError.message)
+    }
+  }
+
+  return (
+    <section className="assets">
+      <div className="assets__toolbar">
+        <h3>Movimientos</h3>
+
+        <div className="tabs" role="tablist">
+          {FILTERS.map((item) => (
+            <button key={item.key} type="button" role="tab" aria-selected={filter === item.key} onClick={() => setFilter(item.key)}>
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="assets__actions">
+          <button type="button" className="add-button" onClick={() => onAdd(filter === 'income' ? 'income' : 'expense')}>
+            <Plus size={16} /> Agregar movimiento
+          </button>
+        </div>
+      </div>
+
+      {error && <p className="modal__error">{error}</p>}
+
+      {shown.length === 0 && (
+        <p className="movements__empty">
+          {movements.length === 0
+            ? 'Todavía no hay movimientos en este mes. Cargá lo que entra y lo que sale con "Agregar movimiento".'
+            : 'No hay movimientos de este tipo en el mes.'}
+        </p>
+      )}
+
+      {groupByDay(shown).map((day) => (
+        <div key={day.date} className="movements__day">
+          <div className="movements__day-header">
+            <span>{formatLongDay(day.date)}</span>
+            <span className={day.net < 0 ? undefined : 'up'}>{signed(day.net)}</span>
+          </div>
+          <ul className="movements__list">
+            {day.movements.map((movement) => {
+              const category = categoryOf(movement)
+              const isIncome = movement.type === 'income'
+              return (
+                <li key={movement.id} className="movements__item">
+                  {category ? (
+                    <CategoryIcon icon={category.icon} color={category.color} />
+                  ) : (
+                    <span className="movements__none" />
+                  )}
+                  <div className="movements__main">
+                    <span className="movements__description">{movement.description}</span>
+                    <span className="muted">{category ? categoryLabel(category, categories) : 'Sin categoría'}</span>
+                  </div>
+                  <strong className={isIncome ? 'up' : undefined}>
+                    {signed(isIncome ? movement.amount : -movement.amount)}
+                  </strong>
+                  <div className="order__actions">
+                    <button
+                      type="button"
+                      className="order__edit"
+                      aria-label={`Editar ${movement.description}`}
+                      onClick={() => onEdit(movement)}
+                    >
+                      <Pencil size={14} />
+                    </button>
+                    <ConfirmButton
+                      className="order__delete"
+                      ariaLabel={`Borrar ${movement.description}`}
+                      confirmLabel="¿Borrar?"
+                      onConfirm={() => remove(movement.id)}
+                    >
+                      <Trash2 size={14} />
+                    </ConfirmButton>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      ))}
+    </section>
+  )
+}

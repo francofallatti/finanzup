@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import AppMenu, { MenuButton, useAppMenu } from './components/AppMenu.jsx'
 import BackupModal from './components/BackupModal.jsx'
 import CardModal from './components/cards/CardModal.jsx'
@@ -9,28 +9,10 @@ import PaymentModal from './components/cards/PaymentModal.jsx'
 import StatementsModal from './components/cards/StatementsModal.jsx'
 import SpendingChart from './components/cards/SpendingChart.jsx'
 import { deleteItems, restoreBackup, saveItem, updateItem } from './services/dataStore.js'
-import { useDollarHistory, useDollarRates } from './hooks/useMoney.js'
-import { DOLLAR_NAMES, cardUsage, dollarKind, hasDollars, statementSummary, totalUsage } from './utils/cards.js'
+import { useCardDollars } from './hooks/useCardDollars.js'
+import { DOLLAR_NAMES, cardUsage, statementSummary, totalUsage } from './utils/cards.js'
 import { formatARS, formatPesosAndDollars } from './utils/format.js'
 import { localDay } from './utils/validation.js'
-
-// The last dollars that were fetched (`{ card, official }`), kept in the browser to start
-// with them next time and for when the rates don't load.
-const RATES_KEY = 'card-dollars'
-const savedRates = () => {
-  const rate = (value) => (Number(value) > 0 ? Number(value) : null)
-  try {
-    const saved = JSON.parse(localStorage.getItem(RATES_KEY)) ?? {}
-    // 'card-dollar' is where the card dollar was kept before there were two.
-    return { card: rate(saved.card) ?? rate(localStorage.getItem('card-dollar')), official: rate(saved.official) }
-  } catch {
-    return { card: null, official: null }
-  }
-}
-
-// The past rates are asked for of both dollars: a payment can be at either.
-const HISTORY_KINDS = ['card', 'official']
-const NO_KINDS = []
 
 // The credit cards screen (/credit-card): the cards with how much of their limit is in
 // use, what is spent over time and every expense. It keeps its own documents (cards.json
@@ -55,31 +37,10 @@ export default function CreditCardsApp({ initial }) {
   // Pesos and dollars are owed apart, but the limit is one: against it, and in the chart, the
   // dollars count in pesos. Each card says at which dollar (the card one or the official
   // one); a statement already paid keeps the rate it was paid at. Asked for only when
-  // there are expenses in dollars.
-  const withDollars = hasDollars(expenses)
-  const { rates, failed: rateFailed } = useDollarRates(withDollars)
-  const [lastRates, setLastRates] = useState(savedRates)
-  useEffect(() => {
-    if (!rates) return
-    setLastRates((prev) => {
-      const next = { card: rates.card ?? prev.card, official: rates.official ?? prev.official }
-      try {
-        localStorage.setItem(RATES_KEY, JSON.stringify(next))
-      } catch {
-        // Without storage the rates are just fetched again next time.
-      }
-      return next
-    })
-  }, [rates])
-  // The dollars in use: the ones of the cards that have expenses in dollars.
-  const dollarKinds = useMemo(() => {
-    const inDollars = new Set(expenses.filter((expense) => expense.currency === 'USD').map((expense) => expense.cardId))
-    return [...new Set(cards.filter((card) => inDollars.has(card.id)).map(dollarKind))].sort()
-  }, [cards, expenses])
-  const { history, failed: historyFailed } = useDollarHistory(withDollars ? HISTORY_KINDS : NO_KINDS)
-  const dollars = useMemo(
-    () => ({ card: rates?.card ?? lastRates.card, official: rates?.official ?? lastRates.official, history }),
-    [rates, lastRates, history],
+  // there are expenses in dollars (useCardDollars).
+  const { withDollars, rates, rateFailed, history, historyFailed, dollarKinds, dollars } = useCardDollars(
+    cards,
+    expenses,
   )
   const knownKinds = dollarKinds.filter((kind) => dollars[kind])
 

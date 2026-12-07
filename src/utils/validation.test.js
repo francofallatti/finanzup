@@ -3,7 +3,9 @@ import {
   isValidAsset,
   isValidCard,
   isValidCardExpense,
+  isValidBudget,
   isValidCategory,
+  isValidMovement,
   isValidSettings,
   isValidSnapshot,
   isValidTransaction,
@@ -221,6 +223,68 @@ describe('isValidCardExpense', () => {
   it('needs a card and a description', () => {
     expect(validExpense({ ...expense, cardId: '' })).toBe(false)
     expect(validExpense({ ...expense, description: '' })).toBe(false)
+  })
+})
+
+describe('isValidMovement', () => {
+  const movement = { id: 'm1', date: '2026-11-10', type: 'expense', amount: 1200.5, description: 'Verdulería' }
+  const validMovement = (item) => isValidMovement(item, TODAY)
+
+  it('accepts an expense and an income, with a category or without one', () => {
+    expect(validMovement(movement)).toBe(true)
+    expect(validMovement({ ...movement, type: 'income', date: TODAY, categoryId: 'cat-sueldo' })).toBe(true)
+  })
+
+  it('rejects another type, and a missing one', () => {
+    expect(validMovement({ ...movement, type: 'transfer' })).toBe(false)
+    expect(validMovement({ ...movement, type: undefined })).toBe(false)
+  })
+
+  it('rejects a future date, a date with time and one that does not exist', () => {
+    expect(validMovement({ ...movement, date: '2026-11-13' })).toBe(false)
+    expect(validMovement({ ...movement, date: '2026-11-10T10:00' })).toBe(false)
+    expect(validMovement({ ...movement, date: '2026-13-01' })).toBe(false)
+  })
+
+  it('rejects an amount that is not a positive number, and empty texts', () => {
+    expect(validMovement({ ...movement, amount: '1200' })).toBe(false)
+    expect(validMovement({ ...movement, amount: 0 })).toBe(false)
+    expect(validMovement({ ...movement, amount: -5 })).toBe(false)
+    expect(validMovement({ ...movement, description: '' })).toBe(false)
+    expect(validMovement({ ...movement, id: '' })).toBe(false)
+    expect(validMovement({ ...movement, categoryId: '' })).toBe(false)
+  })
+})
+
+describe('isValidBudget', () => {
+  const group = { id: 'g1', name: 'Fijos', color: '#60a5fa', amount: 400000, categoryIds: ['k1', 'k2'] }
+  const budget = { income: 1000000, groups: [group, { ...group, id: 'g2', amount: undefined, percent: 20, categoryIds: [] }] }
+
+  it('accepts an empty budget and one with parts by amount or by percent', () => {
+    expect(isValidBudget({ income: 0, groups: [] })).toBe(true)
+    expect(isValidBudget(budget)).toBe(true)
+  })
+
+  it('rejects a part with both or neither, or with numbers out of range', () => {
+    const withGroup = (changes) => isValidBudget({ income: 1000, groups: [{ ...group, ...changes }] })
+    expect(withGroup({ percent: 10 })).toBe(false)
+    expect(withGroup({ amount: undefined })).toBe(false)
+    expect(withGroup({ amount: 0 })).toBe(false)
+    expect(withGroup({ amount: '400000' })).toBe(false)
+    expect(withGroup({ amount: undefined, percent: 101 })).toBe(false)
+    expect(withGroup({ name: '' })).toBe(false)
+    expect(withGroup({ color: 'blue' })).toBe(false)
+    expect(withGroup({ categoryIds: ['k1', 5] })).toBe(false)
+  })
+
+  it('rejects a repeated part, a category in two parts and anything else in the document', () => {
+    expect(isValidBudget({ income: 1000, groups: [group, group] })).toBe(false)
+    expect(isValidBudget({ income: 1000, groups: [group, { ...group, id: 'g2', categoryIds: ['k2'] }] })).toBe(false)
+    expect(isValidBudget({ income: -1, groups: [] })).toBe(false)
+    expect(isValidBudget({ income: '1000', groups: [] })).toBe(false)
+    expect(isValidBudget({ income: 1000, groups: [], extra: true })).toBe(false)
+    expect(isValidBudget({ income: 1000 })).toBe(false)
+    expect(isValidBudget(null)).toBe(false)
   })
 })
 

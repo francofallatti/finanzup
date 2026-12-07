@@ -46,6 +46,20 @@ describe('standalone server', () => {
     expect(await get('/api/settings')).toEqual({ finnhubKey: '', keyAsked: false })
   })
 
+  it('keeps one snapshot per hour, whoever sends it', async () => {
+    const first = { timestamp: '2026-11-05T14:00:00.000Z', value: 1000, byType: { crypto: 600, stock: 400, cash: 0 } }
+    const sameHour = { ...first, timestamp: '2026-11-05T14:59:59.000Z', value: 1010 }
+    const nextHour = { ...first, timestamp: '2026-11-05T15:00:00.000Z', value: 1020 }
+
+    expect((await send('/api/history', 'POST', first)).status).toBe(201)
+    // Another tab, a moment later: nothing is added and it gets the one that is saved.
+    const repeated = await send('/api/history', 'POST', sameHour)
+    expect(repeated.status).toBe(200)
+    expect(await repeated.json()).toEqual(first)
+    expect((await send('/api/history', 'POST', nextHour)).status).toBe(201)
+    expect(await get('/api/history')).toEqual([first, nextHour])
+  })
+
   it('keeps what is saved in the data folder', async () => {
     expect((await send('/api/assets', 'POST', asset)).status).toBe(201)
     expect((await send('/api/transactions', 'POST', buy)).status).toBe(201)
@@ -195,6 +209,41 @@ describe('standalone server', () => {
     expect((await get('/api/categories')).map((category) => category.id)).not.toContain(second.id)
   })
 
+  it('saves, edits and deletes the movements of the expense manager', async () => {
+    const movement = { id: 'm1', date: '2026-01-06', type: 'expense', amount: 300, description: 'Verdulería' }
+    const patch = (changes) => send('/api/movements', 'PATCH', { id: 'm1', changes })
+
+    expect(await get('/api/movements')).toEqual([])
+    expect((await send('/api/movements', 'POST', { ...movement, amount: '300' })).status).toBe(400)
+    expect((await send('/api/movements', 'POST', movement)).status).toBe(201)
+    expect((await send('/api/movements', 'POST', movement)).status).toBe(409)
+
+    expect((await patch({ amount: 450, description: 'Super' })).status).toBe(200)
+    expect((await patch({ id: 'm2' })).status).toBe(400)
+    expect(await get('/api/movements')).toEqual([{ ...movement, amount: 450, description: 'Super' }])
+
+    expect((await send('/api/movements', 'DELETE', { ids: ['m1'] })).status).toBe(200)
+    expect(await get('/api/movements')).toEqual([])
+  })
+
+  it('files a movement under a category of its kind, which then moves with it', async () => {
+    const movement = { id: 'm1', date: '2026-01-06', type: 'expense', amount: 300, description: 'Verdulería' }
+    const [first, second] = STARTER_CATEGORIES.filter((category) => category.kind === 'expense')
+    const income = STARTER_CATEGORIES.find((category) => category.kind === 'income')
+
+    expect((await send('/api/movements', 'POST', { ...movement, categoryId: 'nope' })).status).toBe(400)
+    expect((await send('/api/movements', 'POST', { ...movement, categoryId: income.id })).status).toBe(400)
+    expect((await send('/api/movements', 'POST', { ...movement, categoryId: first.id })).status).toBe(201)
+    // Turning it into an income leaves it under a category for expenses.
+    expect((await send('/api/movements', 'PATCH', { id: 'm1', changes: { type: 'income' } })).status).toBe(400)
+
+    expect((await send('/api/categories', 'DELETE', { ids: [first.id] })).status).toBe(409)
+    expect((await send('/api/categories', 'DELETE', { ids: [first.id], moveTo: second.id })).status).toBe(200)
+    expect(await get('/api/movements')).toEqual([{ ...movement, categoryId: second.id }])
+    expect((await send('/api/categories', 'DELETE', { ids: [second.id], moveTo: null })).status).toBe(200)
+    expect(await get('/api/movements')).toEqual([movement])
+  })
+
   it('keeps subcategories under a main category of their kind, which then can not be deleted', async () => {
     const [parent, other] = STARTER_CATEGORIES.filter((category) => category.kind === 'expense')
     const income = STARTER_CATEGORIES.find((category) => category.kind === 'income')
@@ -213,6 +262,20 @@ describe('standalone server', () => {
     expect((await patch('k1', { parentId: null })).status).toBe(200)
     expect((await get('/api/categories')).at(-1)).toEqual({ ...sub, parentId: undefined })
     expect((await send('/api/categories', 'DELETE', { ids: [parent.id] })).status).toBe(200)
+  })
+
+  it('starts with an empty budget and replaces it whole', async () => {
+    const budget = {
+      income: 1000000,
+      groups: [{ id: 'g1', name: 'Fijos', color: '#60a5fa', percent: 50, categoryIds: ['cat-servicios'] }],
+    }
+    expect(await get('/api/budget')).toEqual({ income: 0, groups: [] })
+
+    expect((await send('/api/budget', 'PUT', { ...budget, income: -5 })).status).toBe(400)
+    expect((await send('/api/budget', 'PUT', budget)).status).toBe(200)
+    expect(await get('/api/budget')).toEqual(budget)
+    expect((await send('/api/budget', 'PUT', { income: 0, groups: [] })).status).toBe(200)
+    expect(await get('/api/budget')).toEqual({ income: 0, groups: [] })
   })
 
   it('saves the categories in a new order, only when it names each of them once', async () => {

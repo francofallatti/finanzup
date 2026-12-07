@@ -31,7 +31,9 @@ export default function DeleteCategoryModal({ category, count, categories, onCon
     }
   }
 
-  const expenses = count === 1 ? '1 gasto' : `${count} gastos`
+  // What is filed under it: expenses, or income under a category for income.
+  const noun = category.kind === 'income' ? 'ingreso' : 'gasto'
+  const expenses = count === 1 ? `1 ${noun}` : `${count} ${noun}s`
   const target = others.find((other) => other.id === moveTo)
 
   return (
@@ -70,9 +72,9 @@ export default function DeleteCategoryModal({ category, count, categories, onCon
 
           <p className="modal__hint">
             {target
-              ? `${count === 1 ? 'El gasto pasa' : `Los ${expenses} pasan`} a ${categoryLabel(target, categories)}.`
-              : `${count === 1 ? 'El gasto queda' : `Los ${expenses} quedan`} sin categoría.`}{' '}
-            No se borra ningún gasto.
+              ? `${count === 1 ? `El ${noun} pasa` : `Los ${expenses} pasan`} a ${categoryLabel(target, categories)}.`
+              : `${count === 1 ? `El ${noun} queda` : `Los ${expenses} quedan`} sin categoría.`}{' '}
+            No se borra ningún {noun}.
           </p>
 
           {error && <p className="modal__error">{error}</p>}

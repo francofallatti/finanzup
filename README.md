@@ -12,6 +12,7 @@ Tus finanzas personales en un solo lugar. Hoy: un dashboard para seguir un portf
 - **CEDEARs y acciones argentinas**: cargás la orden en pesos y se convierte a acciones de EE.UU. y dólares con el ratio y el dólar CCL del día.
 - **Montos en USD o en pesos** (al CCL de hoy).
 - **Tarjetas de crédito**, en otra pantalla: límite en uso, cuotas, cierre y vencimiento de cada resumen y gastos en pesos o en dólares. Se pasa de una a otra desde el menú lateral.
+- **Presupuesto**: el ingreso del mes partido en partes (gastos fijos, ocio, ahorro…), cada una con sus categorías, y cuánto de cada una ya se gastó con las tarjetas.
 
 ## Cómo usarlo (Windows, sin instalar nada)
 

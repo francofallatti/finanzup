@@ -4,12 +4,15 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { findParentError } from '../src/utils/categories.js'
+import { SNAPSHOT_INTERVAL } from '../src/utils/history.js'
 import { usedSymbols } from '../src/utils/portfolio.js'
 import {
   isValidAsset,
+  isValidBudget,
   isValidCard,
   isValidCardExpense,
   isValidCategory,
+  isValidMovement,
   isValidSettings,
   isValidSnapshot,
   isValidTransaction,
@@ -23,7 +26,10 @@ export const APP_ID = 'finanzup'
 
 const YAHOO_URL = 'https://query1.finance.yahoo.com'
 const SETTINGS_FILE = 'settings.json'
+const BUDGET_FILE = 'budget.json'
 // What each document holds before anything is saved.
+// The documents whose items are filed under a category (`categoryId`).
+const CATEGORIZED_FILES = ['card-expenses.json', 'movements.json']
 const EMPTY_DOCUMENTS = {
   'assets.json': STARTER_ASSETS,
   'transactions.json': [],
@@ -33,6 +39,10 @@ const EMPTY_DOCUMENTS = {
   'card-expenses.json': [],
   // The categories of the whole app (/categories).
   'categories.json': STARTER_CATEGORIES,
+  // The expense manager (/expenses): what came in and what went out.
+  'movements.json': [],
+  // The budget (/budget): one object, not a list.
+  [BUDGET_FILE]: { income: 0, groups: [] },
 }
 
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'))
@@ -63,10 +73,12 @@ const sendJson = (res, status, body) => {
   res.end(JSON.stringify(body))
 }
 
-function appendItem({ file, validate, uniqueKey }, item, res) {
+function appendItem({ file, validate, uniqueKey, findSaved }, item, res) {
   if (!validate(item)) return sendJson(res, 400, { error: 'Datos inválidos' })
 
   const items = readJson(file)
+  const saved = findSaved?.(item, items)
+  if (saved) return sendJson(res, 200, saved)
   if (uniqueKey && items.some((existing) => existing[uniqueKey] === item[uniqueKey])) {
     return sendJson(res, 409, { error: `Ya existe un registro con ${uniqueKey} = ${item[uniqueKey]}` })
   }
@@ -168,6 +180,8 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
 
   // GET returns the whole array and POST appends the request body to it.
   // `uniqueKey` rejects items whose value for that field already exists.
+  // `findSaved` (optional) gets the item and the saved ones, and returns the one that
+  // already stands for it: nothing is added and the answer is that one.
   // `idKey` enables DELETE with a `{ ids }` body to remove items. `findDeleteError` (optional)
   // gets the ids and the request, and returns why they can't be removed, if they can't.
   // `beforeDelete` (optional) fixes what points at them before they go.
@@ -187,7 +201,16 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
         fields: ['date', 'quantity', 'price', 'fee', 'funding', 'proceeds', 'amount', 'newShares', 'oldShares'],
       },
     },
-    '/api/history': { file: dataFile('history.json'), validate: isValidSnapshot },
+    '/api/history': {
+      file: dataFile('history.json'),
+      validate: isValidSnapshot,
+      // One snapshot per hour, whoever sends it: with the app open in two tabs, each one
+      // would save its own.
+      findSaved: (snapshot, snapshots) => {
+        const last = snapshots.at(-1)
+        return last && Date.parse(snapshot.timestamp) - Date.parse(last.timestamp) < SNAPSHOT_INTERVAL ? last : null
+      },
+    },
     '/api/assets': {
       file: dataFile('assets.json'),
       validate: isValidAsset,
@@ -228,6 +251,19 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
         fields: ['cardId', 'date', 'description', 'amount', 'installments', 'currency', 'categoryId'],
       },
     },
+    '/api/movements': {
+      file: dataFile('movements.json'),
+      // The category has to exist and be of its kind: an expense isn't filed under "Sueldo".
+      validate: (movement) =>
+        isValidMovement(movement) &&
+        (movement.categoryId === undefined ||
+          readJson(dataFile('categories.json')).some(
+            (category) => category.id === movement.categoryId && category.kind === movement.type,
+          )),
+      uniqueKey: 'id',
+      idKey: 'id',
+      editable: { key: 'id', fields: ['date', 'type', 'amount', 'description', 'categoryId'] },
+    },
     '/api/categories': {
       file: dataFile('categories.json'),
       // A subcategory hangs from a main category of its kind.
@@ -235,7 +271,7 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
         isValidCategory(category) && !findParentError(category, readJson(dataFile('categories.json'))),
       uniqueKey: 'id',
       idKey: 'id',
-      // A category with expenses stays, unless the request says where they go (`moveTo`):
+      // A category with expenses or movements stays, unless the request says where they go (`moveTo`):
       // the id of another category of the same kind, or null to leave them without one.
       // The order they are saved in is the order the lists show them in.
       sortable: true,
@@ -245,7 +281,9 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
         if (categories.some((category) => ids.includes(category.parentId) && !ids.includes(category.id))) {
           return 'No se puede borrar una categoría que tiene subcategorías: primero quitalas o movelas'
         }
-        const used = new Set(readJson(dataFile('card-expenses.json')).map((expense) => expense.categoryId))
+        const used = new Set(
+          CATEGORIZED_FILES.flatMap((name) => readJson(dataFile(name))).map((item) => item.categoryId),
+        )
         if (moveTo === null || !ids.some((id) => used.has(id))) return null
         if (moveTo === undefined) return 'No se puede borrar una categoría que tiene gastos'
         const target = categories.find((category) => category.id === moveTo)
@@ -256,18 +294,19 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
         return fits ? null : 'Los gastos solo pueden pasar a otra categoría del mismo tipo'
       },
       beforeDelete: (ids, { moveTo }) => {
-        const file = dataFile('card-expenses.json')
-        const expenses = readJson(file)
-        if (!expenses.some((expense) => ids.includes(expense.categoryId))) return
-        writeJson(
-          file,
-          expenses.map((expense) => {
-            if (!ids.includes(expense.categoryId)) return expense
-            const moved = { ...expense, categoryId: moveTo }
-            if (!moveTo) delete moved.categoryId
-            return moved
-          }),
-        )
+        for (const file of CATEGORIZED_FILES.map(dataFile)) {
+          const items = readJson(file)
+          if (!items.some((item) => ids.includes(item.categoryId))) continue
+          writeJson(
+            file,
+            items.map((item) => {
+              if (!ids.includes(item.categoryId)) return item
+              const moved = { ...item, categoryId: moveTo }
+              if (!moveTo) delete moved.categoryId
+              return moved
+            }),
+          )
+        }
       },
       // The kind stays fixed: an expense category can't turn into an income one.
       editable: { key: 'id', fields: ['name', 'color', 'icon', 'parentId'] },
@@ -295,6 +334,16 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
       if (!isValidSettings(settings)) return sendJson(res, 400, { error: 'Datos inválidos' })
       writeJson(settingsFile, settings)
       return sendJson(res, 200, settings)
+    }
+
+    // The budget is one document, read and replaced whole: the income and its parts.
+    if (route === '/api/budget') {
+      if (method === 'GET') return sendJson(res, 200, readJson(dataFile(BUDGET_FILE)))
+      if (method !== 'PUT') return next()
+      const budget = await readBody(req)
+      if (!isValidBudget(budget)) return sendJson(res, 400, { error: 'Datos inválidos' })
+      writeJson(dataFile(BUDGET_FILE), budget)
+      return sendJson(res, 200, budget)
     }
 
     // PUT replaces the catalog and the transactions with a backup of the portfolio

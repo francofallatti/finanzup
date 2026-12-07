@@ -64,26 +64,6 @@ h3 {
   color: var(--text);
 }
 
-.coming-soon {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 96px 20px;
-  color: var(--muted);
-  text-align: center;
-}
-
-.coming-soon h1 {
-  margin: 8px 0 0;
-  font-size: 20px;
-  color: var(--text);
-}
-
-.coming-soon p {
-  margin: 0;
-}
-
 .currency-toggle {
   display: flex;
   flex-wrap: wrap;
@@ -2103,4 +2083,327 @@ tbody tr:hover {
 .category-icon--small {
   width: 22px;
   height: 22px;
+}
+
+/* Budget screen */
+
+.budget {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.budget-month {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.budget-month .icon-button {
+  color: var(--muted);
+}
+
+.budget-month .icon-button:hover {
+  color: var(--text);
+}
+
+.budget-income {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.budget-income input {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.budget__groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.budget-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+
+.budget-group__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.budget-group__header h4 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.budget-group__header .muted {
+  flex-shrink: 0;
+  font-size: 12px;
+}
+
+.budget-group__dot {
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+
+.budget-group__amounts {
+  margin: 0;
+  font-size: 14px;
+}
+
+.budget-group__amounts strong {
+  font-size: 22px;
+}
+
+.budget-group__bar {
+  height: 8px;
+  overflow: hidden;
+  background: var(--border);
+  border-radius: 4px;
+}
+
+.budget-group__bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent-2);
+  border-radius: 4px;
+}
+
+.budget-group__bar.is-over span {
+  background: var(--down);
+}
+
+.budget-group__left {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.budget-group__left.down {
+  color: var(--down);
+}
+
+.budget-group__items {
+  display: flex;
+  flex-direction: column;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.budget-group__items li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  font-size: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.budget-group__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.budget-group__none {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border: 1px dashed var(--muted);
+  border-radius: 50%;
+}
+
+/* The categories of a part, in its form. */
+.budget-categories {
+  display: flex;
+  flex-direction: column;
+  max-height: 240px;
+  margin: 0;
+  padding: 4px 10px;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.modal__form .budget-categories label {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  font-size: 14px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.modal__form .budget-categories label.is-taken {
+  color: var(--muted);
+  cursor: default;
+}
+
+.modal__form .budget-categories input {
+  padding: 0;
+  accent-color: var(--accent);
+}
+
+.budget-categories__sub {
+  padding-left: 26px;
+}
+
+.budget-categories .muted {
+  margin-left: auto;
+  font-size: 12px;
+}
+
+/* Expense manager (/expenses) */
+
+.budget-month .icon-button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.category-chart {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.category-chart__donut {
+  width: 100%;
+  max-width: 200px;
+}
+
+.category-chart__list {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.category-chart__list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  font-size: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.category-chart__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.category-chart__list .muted {
+  font-size: 12px;
+}
+
+.movements__empty {
+  margin: 0;
+  padding: 32px 16px;
+  color: var(--muted);
+  font-size: 14px;
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.movements__day {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.movements__day-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.movements__day-header span:first-child {
+  display: inline-block;
+}
+
+.movements__day-header span:first-child::first-letter {
+  text-transform: uppercase;
+}
+
+.movements__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.movements__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+}
+
+.movements__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.movements__main .muted {
+  font-size: 12px;
+}
+
+.movements__description {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* As big as the icon of a category, for a movement without one. */
+.movements__none {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border: 1px dashed var(--muted);
+  border-radius: 50%;
 }

@@ -12,6 +12,7 @@ async function request(route, method, body) {
     const { error } = await response.json().catch(() => ({}))
     throw new Error(error ?? NO_SERVER)
   }
+  return response.json()
 }
 
 async function read(route) {
@@ -38,6 +39,24 @@ export async function loadCardData() {
   return { cards, expenses, categories }
 }
 
+// What the budget page starts with: its document, and what it is measured against.
+export async function loadBudgetData() {
+  const [budget, categories, cards, expenses] = await Promise.all(
+    ['/api/budget', '/api/categories', '/api/cards', '/api/card-expenses'].map(read),
+  )
+  return { budget, categories, cards, expenses }
+}
+
+// What the expense manager starts with: its movements and the categories they are filed under.
+export async function loadMovementData() {
+  const [movements, categories] = await Promise.all(['/api/movements', '/api/categories'].map(read))
+  return { movements, categories }
+}
+
+// Replaces the whole budget: `{ income, groups }`.
+export const saveBudget = (budget) => request('/api/budget', 'PUT', budget)
+
+// Resolves with the item as it was saved.
 export const saveItem = (route, item) => request(route, 'POST', item)
 
 // `options` go along with the ids (`moveTo`, when deleting a category that has expenses).
@@ -54,8 +73,11 @@ export const restoreBackup = (backup) => request('/api/backup', 'PUT', backup)
 
 export const saveSettings = (settings) => request('/api/settings', 'PUT', settings)
 
-// What the categories page starts with: its one document, and the expenses that use it.
+// What the categories page starts with: its one document, and what is filed under them
+// (`expenses`: the expenses of the cards and the movements of the expense manager).
 export async function loadCategoryData() {
-  const [categories, expenses] = await Promise.all(['/api/categories', '/api/card-expenses'].map(read))
-  return { categories, expenses }
+  const [categories, cardExpenses, movements] = await Promise.all(
+    ['/api/categories', '/api/card-expenses', '/api/movements'].map(read),
+  )
+  return { categories, expenses: [...cardExpenses, ...movements] }
 }

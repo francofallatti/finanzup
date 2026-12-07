@@ -1,12 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import AssetPicker from './AssetPicker.jsx'
+import AmountField from './transaction/AmountField.jsx'
+import IncomeFields from './transaction/IncomeFields.jsx'
+import SplitFields from './transaction/SplitFields.jsx'
+import TradeFields from './transaction/TradeFields.jsx'
 import { useCloseOnEscape } from '../hooks/useCloseOnEscape.js'
 import { toCatalogAsset } from '../services/assetCatalog.js'
 import { fetchCclOn } from '../services/dolarApi.js'
 import { fetchStockQuote, getFinnhubKey } from '../services/finnhubQuotes.js'
-import { formatARS, formatQuantity, formatUSD } from '../utils/format.js'
-import { STABLECOIN, deriveTradeField, fromPesos, roundQuantity, splitRatio, toLocalUnits } from '../utils/portfolio.js'
+import { formatQuantity, formatUSD } from '../utils/format.js'
+import { STABLECOIN, fromPesos, roundQuantity, toLocalUnits } from '../utils/portfolio.js'
+import {
+  ARS_TRADE,
+  availableHint,
+  derivedField,
+  emptyForm,
+  setTradeField,
+  solveTrade,
+  toForm,
+  transactionHint,
+} from '../utils/transactionForm.js'
 
 const TYPES = [
   { key: 'buy', label: 'Compra' },
@@ -27,66 +41,10 @@ const now = () => {
   }
 }
 
-// A trade entered in pesos (see `inPesos`): units, price and fee in pesos, the ratio
-// (empty: the asset's) and the CCL of the day.
-// A trade has three tied fields (total = quantity × price), its roles. The two typed last
-// (oldest first) stay, and the third is calculated: quantity and price give the total, and
-// typing what was paid gives the price (or the quantity).
-const TRADE_ROLES = ['quantity', 'price', 'total']
-const TRADE_INPUTS = ['quantity', 'price']
-// The form fields holding each role, and the one remembering the roles typed last: one
-// set for a trade in dollars and one for a trade in pesos (units, pesos each, pesos paid).
-const USD_TRADE = { quantity: 'quantity', price: 'price', total: 'total', inputs: 'tradeInputs' }
-const ARS_TRADE = { quantity: 'units', price: 'arsPrice', total: 'arsTotal', inputs: 'pesosInputs' }
-
-const EMPTY_PESOS = { units: '', arsPrice: '', arsTotal: '', pesosInputs: TRADE_INPUTS, arsFee: '', ratio: '', ccl: '' }
-
-const derivedField = (form, fields = USD_TRADE) => TRADE_ROLES.find((role) => !form[fields.inputs].includes(role))
-
-// Fills in the calculated field; it stays empty until the other two are valid.
-const solveTrade = (form, fields = USD_TRADE) => {
-  const role = derivedField(form, fields)
-  const value = deriveTradeField(role, {
-    quantity: Number(form[fields.quantity]),
-    price: Number(form[fields.price]),
-    total: Number(form[fields.total]),
-  })
-  return { ...form, [fields[role]]: value === null ? '' : String(value) }
-}
-
-const setTradeField = (form, role, value, fields = USD_TRADE) =>
-  solveTrade(
-    {
-      ...form,
-      [fields[role]]: value,
-      [fields.inputs]: [...form[fields.inputs].filter((item) => item !== role), role].slice(-2),
-    },
-    fields,
-  )
-
-// Inputs hold strings, so numbers go back to text to prefill the form.
-// A saved date is 'YYYY-MM-DD', plus 'THH:mm' when it has a time of day.
-const toForm = (transaction) => solveTrade({
-  type: transaction.type,
-  date: transaction.date.slice(0, 10),
-  time: transaction.date.slice(11, 16),
-  quantity: String(transaction.quantity ?? ''),
-  price: String(transaction.price ?? ''),
-  fee: transaction.fee ? String(transaction.fee) : '',
-  amount: String(transaction.amount ?? ''),
-  funding: transaction.funding ?? 'external',
-  proceeds: transaction.proceeds ?? 'cash',
-  payout: transaction.amount ? 'cash' : 'asset',
-  newShares: String(transaction.newShares ?? ''),
-  oldShares: String(transaction.oldShares ?? '1'),
-  // Saved trades are in dollars, so they're edited in dollars.
-  priceIn: 'usd',
-  total: '',
-  tradeInputs: TRADE_INPUTS,
-  ...EMPTY_PESOS,
-})
-
-// Adds a transaction, or edits `editing` (its type and asset stay fixed).
+// Adds a transaction, or edits `editing` (its type and asset stay fixed). The state of the
+// form lives here; the fields of each kind of transaction are in components/transaction/
+// and what doesn't need React (the tied fields of a trade, the help texts) in
+// utils/transactionForm.js.
 export default function TransactionModal({
   assets,
   holdings,
@@ -105,26 +63,12 @@ export default function TransactionModal({
   const [form, setForm] = useState(() =>
     editing
       ? toForm(editing)
-      : {
+      : emptyForm({
           type: initialType,
           ...now(),
-          quantity: '',
           price: initialAsset ? String(initialAsset.price) : '',
-          total: '',
-          tradeInputs: TRADE_INPUTS,
-          fee: '',
-          amount: '',
           funding: defaultFunding,
-          proceeds: 'cash',
-          // Income: null until chosen, so it follows the asset (see `payout`).
-          payout: null,
-          // Split: "you get `newShares` for every `oldShares`".
-          newShares: '',
-          oldShares: '1',
-          // Trades: null until chosen, so it follows the asset (see `priceIn`).
-          priceIn: null,
-          ...EMPTY_PESOS,
-        },
+        }),
   )
   const [error, setError] = useState('')
   const [loadingAsset, setLoadingAsset] = useState(false)
@@ -141,12 +85,8 @@ export default function TransactionModal({
   const hasAsset = isTrade || isIncome || isSplit
   const update = (field) => (event) => setForm((prev) => ({ ...prev, [field]: event.target.value }))
   const choose = (field, value) => () => setForm((prev) => ({ ...prev, [field]: value }))
-  const updateTrade = (field) => (event) => setForm((prev) => setTradeField(prev, field, event.target.value))
-  const updatePesos = (role) => (event) => setForm((prev) => setTradeField(prev, role, event.target.value, ARS_TRADE))
-  const derived = derivedField(form)
-  const derivedNote = (field) => (derived === field ? ' · calculado' : '')
-  const derivedPesos = derivedField(form, ARS_TRADE)
-  const pesosNote = (role) => (derivedPesos === role ? ' · calculado' : '')
+  // Typing in one of the tied fields of a trade (quantity, price, total) works out the third.
+  const setTrade = (fields) => (role, value) => setForm((prev) => setTradeField(prev, role, value, fields))
 
   // New assets come from a market search and need their catalog entry built
   // (name, category, current price) before they can be saved. `onPicked` gets
@@ -330,46 +270,23 @@ export default function TransactionModal({
     }
   }
 
-  // Cash is kept in dollars. An order entered in pesos also shows it in pesos at its CCL,
-  // to compare it with what the broker charged.
-  const withPesos = (usd) =>
-    inPesos && pesos.ccl > 0 ? `${formatUSD(usd)} (≈ ${formatARS(usd * pesos.ccl)})` : formatUSD(usd)
-
-  const cashHint = () => {
-    if (form.type === 'sell') {
-      if (gross <= 0) return ''
-      return proceeds === 'usdt'
-        ? `Recibís ${formatQuantity(gross - fee)} ${STABLECOIN}; tu efectivo no cambia.`
-        : `Se acreditan ${formatUSD(gross - fee)} en tu efectivo USD.`
-    }
-    if (form.type === 'buy') {
-      if (funding === 'external') return 'Cuenta como plata nueva que entra al portfolio.'
-      if (gross <= 0) return ''
-      if (funding === 'usdt') {
-        return `Se descuentan ${formatQuantity(gross + fee)} ${STABLECOIN} (${formatQuantity(usdtHeld)} disponibles); tu efectivo no cambia.`
-      }
-      const short = gross + fee - cashBalance
-      const missing = short > 0.005 ? ` No alcanza: faltan ${withPesos(short)}.` : ''
-      return `Se descuentan ${withPesos(gross + fee)} de tu efectivo (${withPesos(cashBalance)} disponible).${missing}`
-    }
-    if (paidInKind) {
-      return `Recompensas o intereses en cripto: suman ${received?.symbol ?? 'unidades del activo'} con costo 0 (baja el PPC) y todo su valor cuenta como ganancia.`
-    }
-    if (isIncome) return 'Dividendos o intereses: suman a tu efectivo y no cuentan como plata nueva, son ganancia.'
-    if (isSplit) {
-      const ratio = splitRatio(split)
-      if (!(ratio > 0) || ratio === 1) return 'Cambia la cantidad y el PPC en la misma proporción. No mueve plata.'
-      // While editing, the holding is the one without this split: show only the ratio.
-      if (!holding || editing) {
-        return `La cantidad se multiplica por ${formatQuantity(ratio)} y el PPC se divide por lo mismo. No mueve plata.`
-      }
-      const after = `${formatQuantity(roundQuantity(held * ratio))} ${asset.symbol}`
-      const avgCosts = `${formatUSD(holding.avgCost)} a ${formatUSD(holding.avgCost / ratio)}`
-      return `Pasás de ${formatQuantity(held)} a ${after}, y el PPC de ${avgCosts}. No mueve plata.`
-    }
-    if (form.type === 'deposit') return 'Suma a tu efectivo y cuenta como plata nueva que entra al portfolio.'
-    return `Resta de tu efectivo (${formatUSD(cashBalance)} disponible).`
-  }
+  // What the transaction does to the cash and to the holding, in words.
+  const hint = transactionHint({
+    type: form.type,
+    gross,
+    fee,
+    funding,
+    proceeds,
+    cashBalance,
+    usdtHeld,
+    ccl: inPesos ? pesos.ccl : null,
+    paidInKind,
+    receivedSymbol: received?.symbol,
+    split,
+    symbol: asset?.symbol,
+    holding,
+    editing: Boolean(editing),
+  })
 
   const typeLabel = TYPES.find((item) => item.key === form.type).label.toLowerCase()
   const title = editing ? `Editar ${typeLabel}${asset ? ` de ${asset.symbol}` : ''}` : 'Agregar transacción'
@@ -420,248 +337,65 @@ export default function TransactionModal({
           </div>
 
           {isSplit ? (
-            <div className="modal__row">
-              <label>
-                Recibís
-                <input type="number" step="any" min="0" value={form.newShares} onChange={update('newShares')} required />
-              </label>
-              <label>
-                Por cada
-                <input type="number" step="any" min="0" value={form.oldShares} onChange={update('oldShares')} required />
-              </label>
-            </div>
+            <SplitFields form={form} update={update} />
           ) : isTrade ? (
-            <>
-              {canUsePesos && (
-                <div className="field">
-                  Precio en
-                  <div className="segmented segmented--full" role="group" aria-label="Moneda de la orden">
-                    <button type="button" aria-pressed={!inPesos} onClick={choose('priceIn', 'usd')}>
-                      Dólares
-                    </button>
-                    <button type="button" aria-pressed={inPesos} onClick={choose('priceIn', 'ars')}>
-                      Pesos (Argentina)
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {inPesos ? (
-                <>
-                  <div className="modal__row">
-                    <div className="field">
-                      <span className="field__label">
-                        {unitsLabel}
-                        {pesosNote('quantity')}
-                        {form.type === 'sell' && held > 0 && pesos.ratio > 0 && (
-                          <button
-                            type="button"
-                            className="field__action"
-                            onClick={() =>
-                              setForm((prev) =>
-                                setTradeField(prev, 'quantity', String(toLocalUnits(held, pesos.ratio)), ARS_TRADE),
-                              )
-                            }
-                          >
-                            Vender todo
-                          </button>
-                        )}
-                      </span>
-                      <input
-                        type="number"
-                        step="any"
-                        min="0"
-                        aria-label={unitsLabel}
-                        value={form.units}
-                        onChange={updatePesos('quantity')}
-                        required
-                      />
-                    </div>
-                    <label>
-                      Precio unitario (ARS){pesosNote('price')}
-                      <input type="number" step="any" min="0" value={form.arsPrice} onChange={updatePesos('price')} required />
-                    </label>
-                  </div>
-
-                  <div className="modal__row">
-                    <label>
-                      Total (ARS){pesosNote('total')}
-                      <input type="number" step="any" min="0" value={form.arsTotal} onChange={updatePesos('total')} />
-                    </label>
-                    <label>
-                      Comisión (ARS, opcional)
-                      <input type="number" step="any" min="0" value={form.arsFee} onChange={update('arsFee')} />
-                    </label>
-                  </div>
-
-                  <div className="modal__row">
-                    <label>
-                      Ratio (por acción)
-                      <input type="number" step="any" min="0" value={ratioText} onChange={update('ratio')} required />
-                    </label>
-                    <label>
-                      Dólar CCL
-                      <input
-                        type="number"
-                        step="any"
-                        min="0"
-                        value={form.ccl}
-                        placeholder={cclStatus === 'loading' ? 'Cargando…' : ''}
-                        onChange={update('ccl')}
-                        required
-                      />
-                    </label>
-                  </div>
-
-                  {cclStatus === 'failed' && (
-                    <p className="modal__hint">No se pudo traer el dólar CCL de ese día: cargalo a mano.</p>
-                  )}
-                  {quantity > 0 && price > 0 && (
-                    <p className="modal__hint">
-                      Son {formatQuantity(quantity)} {asset.symbol} a {formatUSD(price)} por acción (dólar CCL{' '}
-                      {formatARS(pesos.ccl)}).
-                    </p>
-                  )}
-                  <p className="modal__hint">
-                    El precio es el de cada unidad, no lo que pagaste: eso va en el total, y el precio se calcula.
-                  </p>
-                </>
-              ) : (
-                <>
-                  <div className="modal__row">
-                    <div className="field">
-                      <span className="field__label">
-                        Cantidad{derivedNote('quantity')}
-                        {/* Closing a position sells all of it: no need to type the leftover decimals. */}
-                        {form.type === 'sell' && held > 0 && (
-                          <button
-                            type="button"
-                            className="field__action"
-                            onClick={() => setForm((prev) => setTradeField(prev, 'quantity', String(held)))}
-                          >
-                            Vender todo
-                          </button>
-                        )}
-                      </span>
-                      <input
-                        type="number"
-                        step="any"
-                        min="0"
-                        aria-label="Cantidad"
-                        value={form.quantity}
-                        onChange={updateTrade('quantity')}
-                        required
-                      />
-                    </div>
-                    <label>
-                      Precio unitario (USD){derivedNote('price')}
-                      <input type="number" step="any" min="0" value={form.price} onChange={updateTrade('price')} required />
-                    </label>
-                  </div>
-
-                  <div className="modal__row">
-                    <label>
-                      Total (USD){derivedNote('total')}
-                      <input type="number" step="any" min="0" value={form.total} onChange={updateTrade('total')} />
-                    </label>
-                    <label>
-                      Comisión (USD, opcional)
-                      <input type="number" step="any" min="0" value={form.fee} onChange={update('fee')} />
-                    </label>
-                  </div>
-
-                  <p className="modal__hint">
-                    Cantidad, precio y total van atados: completá dos y el otro se calcula. El total no incluye la comisión.
-                  </p>
-                </>
-              )}
-
-              {form.type === 'buy' && (
-                <div className="field">
-                  Pagar con
-                  <div className="segmented segmented--full" role="group" aria-label="Origen de la plata">
-                    <button type="button" aria-pressed={funding === 'cash'} onClick={choose('funding', 'cash')}>
-                      Efectivo USD ({formatUSD(cashBalance)})
-                    </button>
-                    {canUseUsdt && (
-                      <button type="button" aria-pressed={funding === 'usdt'} onClick={choose('funding', 'usdt')}>
-                        {STABLECOIN} ({formatQuantity(usdtHeld)})
-                      </button>
-                    )}
-                    <button type="button" aria-pressed={funding === 'external'} onClick={choose('funding', 'external')}>
-                      Plata nueva
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {form.type === 'sell' && canUseUsdt && (
-                <div className="field">
-                  Recibir en
-                  <div className="segmented segmented--full" role="group" aria-label="Destino de la plata">
-                    <button type="button" aria-pressed={proceeds === 'cash'} onClick={choose('proceeds', 'cash')}>
-                      Efectivo USD
-                    </button>
-                    <button type="button" aria-pressed={proceeds === 'usdt'} onClick={choose('proceeds', 'usdt')}>
-                      {STABLECOIN}
-                    </button>
-                  </div>
-                </div>
-              )}
-            </>
+            <TradeFields
+              form={form}
+              update={update}
+              choose={choose}
+              canUsePesos={canUsePesos}
+              inPesos={inPesos}
+              usd={{
+                setTrade: setTrade(),
+                // Closing a position sells all of it: no need to type the leftover decimals.
+                sellAll: form.type === 'sell' ? held : 0,
+              }}
+              pesos={{
+                setTrade: setTrade(ARS_TRADE),
+                unitsLabel,
+                ratioText,
+                ccl: pesos.ccl,
+                cclStatus,
+                sellAll: form.type === 'sell' && pesos.ratio > 0 ? toLocalUnits(held, pesos.ratio) : 0,
+                converted: { quantity, price },
+                symbol: asset?.symbol,
+              }}
+              funding={funding}
+              proceeds={proceeds}
+              canUseUsdt={canUseUsdt}
+              cashBalance={cashBalance}
+              usdtHeld={usdtHeld}
+            />
+          ) : isIncome ? (
+            <IncomeFields
+              form={form}
+              update={update}
+              choose={choose}
+              editing={editing}
+              asset={asset}
+              assets={assets}
+              payout={payout}
+              paidInKind={paidInKind}
+              payoutAsset={payoutAsset}
+              onSelectPayoutAsset={selectPayoutAsset}
+            />
           ) : (
-            <>
-              {/* Like type and asset, how income was paid stays fixed while editing. */}
-              {isIncome && !editing && (
-                <div className="field">
-                  Recibir en
-                  <div className="segmented segmented--full" role="group" aria-label="Forma de cobro">
-                    <button type="button" aria-pressed={payout === 'cash'} onClick={choose('payout', 'cash')}>
-                      Efectivo USD
-                    </button>
-                    <button type="button" aria-pressed={payout === 'asset'} onClick={choose('payout', 'asset')}>
-                      {asset?.symbol ?? 'El activo'}
-                    </button>
-                    <button type="button" aria-pressed={payout === 'other'} onClick={choose('payout', 'other')}>
-                      Otro activo
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {isIncome && !editing && payout === 'other' && (
-                <div className="field">
-                  Activo recibido
-                  <AssetPicker catalog={assets} selected={payoutAsset} onSelect={selectPayoutAsset} />
-                </div>
-              )}
-
-              {paidInKind ? (
-                <label>
-                  Cantidad recibida
-                  <input type="number" step="any" min="0" value={form.quantity} onChange={update('quantity')} required />
-                </label>
-              ) : (
-                <label>
-                  Monto (USD)
-                  <input type="number" step="any" min="0" value={form.amount} onChange={update('amount')} required />
-                </label>
-              )}
-            </>
+            <AmountField form={form} update={update} />
           )}
 
           {loadingAsset && <p className="modal__hint">Cargando datos del activo…</p>}
           {/* While editing a buy, the holding without it isn't useful information. */}
           {hasAsset && received && !loadingAsset && (!editing || form.type === 'sell') && (
             <p className="modal__hint">
-              {assets.some((item) => item.symbol === received.symbol)
-                ? `Tenés ${formatQuantity(held)} ${received.symbol} disponibles${
-                    inPesos && pesos.ratio > 0 ? ` (${formatQuantity(toLocalUnits(held, pesos.ratio))} ${unitsLabel})` : ''
-                  }.`
-                : `${received.symbol} es nuevo: se va a agregar a tu catálogo de activos.`}
+              {availableHint({
+                symbol: received.symbol,
+                isNew: !assets.some((item) => item.symbol === received.symbol),
+                held,
+                local: inPesos ? { ratio: pesos.ratio, label: unitsLabel } : null,
+              })}
             </p>
           )}
-          {cashHint() && <p className="modal__hint">{cashHint()}</p>}
+          {hint && <p className="modal__hint">{hint}</p>}
           {error && <p className="modal__error">{error}</p>}
 
           <div className="modal__actions">

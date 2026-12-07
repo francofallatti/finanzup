@@ -1,18 +1,11 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { loadCardData, loadCategoryData, loadData } from './services/dataStore.js'
+import { loadBudgetData, loadCardData, loadCategoryData, loadData, loadMovementData } from './services/dataStore.js'
 import { setFinnhubKey } from './services/finnhubQuotes.js'
 import { APP_NAME, SCREENS } from './screens.js'
 import './App.css'
 
 const root = createRoot(document.getElementById('root'))
-
-// A screen that is listed but not built yet.
-const comingSoon = (path, description) => async () => {
-  const { default: ComingSoonApp } = await import('./ComingSoonApp.jsx')
-  const { label } = SCREENS.find((screen) => screen.path === path)
-  return <ComingSoonApp path={path} title={label} description={description} />
-}
 
 // The app has no router: the address picks one of SCREENS. Each is loaded on its own,
 // with its own documents, so none carries the others.
@@ -26,7 +19,14 @@ const LOADERS = {
     setFinnhubKey(settings.finnhubKey)
     return <App initial={data} keyAsked={settings.keyAsked} />
   },
-  '/expenses': comingSoon('/expenses', 'Acá vas a cargar y seguir tus ingresos y gastos de todos los días.'),
+  '/expenses': async () => {
+    const [{ default: ExpensesApp }, data] = await Promise.all([import('./ExpensesApp.jsx'), loadMovementData()])
+    return <ExpensesApp initial={data} />
+  },
+  '/budget': async () => {
+    const [{ default: BudgetApp }, data] = await Promise.all([import('./BudgetApp.jsx'), loadBudgetData()])
+    return <BudgetApp initial={data} />
+  },
   '/categories': async () => {
     const [{ default: CategoriesApp }, data] = await Promise.all([import('./CategoriesApp.jsx'), loadCategoryData()])
     return <CategoriesApp initial={data} />

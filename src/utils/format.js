@@ -77,6 +77,11 @@ export const formatDateTime = (timestamp) => dateTimeFormat.format(timestamp)
 // Formats the day of a 'YYYY-MM-DD[THH:mm]' date as-is; parsing it with Date would shift it to UTC.
 export const formatIsoDate = (isoDate) => isoDate.slice(0, 10).split('-').reverse().join('/')
 
+const longDayFormat = new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })
+
+// 'martes, 3 de noviembre', from '2026-11-03'. Noon keeps it on that day in any time zone.
+export const formatLongDay = (isoDate) => longDayFormat.format(new Date(`${isoDate}T12:00`))
+
 // A transaction's day, plus its time of day when it has one: '28/10/2026 14:30'.
 export const formatTransactionDate = (date) =>
   date.length > 10 ? `${formatIsoDate(date)} ${date.slice(11, 16)}` : formatIsoDate(date)

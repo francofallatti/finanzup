@@ -1,0 +1,66 @@
+// The expense manager (movements.json): what came in and what went out, in pesos. Nothing
+// derived is saved: the totals of a month, what was spent under each category and the days
+// of the list all come from the movements.
+
+const toCents = (amount) => Math.round(amount * 100)
+
+// The movements dated in `month` ('YYYY-MM').
+export const monthMovements = (movements, month) => movements.filter((movement) => movement.date.startsWith(month))
+
+// What came in, what went out and what is left (negative when more went out).
+export function movementTotals(movements) {
+  let income = 0
+  let expense = 0
+  for (const movement of movements) {
+    if (movement.type === 'income') income += toCents(movement.amount)
+    else expense += toCents(movement.amount)
+  }
+  return { income: income / 100, expense: expense / 100, balance: (income - expense) / 100 }
+}
+
+// The movements of one `type` added up by category, the biggest first: `{ category, amount,
+// share }`, with `share` from 0 to 100. A subcategory counts under its main category.
+// Without a category, or with one that no longer exists, they go together as `category: null`.
+export function totalsByCategory(movements, categories, type = 'expense') {
+  const byId = new Map(categories.map((category) => [category.id, category]))
+  const mainOf = (id) => {
+    const category = byId.get(id)
+    return byId.get(category?.parentId) ?? category ?? null
+  }
+
+  const cents = new Map()
+  for (const movement of movements) {
+    if (movement.type !== type) continue
+    const category = mainOf(movement.categoryId)
+    cents.set(category, (cents.get(category) ?? 0) + toCents(movement.amount))
+  }
+  const total = [...cents.values()].reduce((sum, value) => sum + value, 0)
+  return [...cents]
+    .map(([category, value]) => ({ category, amount: value / 100, share: (value / total) * 100 }))
+    .sort((a, b) => b.amount - a.amount)
+}
+
+// One point per day of `month` ('YYYY-MM'), with what came in and what went out in it:
+// `{ date, income, expense }`.
+export function dailySeries(movements, month) {
+  const [year, monthNumber] = month.split('-').map(Number)
+  const days = new Date(year, monthNumber, 0).getDate()
+  return Array.from({ length: days }, (_, index) => {
+    const date = `${month}-${String(index + 1).padStart(2, '0')}`
+    const { income, expense } = movementTotals(movements.filter((movement) => movement.date === date))
+    return { date, income, expense }
+  })
+}
+
+// The movements by day, the newest day first: `{ date, movements, net }`. In a day, the one
+// loaded last goes first. `net` is what came in minus what went out that day.
+export function groupByDay(movements) {
+  const days = new Map()
+  for (const movement of [...movements].reverse()) {
+    if (!days.has(movement.date)) days.set(movement.date, [])
+    days.get(movement.date).push(movement)
+  }
+  return [...days]
+    .sort(([a], [b]) => b.localeCompare(a))
+    .map(([date, list]) => ({ date, movements: list, net: movementTotals(list).balance }))
+}
