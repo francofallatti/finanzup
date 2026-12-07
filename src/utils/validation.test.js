@@ -191,6 +191,12 @@ describe('isValidCardExpense', () => {
     expect(validExpense({ ...expense, installments: 1, date: TODAY })).toBe(true)
   })
 
+  it('accepts a category id, and rejects one that is not text', () => {
+    expect(validExpense({ ...expense, categoryId: 'cat-supermercado' })).toBe(true)
+    expect(validExpense({ ...expense, categoryId: '' })).toBe(false)
+    expect(validExpense({ ...expense, categoryId: 5 })).toBe(false)
+  })
+
   it('rejects a future date, a date with time and one that does not exist', () => {
     expect(validExpense({ ...expense, date: '2026-11-13' })).toBe(false)
     expect(validExpense({ ...expense, date: '2026-11-10T10:00' })).toBe(false)
@@ -229,7 +235,7 @@ describe('isValidCategory', () => {
   it('rejects a missing name, a bad color, an unknown icon or an unknown kind', () => {
     expect(isValidCategory({ ...category, name: '' })).toBe(false)
     expect(isValidCategory({ ...category, color: 'green' })).toBe(false)
-    expect(isValidCategory({ ...category, icon: 'rocket' })).toBe(false)
+    expect(isValidCategory({ ...category, icon: 'not-an-icon' })).toBe(false)
     expect(isValidCategory({ ...category, kind: 'transfer' })).toBe(false)
     expect(isValidCategory({ ...category, id: undefined })).toBe(false)
   })

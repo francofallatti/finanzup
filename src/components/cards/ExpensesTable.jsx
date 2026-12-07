@@ -1,17 +1,20 @@
 import { useState } from 'react'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import ConfirmButton from '../ConfirmButton.jsx'
+import CategoryIcon from '../categories/CategoryIcon.jsx'
 import { dollarKind, expenseStatus } from '../../utils/cards.js'
 import { formatARS, formatIsoDate, formatUSD } from '../../utils/format.js'
 
 // Every expense, the newest first, with where its installments stand `today`
 // (expenseStatus). The tabs narrow it to one card, and the chart with it.
 // `expenses` come already narrowed; `cardFilter` is 'all' or the id of that card.
+// Each expense shows its category when it has one (`categories`: all of them).
 // An expense in dollars shows in dollars, with what it is in pesos at today's dollar of its
 // card on hover (`dollars`: `{ card, official }`, null without a rate).
 export default function ExpensesTable({
   expenses,
   cards,
+  categories,
   today,
   dollars,
   cardFilter,
@@ -23,6 +26,7 @@ export default function ExpensesTable({
 }) {
   const [error, setError] = useState('')
   const cardOf = (expense) => cards.find((card) => card.id === expense.cardId)
+  const categoryOf = (expense) => categories.find((category) => category.id === expense.categoryId)
   // Same day: the one loaded last goes first.
   const rows = expenses
     .map((expense, index) => ({ expense, index, status: expenseStatus(expense, cardOf(expense), today) }))
@@ -83,6 +87,7 @@ export default function ExpensesTable({
             <tr>
               <th>Fecha</th>
               <th>Descripción</th>
+              <th>Categoría</th>
               <th>Tarjeta</th>
               <th>Cuotas</th>
               <th className="num">Cuota</th>
@@ -94,6 +99,7 @@ export default function ExpensesTable({
           <tbody>
             {rows.map(({ expense, status }) => {
               const card = cardOf(expense)
+              const category = categoryOf(expense)
               const inInstallments = expense.installments > 1
               const inDollars = expense.currency === 'USD'
               const money = (amount) => (inDollars ? `US${formatUSD(amount)}` : formatARS(amount))
@@ -107,6 +113,16 @@ export default function ExpensesTable({
                 <tr key={expense.id}>
                   <td>{formatIsoDate(expense.date)}</td>
                   <td>{expense.description}</td>
+                  <td>
+                    {category ? (
+                      <span className="asset-name">
+                        <CategoryIcon icon={category.icon} color={category.color} small />
+                        {category.name}
+                      </span>
+                    ) : (
+                      <span className="muted">—</span>
+                    )}
+                  </td>
                   <td>
                     <span className="asset-name">
                       <span className="card-list__chip" style={{ '--card-color': card?.color }} />
@@ -153,7 +169,7 @@ export default function ExpensesTable({
             })}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={8} className="empty">
+                <td colSpan={9} className="empty">
                   {cards.length === 0
                     ? 'Agregá una tarjeta para empezar a cargar gastos.'
                     : 'Todavía no hay gastos cargados.'}

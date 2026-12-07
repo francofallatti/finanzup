@@ -198,16 +198,28 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
     },
     '/api/card-expenses': {
       file: dataFile('card-expenses.json'),
-      validate: isValidCardExpense,
+      // The category has to exist: a deleted one would leave the expense pointing at nothing.
+      validate: (expense) =>
+        isValidCardExpense(expense) &&
+        (expense.categoryId === undefined ||
+          readJson(dataFile('categories.json')).some((category) => category.id === expense.categoryId)),
       uniqueKey: 'id',
       idKey: 'id',
-      editable: { key: 'id', fields: ['cardId', 'date', 'description', 'amount', 'installments', 'currency'] },
+      editable: {
+        key: 'id',
+        fields: ['cardId', 'date', 'description', 'amount', 'installments', 'currency', 'categoryId'],
+      },
     },
     '/api/categories': {
       file: dataFile('categories.json'),
       validate: isValidCategory,
       uniqueKey: 'id',
       idKey: 'id',
+      // A category with expenses stays: they would be left pointing at nothing.
+      findDeleteError: (ids) => {
+        const used = new Set(readJson(dataFile('card-expenses.json')).map((expense) => expense.categoryId))
+        return ids.some((id) => used.has(id)) ? 'No se puede borrar una categoría que tiene gastos' : null
+      },
       // The kind stays fixed: an expense category can't turn into an income one.
       editable: { key: 'id', fields: ['name', 'color', 'icon'] },
     },

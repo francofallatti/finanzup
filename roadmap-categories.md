@@ -8,13 +8,11 @@ Las categorías son de toda la app: las usa el gestor de gastos (`roadmap-expens
 
 ### 1. Primera versión
 
-- [ ] **Quitar una categoría en uso**: no se puede borrar sin decir a cuál pasan sus gastos, o quedan "Sin categoría".
+- [ ] **Quitar una categoría en uso**: hoy no se puede (la API responde 409). Falta poder borrarla diciendo a cuál pasan sus gastos, o que queden "Sin categoría".
 - [ ] **Sumarlas al backup.**
-- [ ] **Elegir otros íconos.** Hoy hay 30 fijos. Para sumar más hay que tocar dos archivos a la vez: `CATEGORY_ICONS` en `src/utils/categories.js` (el nombre; es lo que acepta el validador y lo que lista el selector) y `CATEGORY_ICON_COMPONENTS` en `src/components/categories/categoryIcons.js` (el ícono de Lucide con ese nombre). Si falta uno, falla `src/utils/categories.test.js`. Idea: que sea más fácil de ampliar, o un buscador de íconos en el formulario.
 
 ### 2. Usarlas en el resto de la app
 
-- [ ] **Categoría en los gastos de las tarjetas** (`card-expenses.json`), opcional, elegida en el formulario del gasto y visible en la tabla.
 - [ ] **Categoría en los movimientos del gestor de gastos**, que nace con ella.
 - [ ] **Cuánto se gastó por categoría**: en esta pantalla, el total del mes de cada una y su variación contra el mes anterior.
 
@@ -32,5 +30,7 @@ Las categorías son de toda la app: las usa el gestor de gastos (`roadmap-expens
 
 - [x] **Documento `categories.json`**: `{ id, name, color, icon, kind }`, con `kind` en `expense` o `income`, su validador (`isValidCategory`), su endpoint (`/api/categories`) y sus tests.
 - [x] **La pantalla**: la lista de categorías, separadas en gastos e ingresos, con agregar, editar (nombre, color e ícono; el tipo queda fijo) y quitar (dos clics). No deja repetir un nombre dentro del mismo tipo.
+- [x] **Categoría en los gastos de las tarjetas** (`categoryId` en `card-expenses.json`), opcional, elegida en el formulario del gasto y visible en la tabla. La API rechaza una categoría que no existe y bloquea borrar una que tiene gastos.
+- [x] **Más íconos, por tema.** 243 íconos (Lucide actualizado a 1.x) en 14 grupos (`ICON_GROUPS`); el formulario muestra el principal de cada uno y "Más íconos" abre la lista completa. Idea pendiente: un buscador.
 - [x] **Categorías de arranque** en una app vacía y en la release (`server/starterCategories.js`): 11 de gastos (supermercado, comida y salidas, servicios, hogar, transporte, salud…) y 3 de ingresos (sueldo, inversiones, otros). Se pueden cambiar o borrar.
 - [x] **La dirección `/categories`**, en el menú lateral, que primero avisaba que no estaba implementada.

@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react'
-import { X } from 'lucide-react'
+import { LayoutGrid, X } from 'lucide-react'
 import ColorPicker from '../ColorPicker.jsx'
 import CategoryIcon from './CategoryIcon.jsx'
+import IconPickerModal from './IconPickerModal.jsx'
 import { CATEGORY_ICON_COMPONENTS } from './categoryIcons.js'
 import { useCloseOnEscape } from '../../hooks/useCloseOnEscape.js'
-import { CATEGORY_ICONS, KIND_LABELS, isNameTaken } from '../../utils/categories.js'
+import { ICON_GROUPS, MAIN_ICONS, KIND_LABELS, isNameTaken } from '../../utils/categories.js'
 import { pickColor } from '../../utils/colors.js'
 
 // Adds a category of `kind`, or edits `editing` (its kind stays). `categories` are all the
@@ -14,13 +15,15 @@ import { pickColor } from '../../utils/colors.js'
 export default function CategoryModal({ editing = null, kind, categories, onSubmit, onClose }) {
   const [form, setForm] = useState(() => ({
     name: editing?.name ?? '',
-    icon: editing?.icon ?? CATEGORY_ICONS[0],
+    icon: editing?.icon ?? 'tag',
     color: editing?.color ?? pickColor(`category-${categories.length}`, categories.map((category) => category.color)),
   }))
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [pickingIcon, setPickingIcon] = useState(false)
   const pressedBackdrop = useRef(false)
-  useCloseOnEscape(onClose)
+  // While the whole list is open it takes the form's place; Escape only goes back to the form.
+  useCloseOnEscape(pickingIcon ? () => setPickingIcon(false) : onClose)
 
   const submit = async (event) => {
     event.preventDefault()
@@ -39,6 +42,22 @@ export default function CategoryModal({ editing = null, kind, categories, onSubm
       setSaving(false)
     }
   }
+
+  if (pickingIcon) {
+    return (
+      <IconPickerModal
+        selected={form.icon}
+        onSelect={(icon) => {
+          setForm((prev) => ({ ...prev, icon }))
+          setPickingIcon(false)
+        }}
+        onClose={() => setPickingIcon(false)}
+      />
+    )
+  }
+
+  // The main icon of each group, plus the chosen one when it came from the whole list.
+  const shownIcons = MAIN_ICONS.includes(form.icon) ? MAIN_ICONS : [form.icon, ...MAIN_ICONS]
 
   return (
     <div
@@ -73,14 +92,16 @@ export default function CategoryModal({ editing = null, kind, categories, onSubm
           <div className="field">
             Ícono
             <div className="icon-picker" role="group" aria-label="Íconos">
-              {CATEGORY_ICONS.map((icon) => {
+              {shownIcons.map((icon) => {
                 const Icon = CATEGORY_ICON_COMPONENTS[icon]
+                const group = ICON_GROUPS.find((candidate) => candidate.icons[0] === icon)
                 return (
                   <button
                     key={icon}
                     type="button"
                     className="icon-picker__option"
-                    aria-label={icon}
+                    title={group?.label ?? icon}
+                    aria-label={group?.label ?? icon}
                     aria-pressed={icon === form.icon}
                     onClick={() => setForm((prev) => ({ ...prev, icon }))}
                   >
@@ -88,6 +109,15 @@ export default function CategoryModal({ editing = null, kind, categories, onSubm
                   </button>
                 )
               })}
+              <button
+                type="button"
+                className="icon-picker__option icon-picker__more"
+                title="Más íconos"
+                aria-label="Más íconos"
+                onClick={() => setPickingIcon(true)}
+              >
+                <LayoutGrid size={18} />
+              </button>
             </div>
           </div>
 

@@ -167,7 +167,7 @@ const MAX_INSTALLMENTS = 120
 
 // An expense made with a card (card-expenses.json): the whole `amount`, in pesos or in
 // dollars with `currency: 'USD'`, paid in `installments` monthly ones (1 is a single
-// payment). Dated by day, never in the future.
+// payment). Dated by day, never in the future. `categoryId` (optional) is its category.
 export const isValidCardExpense = (expense, today = localDay()) =>
   isText(expense.id) &&
   isText(expense.cardId) &&
@@ -179,7 +179,9 @@ export const isValidCardExpense = (expense, today = localDay()) =>
   Number.isInteger(expense.installments) &&
   expense.installments >= 1 &&
   expense.installments <= MAX_INSTALLMENTS &&
-  isOptional(expense.currency, (currency) => currency === 'USD')
+  isOptional(expense.currency, (currency) => currency === 'USD') &&
+  // The category it belongs to (categories.json); the API checks that it exists.
+  isOptional(expense.categoryId, isText)
 
 // A category (categories.json): `kind` says whether it is for expenses or for income, and
 // `icon` is one of CATEGORY_ICONS.

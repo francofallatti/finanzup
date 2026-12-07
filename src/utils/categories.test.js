@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { STARTER_CATEGORIES } from '../../server/starterCategories.js'
 import { CATEGORY_ICON_COMPONENTS } from '../components/categories/categoryIcons.js'
-import { CATEGORY_ICONS, categoriesOfKind, isNameTaken } from './categories.js'
+import { CATEGORY_ICONS, ICON_GROUPS, MAIN_ICONS, categoriesOfKind, isNameTaken } from './categories.js'
 import { isValidCategory } from './validation.js'
 
 const list = [
@@ -12,6 +12,13 @@ const list = [
 describe('categories', () => {
   it('has a component for every icon the validator accepts, and no more', () => {
     expect(Object.keys(CATEGORY_ICON_COMPONENTS).sort()).toEqual([...CATEGORY_ICONS].sort())
+  })
+
+  it('groups the icons: every group has a main icon, no group is empty or repeated, no icon twice in one', () => {
+    expect(ICON_GROUPS.every((group) => group.icons.length > 0)).toBe(true)
+    expect(new Set(ICON_GROUPS.map((group) => group.key)).size).toBe(ICON_GROUPS.length)
+    expect(ICON_GROUPS.every((group) => new Set(group.icons).size === group.icons.length)).toBe(true)
+    expect(MAIN_ICONS).toEqual(ICON_GROUPS.map((group) => group.icons[0]))
   })
 
   it('splits the list by kind', () => {

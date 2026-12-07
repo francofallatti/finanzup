@@ -1992,3 +1992,25 @@ tbody tr:hover {
   color: var(--accent);
   border-color: var(--accent);
 }
+
+.icon-picker__more {
+  border-style: dashed;
+}
+
+.icon-group {
+  margin-top: 14px;
+}
+
+.icon-group__title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.category-icon--small {
+  width: 22px;
+  height: 22px;
+}

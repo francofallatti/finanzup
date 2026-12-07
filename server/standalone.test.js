@@ -140,7 +140,7 @@ describe('standalone server', () => {
 
     expect((await send('/api/categories', 'POST', category)).status).toBe(201)
     expect((await send('/api/categories', 'POST', category)).status).toBe(409)
-    expect((await send('/api/categories', 'POST', { ...category, id: 'k2', icon: 'rocket' })).status).toBe(400)
+    expect((await send('/api/categories', 'POST', { ...category, id: 'k2', icon: 'not-an-icon' })).status).toBe(400)
     expect((await send('/api/categories', 'PATCH', { id: 'k1', changes: { name: 'Súper', icon: 'utensils' } })).status).toBe(200)
     expect((await send('/api/categories', 'PATCH', { id: 'k1', changes: { kind: 'income' } })).status).toBe(400)
     expect((await send('/api/categories', 'PATCH', { id: 'k1', changes: { color: 'rojo' } })).status).toBe(400)
@@ -148,6 +148,23 @@ describe('standalone server', () => {
 
     expect((await send('/api/categories', 'DELETE', { ids: ['k1'] })).status).toBe(200)
     expect(await get('/api/categories')).toEqual(STARTER_CATEGORIES)
+  })
+
+  it('files an expense under an existing category, which then can not be deleted', async () => {
+    const card = { id: 'c1', name: 'Visa', limit: 1000, color: '#60a5fa' }
+    const expense = { id: 'e1', cardId: 'c1', date: '2026-01-06', description: 'Super', amount: 300, installments: 1 }
+    const [{ id: categoryId }, { id: other }] = STARTER_CATEGORIES
+    await send('/api/cards', 'POST', card)
+
+    expect((await send('/api/card-expenses', 'POST', { ...expense, categoryId: 'nope' })).status).toBe(400)
+    expect((await send('/api/card-expenses', 'POST', { ...expense, categoryId })).status).toBe(201)
+    expect((await send('/api/card-expenses', 'PATCH', { id: 'e1', changes: { categoryId: 'nope' } })).status).toBe(400)
+    expect((await send('/api/card-expenses', 'PATCH', { id: 'e1', changes: { categoryId: other } })).status).toBe(200)
+
+    expect((await send('/api/categories', 'DELETE', { ids: [other] })).status).toBe(409)
+    expect((await send('/api/card-expenses', 'PATCH', { id: 'e1', changes: { categoryId: null } })).status).toBe(200)
+    expect(await get('/api/card-expenses')).toEqual([expense])
+    expect((await send('/api/categories', 'DELETE', { ids: [other] })).status).toBe(200)
   })
 
   it('keeps credit cards and their expenses, but does not delete a card that has expenses', async () => {

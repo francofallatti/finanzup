@@ -57,7 +57,7 @@ const cards = [
   },
 ]
 const expenses = [
-  { id: 'e1', cardId: 'c1', date: '2026-10-15', description: 'Super', amount: 1200.5, installments: 1 },
+  { id: 'e1', cardId: 'c1', date: '2026-10-15', description: 'Super', amount: 1200.5, installments: 1, categoryId: 'cat-supermercado' },
   { id: 'e2', cardId: 'c2', date: '2026-10-20', description: 'Pasajes, ida y vuelta', amount: 300, installments: 6, currency: 'USD' },
 ]
 const cardData = { cards, expenses }

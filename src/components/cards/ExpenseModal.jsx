@@ -8,13 +8,15 @@ const MAX_INSTALLMENTS = 120
 
 // Adds an expense, or edits `editing`. `onSubmit` gets the whole expense and throws with
 // the reason when it can't be saved. A new one starts on `initialCardId`, dated `today`.
-export default function ExpenseModal({ cards, initialCardId, editing = null, today, onSubmit, onClose }) {
+// `categories` are the ones for expenses it can be filed under (optional).
+export default function ExpenseModal({ cards, categories, initialCardId, editing = null, today, onSubmit, onClose }) {
   const [form, setForm] = useState(() => ({
     cardId: editing?.cardId ?? initialCardId,
     date: editing?.date ?? today,
     description: editing?.description ?? '',
     amount: editing ? String(editing.amount) : '',
     currency: editing?.currency ?? 'ARS',
+    categoryId: editing?.categoryId ?? '',
     installments: String(editing?.installments ?? 1),
   }))
   const [error, setError] = useState('')
@@ -55,6 +57,7 @@ export default function ExpenseModal({ cards, initialCardId, editing = null, tod
         amount: Math.round(amount * 100) / 100,
         installments,
         ...(form.currency === 'USD' && { currency: 'USD' }),
+        ...(form.categoryId && { categoryId: form.categoryId }),
       })
     } catch (saveError) {
       setError(saveError.message)
@@ -106,6 +109,22 @@ export default function ExpenseModal({ cards, initialCardId, editing = null, tod
               placeholder="Supermercado, nafta, pasajes…"
               autoFocus
             />
+          </label>
+
+          <label>
+            Categoría (opcional)
+            <select value={form.categoryId} onChange={update('categoryId')}>
+              <option value="">Sin categoría</option>
+              {categories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+              {/* One that is no longer in the list stays selectable, not silently dropped. */}
+              {form.categoryId && !categories.some((category) => category.id === form.categoryId) && (
+                <option value={form.categoryId}>Categoría borrada</option>
+              )}
+            </select>
           </label>
 
           <div className="modal__row">

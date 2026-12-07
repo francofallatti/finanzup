@@ -38,6 +38,9 @@ const NO_KINDS = []
 export default function CreditCardsApp({ initial }) {
   const [cards, setCards] = useState(initial.cards)
   const [expenses, setExpenses] = useState(initial.expenses)
+  // The categories are edited in their own screen; here they are only read.
+  const { categories } = initial
+  const expenseCategories = useMemo(() => categories.filter((category) => category.kind === 'expense'), [categories])
   // 'all', or the id of the card the chart and the table are narrowed to.
   const [cardFilter, setCardFilter] = useState('all')
   // null when closed; `card` or `expense` is the one being edited.
@@ -149,7 +152,11 @@ export default function CreditCardsApp({ initial }) {
     if (expenseModal.expense) {
       const { id, ...fields } = expense
       // Back in pesos, the currency is removed from the expense.
-      await updateItem('/api/card-expenses', id, { ...fields, currency: fields.currency ?? null })
+      await updateItem('/api/card-expenses', id, {
+        ...fields,
+        currency: fields.currency ?? null,
+        categoryId: fields.categoryId ?? null,
+      })
       setExpenses((prev) => prev.map((item) => (item.id === id ? expense : item)))
     } else {
       await saveItem('/api/card-expenses', expense)
@@ -266,6 +273,7 @@ export default function CreditCardsApp({ initial }) {
       <ExpensesTable
         expenses={shownExpenses}
         cards={cards}
+        categories={categories}
         today={today}
         dollars={dollars}
         cardFilter={selectedCard?.id ?? 'all'}
@@ -314,6 +322,7 @@ export default function CreditCardsApp({ initial }) {
       {expenseModal && (
         <ExpenseModal
           cards={cards}
+          categories={expenseCategories}
           initialCardId={selectedCard?.id ?? cards[0]?.id}
           editing={expenseModal.expense}
           today={today}
