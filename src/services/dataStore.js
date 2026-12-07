@@ -43,6 +43,9 @@ export const saveItem = (route, item) => request(route, 'POST', item)
 // `options` go along with the ids (`moveTo`, when deleting a category that has expenses).
 export const deleteItems = (route, ids, options) => request(route, 'DELETE', { ids, ...options })
 
+// Saves the items in the order of `ids` (all of them).
+export const reorderItems = (route, ids) => request(route, 'PUT', { ids })
+
 export const updateItem = (route, id, changes) => request(route, 'PATCH', { id, changes })
 
 // Replaces the data of one kind with a backup of it: `{ assets, transactions }`,

@@ -1962,6 +1962,39 @@ tbody tr:hover {
   color: var(--text);
 }
 
+.categories__sort {
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+.categories__sort[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+/* A list being put in order: each row is dragged to its place. */
+.categories__item.is-sortable {
+  cursor: grab;
+  user-select: none;
+}
+
+.categories__item.is-dragging {
+  opacity: 0.4;
+}
+
+.categories__item.is-drop-before {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.categories__item.is-drop-after {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.categories__grip {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
 .categories__count {
   flex-shrink: 0;
   color: var(--muted);

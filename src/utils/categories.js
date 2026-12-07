@@ -362,6 +362,24 @@ export function categoryTree(categories) {
     .flatMap((category) => [category, ...subcategoriesOf(categories, category.id)])
 }
 
+// The categories with `id` moved right before `targetId` (or right `after` it). Both have
+// to be siblings: of the same kind and under the same parent. Only the siblings change
+// places, in the slots they had; the order they are saved in is the order they are listed
+// in. The same list when it is not a move (not siblings, or already there).
+export function placeCategory(categories, id, targetId, after = false) {
+  const category = categories.find((candidate) => candidate.id === id)
+  const target = categories.find((candidate) => candidate.id === targetId)
+  const isSibling = (candidate) => candidate.kind === category.kind && candidate.parentId === category.parentId
+  if (!category || !target || target === category || !isSibling(target)) return categories
+
+  const siblings = categories.filter(isSibling)
+  const placed = siblings.filter((candidate) => candidate !== category)
+  placed.splice(placed.indexOf(target) + (after ? 1 : 0), 0, category)
+  if (placed.every((candidate, index) => candidate === siblings[index])) return categories
+  let next = 0
+  return categories.map((candidate) => (isSibling(candidate) ? placed[next++] : candidate))
+}
+
 // "Servicios › Luz" for a subcategory; the name alone for a main one.
 export function categoryLabel(category, categories) {
   const parent = categories.find((candidate) => candidate.id === category.parentId)

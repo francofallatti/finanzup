@@ -1,6 +1,18 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ASSET_COLORS } from '../utils/colors.js'
 
+// The last color picked with the native picker ("Otro color"), kept in the browser: it is
+// offered again next to the palette, and the picker opens on it.
+const CUSTOM_KEY = 'last-custom-color'
+const savedCustom = () => {
+  try {
+    const color = localStorage.getItem(CUSTOM_KEY)
+    return /^#[0-9a-f]{6}$/i.test(color) ? color : null
+  } catch {
+    return null
+  }
+}
+
 // Gap kept between the menu and the right edge of the window.
 const EDGE_MARGIN = 16
 
@@ -13,6 +25,7 @@ export default function ColorPicker({ value, onChange, inline = false }) {
   const menuRef = useRef(null)
   const inputRef = useRef(null)
   const isCustom = !ASSET_COLORS.includes(value)
+  const [lastCustom, setLastCustom] = useState(savedCustom)
 
   const choose = (color) => {
     setOpen(false)
@@ -51,7 +64,17 @@ export default function ColorPicker({ value, onChange, inline = false }) {
   useEffect(() => {
     const input = inputRef.current
     if (!input) return
-    const commit = () => choose(input.value)
+    const commit = () => {
+      if (!ASSET_COLORS.includes(input.value)) {
+        setLastCustom(input.value)
+        try {
+          localStorage.setItem(CUSTOM_KEY, input.value)
+        } catch {
+          // Without storage it is only remembered until the page reloads.
+        }
+      }
+      choose(input.value)
+    }
     input.addEventListener('change', commit)
     return () => input.removeEventListener('change', commit)
   })
@@ -72,8 +95,24 @@ export default function ColorPicker({ value, onChange, inline = false }) {
 
       {isCustom && <span className="color-picker__swatch is-selected" style={{ background: value }} title={value} />}
 
+      {lastCustom && lastCustom !== value && (
+        <button
+          type="button"
+          className="color-picker__swatch"
+          style={{ background: lastCustom }}
+          title="El último color que elegiste"
+          aria-label={`El último color que elegiste (${lastCustom})`}
+          onClick={() => choose(lastCustom)}
+        />
+      )}
+
       <label className="color-picker__swatch color-picker__custom" title="Otro color">
-        <input ref={inputRef} type="color" defaultValue={value} aria-label="Elegir otro color" />
+        <input
+          ref={inputRef}
+          type="color"
+          defaultValue={isCustom ? value : (lastCustom ?? value)}
+          aria-label="Elegir otro color"
+        />
       </label>
     </>
   )

@@ -1,13 +1,20 @@
 import { useCallback, useMemo, useState } from 'react'
-import { ChevronDown, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, GripHorizontal, Pencil, Plus, Trash2 } from 'lucide-react'
 import AppMenu, { MenuButton, useAppMenu } from './components/AppMenu.jsx'
 import BackupModal from './components/BackupModal.jsx'
 import ConfirmButton from './components/ConfirmButton.jsx'
 import CategoryIcon from './components/categories/CategoryIcon.jsx'
 import CategoryModal from './components/categories/CategoryModal.jsx'
 import DeleteCategoryModal from './components/categories/DeleteCategoryModal.jsx'
-import { deleteItems, restoreBackup, saveItem, updateItem } from './services/dataStore.js'
-import { CATEGORY_KINDS, KIND_LABELS, categoriesOfKind, categoryTree, subcategoriesOf } from './utils/categories.js'
+import { deleteItems, reorderItems, restoreBackup, saveItem, updateItem } from './services/dataStore.js'
+import {
+  CATEGORY_KINDS,
+  KIND_LABELS,
+  categoriesOfKind,
+  categoryTree,
+  placeCategory,
+  subcategoriesOf,
+} from './utils/categories.js'
 
 // The categories screen (/categories): the categories of the whole app, apart into the ones
 // for expenses and the ones for income. It keeps its own document (categories.json); the
@@ -30,6 +37,10 @@ export default function CategoriesApp({ initial }) {
       else next.add(id)
       return next
     })
+  // The kind whose list is being put in order: its rows are dragged instead of showing their buttons.
+  const [sorting, setSorting] = useState(null)
+  // The row being dragged (`id`) and where it would land: on the row `over`, `after` it or before.
+  const [drag, setDrag] = useState(null)
   // The category in use that is being removed, while it asks where its expenses go.
   const [removing, setRemoving] = useState(null)
   const [backupOpen, setBackupOpen] = useState(false)
@@ -64,6 +75,45 @@ export default function CategoriesApp({ initial }) {
       setCategories((prev) => prev.filter((category) => category.id !== id))
     } catch (deleteError) {
       setError(deleteError.message)
+    }
+  }
+
+  // Where the dragged category would land if dropped on `row`: next to which sibling
+  // (`target`) and on which side, or null when it can't go there. A subcategory moves among
+  // the ones of its category; a main one, among the main ones of its kind, and dropped on a
+  // subcategory of another it goes after that whole category.
+  const landingOn = (row, event) => {
+    const dragged = drag && categories.find((category) => category.id === drag.id)
+    if (!dragged || row.id === dragged.id || row.kind !== dragged.kind) return null
+    const { top, height } = event.currentTarget.getBoundingClientRect()
+    if (row.parentId === dragged.parentId) return { target: row.id, after: event.clientY > top + height / 2 }
+    if (dragged.parentId || row.parentId === dragged.id) return null
+    return { target: row.parentId, after: true }
+  }
+
+  const dragOver = (row) => (event) => {
+    const landing = landingOn(row, event)
+    if (!landing) return
+    // Without this the browser doesn't let it be dropped here.
+    event.preventDefault()
+    setDrag((prev) => (prev.over === row.id && prev.after === landing.after ? prev : { ...prev, over: row.id, after: landing.after }))
+  }
+
+  // Saves the new order. The list changes at once and goes back if it can't be saved.
+  const drop = (row) => async (event) => {
+    const landing = landingOn(row, event)
+    setDrag(null)
+    if (!landing) return
+    event.preventDefault()
+    const next = placeCategory(categories, drag.id, landing.target, landing.after)
+    if (next === categories) return
+    setError('')
+    setCategories(next)
+    try {
+      await reorderItems('/api/categories', next.map((category) => category.id))
+    } catch (moveError) {
+      setCategories(categories)
+      setError(moveError.message)
     }
   }
 
@@ -116,20 +166,38 @@ export default function CategoriesApp({ initial }) {
       <section className="categories">
         {CATEGORY_KINDS.map((kind) => {
           const ofKind = categoriesOfKind(categories, kind)
+          const isSorting = sorting === kind
+          // While putting them in order, every subcategory is in sight.
           const list = categoryTree(ofKind).filter(
-            (category) => !ofKind.some((parent) => parent.id === category.parentId) || expanded.has(category.parentId),
+            (category) =>
+              isSorting || !ofKind.some((parent) => parent.id === category.parentId) || expanded.has(category.parentId),
           )
           return (
             <div key={kind} className="categories__group">
               <div className="assets__toolbar">
                 <h3>{KIND_LABELS[kind]}</h3>
-                <button
-                  type="button"
-                  className="add-button add-button--small"
-                  onClick={() => setModal({ kind, category: null })}
-                >
-                  <Plus size={14} /> Agregar
-                </button>
+                <div className="assets__actions">
+                  {ofKind.length > 1 && (
+                    <button
+                      type="button"
+                      className="ghost-button categories__sort"
+                      aria-pressed={isSorting}
+                      onClick={() => {
+                        setDrag(null)
+                        setSorting(isSorting ? null : kind)
+                      }}
+                    >
+                      {isSorting ? 'Listo' : 'Ordenar'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="add-button add-button--small"
+                    onClick={() => setModal({ kind, category: null })}
+                  >
+                    <Plus size={14} /> Agregar
+                  </button>
+                </div>
               </div>
 
               {list.length === 0 ? (
@@ -143,15 +211,29 @@ export default function CategoriesApp({ initial }) {
                     const subcategories = subcategoriesOf(ofKind, category.id)
                     const inSubcategories = subcategories.reduce((sum, sub) => sum + (usage.get(sub.id) ?? 0), 0)
                     const count = own + inSubcategories
-                    const open = expanded.has(category.id)
+                    const open = isSorting || expanded.has(category.id)
+                    const landing = drag?.over === category.id ? (drag.after ? ' is-drop-after' : ' is-drop-before') : ''
                     return (
                       <li
                         key={category.id}
-                        className={`categories__item${category.parentId ? ' categories__item--sub' : ''}`}
+                        className={`categories__item${category.parentId ? ' categories__item--sub' : ''}${
+                          isSorting ? ' is-sortable' : ''
+                        }${drag?.id === category.id ? ' is-dragging' : ''}${landing}`}
+                        draggable={isSorting}
+                        onDragStart={(event) => {
+                          // Firefox only starts a drag that carries something.
+                          event.dataTransfer.setData('text/plain', category.id)
+                          event.dataTransfer.effectAllowed = 'move'
+                          setDrag({ id: category.id, over: null, after: false })
+                        }}
+                        onDragOver={isSorting ? dragOver(category) : undefined}
+                        onDrop={isSorting ? drop(category) : undefined}
+                        onDragEnd={() => setDrag(null)}
                       >
+                        {isSorting && <GripHorizontal size={16} className="categories__grip" aria-hidden="true" />}
                         <CategoryIcon icon={category.icon} color={category.color} />
                         <span className="categories__name">{category.name}</span>
-                        {subcategories.length > 0 && (
+                        {subcategories.length > 0 && !isSorting && (
                           <button
                             type="button"
                             className="categories__toggle"
@@ -172,44 +254,48 @@ export default function CategoriesApp({ initial }) {
                             {count} {count === 1 ? 'gasto' : 'gastos'}
                           </span>
                         )}
-                        {!category.parentId && (
-                          <button
-                            type="button"
-                            className="order__delete order__edit"
-                            title="Agregar subcategoría"
-                            aria-label={`Agregar subcategoría a ${category.name}`}
-                            onClick={() => setModal({ kind, category: null, parentId: category.id })}
-                          >
-                            <Plus size={16} />
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          className="order__delete order__edit"
-                          aria-label={`Editar ${category.name}`}
-                          onClick={() => setModal({ kind, category })}
-                        >
-                          <Pencil size={16} />
-                        </button>
-                        {own > 0 ? (
-                          // One in use asks first where its expenses go.
-                          <button
-                            type="button"
-                            className="order__delete"
-                            aria-label={`Quitar ${category.name}`}
-                            onClick={() => setRemoving(category)}
-                          >
-                            <Trash2 size={16} />
-                          </button>
-                        ) : (
-                          <ConfirmButton
-                            className="order__delete"
-                            ariaLabel={`Quitar ${category.name}`}
-                            confirmLabel="¿Quitar?"
-                            onConfirm={() => remove(category.id)}
-                          >
-                            <Trash2 size={16} />
-                          </ConfirmButton>
+                        {isSorting ? null : (
+                          <>
+                            {!category.parentId && (
+                              <button
+                                type="button"
+                                className="order__delete order__edit"
+                                title="Agregar subcategoría"
+                                aria-label={`Agregar subcategoría a ${category.name}`}
+                                onClick={() => setModal({ kind, category: null, parentId: category.id })}
+                              >
+                                <Plus size={16} />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              className="order__delete order__edit"
+                              aria-label={`Editar ${category.name}`}
+                              onClick={() => setModal({ kind, category })}
+                            >
+                              <Pencil size={16} />
+                            </button>
+                            {own > 0 ? (
+                              // One in use asks first where its expenses go.
+                              <button
+                                type="button"
+                                className="order__delete"
+                                aria-label={`Quitar ${category.name}`}
+                                onClick={() => setRemoving(category)}
+                              >
+                                <Trash2 size={16} />
+                              </button>
+                            ) : (
+                              <ConfirmButton
+                                className="order__delete"
+                                ariaLabel={`Quitar ${category.name}`}
+                                confirmLabel="¿Quitar?"
+                                onConfirm={() => remove(category.id)}
+                              >
+                                <Trash2 size={16} />
+                              </ConfirmButton>
+                            )}
+                          </>
                         )}
                       </li>
                     )

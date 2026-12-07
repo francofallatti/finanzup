@@ -215,6 +215,21 @@ describe('standalone server', () => {
     expect((await send('/api/categories', 'DELETE', { ids: [parent.id] })).status).toBe(200)
   })
 
+  it('saves the categories in a new order, only when it names each of them once', async () => {
+    const ids = STARTER_CATEGORIES.map((category) => category.id)
+    const reversed = [...ids].reverse()
+
+    expect((await send('/api/categories', 'PUT', { ids: ids.slice(1) })).status).toBe(400)
+    expect((await send('/api/categories', 'PUT', { ids: [ids[0], ...ids.slice(0, -1)] })).status).toBe(400)
+    expect((await send('/api/categories', 'PUT', { ids: [...ids.slice(1), 'nope'] })).status).toBe(400)
+    expect(await get('/api/categories')).toEqual(STARTER_CATEGORIES)
+
+    expect((await send('/api/categories', 'PUT', { ids: reversed })).status).toBe(200)
+    expect(await get('/api/categories')).toEqual([...STARTER_CATEGORIES].reverse())
+    // Only the categories can be reordered.
+    expect((await send('/api/cards', 'PUT', { ids: [] })).status).toBe(404)
+  })
+
   it('restores a backup of the categories without touching the rest', async () => {
     const category = { id: 'k1', name: 'Supermercado', color: '#4ade80', icon: 'shopping-cart', kind: 'expense' }
     const before = await get('/api/assets')

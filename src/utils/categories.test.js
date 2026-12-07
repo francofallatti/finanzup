@@ -10,6 +10,7 @@ import {
   categoryTree,
   findParentError,
   isNameTaken,
+  placeCategory,
 } from './categories.js'
 
 describe('subcategories', () => {
@@ -24,6 +25,34 @@ describe('subcategories', () => {
     expect(categoryTree(all).map((category) => category.id)).toEqual(['s', 'p', 'g', 'h', 'w'])
     // One whose parent is missing is listed as a main one.
     expect(categoryTree([power, home]).map((category) => category.id)).toEqual(['p', 'h'])
+  })
+
+  it('places a category before or after a sibling, and a subcategory among the ones of its category', () => {
+    const ids = (list) => list.map((category) => category.id)
+    // Main ones of expenses: s, h. Subcategories of s: p, g.
+    expect(ids(placeCategory(all, 'h', 's'))).toEqual(['h', 'p', 's', 'g', 'w'])
+    expect(ids(placeCategory(all, 's', 'h', true))).toEqual(['h', 'p', 's', 'g', 'w'])
+    expect(ids(placeCategory(all, 'g', 'p'))).toEqual(['s', 'g', 'h', 'p', 'w'])
+    expect(ids(categoryTree(placeCategory(all, 'g', 'p')))).toEqual(['s', 'g', 'p', 'h', 'w'])
+  })
+
+  it('moves a category several places at once', () => {
+    const list = ['a', 'b', 'c', 'd'].map((id) => ({ id, name: id, kind: 'expense' }))
+    const ids = (moved) => moved.map((category) => category.id).join('')
+    expect(ids(placeCategory(list, 'a', 'd', true))).toBe('bcda')
+    expect(ids(placeCategory(list, 'a', 'd'))).toBe('bcad')
+    expect(ids(placeCategory(list, 'd', 'a'))).toBe('dabc')
+    expect(ids(placeCategory(list, 'c', 'a', true))).toBe('acbd')
+  })
+
+  it('leaves the list as it is when it is not a move', () => {
+    // Already there, onto itself, of another kind, under another parent, or not a category.
+    expect(placeCategory(all, 's', 'h')).toBe(all)
+    expect(placeCategory(all, 'g', 'p', true)).toBe(all)
+    expect(placeCategory(all, 's', 's')).toBe(all)
+    expect(placeCategory(all, 's', 'w')).toBe(all)
+    expect(placeCategory(all, 'g', 'h')).toBe(all)
+    expect(placeCategory(all, 'g', 'nope')).toBe(all)
   })
 
   it('names a subcategory with its category', () => {

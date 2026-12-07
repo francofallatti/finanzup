@@ -28,6 +28,7 @@ Las categorías son de toda la app: las usa el gestor de gastos (`roadmap-expens
 - [x] **Más íconos, por tema.** 244 íconos (Lucide actualizado a 1.x) en 14 grupos (`ICON_GROUPS`); el formulario muestra el principal de cada uno y "Más íconos" abre la lista completa. Idea pendiente: un buscador.
 - [x] **Categorías de arranque** en una app vacía y en la release (`server/starterCategories.js`): 11 de gastos (supermercado, comida y salidas, servicios, hogar, transporte, salud…) y 3 de ingresos (sueldo, inversiones, otros). Se pueden cambiar o borrar.
 - [x] **Quitar una categoría en uso**: el tacho pregunta a qué categoría del mismo tipo pasan sus gastos, o los deja "Sin categoría". Cada fila dice cuántos gastos tiene.
+- [x] **Ordenar las categorías y las subcategorías**: "Ordenar" en cada lista deja arrastrar cada una hasta su lugar; el orden se guarda y lo siguen el selector de categoría y el presupuesto.
 - [x] **Backup propio** (`categories-backup-YYYY-MM-DD.csv`), con el botón "Backup" del encabezado. Al restaurar avisa cuántos gastos quedan sin categoría.
 - [x] **La dirección `/categories`**, en el menú lateral, que primero avisaba que no estaba implementada.
 

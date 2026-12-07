@@ -112,8 +112,21 @@ function updateItem({ file, validate, editable }, { id, changes }, res) {
   sendJson(res, 200, updated)
 }
 
-// DELETE and PATCH only exist on the stores that enable them.
+// Saves the items in the order of `ids`, which has to name each of them once.
+function reorderItems({ file, idKey }, { ids }, res) {
+  const items = readJson(file)
+  const byId = new Map(items.map((item) => [item[idKey], item]))
+  const complete = Array.isArray(ids) && ids.length === items.length && new Set(ids).size === ids.length
+  if (!complete || !ids.every((id) => byId.has(id))) {
+    return sendJson(res, 400, { error: 'El orden tiene que nombrar cada registro una vez' })
+  }
+  writeJson(file, ids.map((id) => byId.get(id)))
+  sendJson(res, 200, { reordered: ids.length })
+}
+
+// DELETE, PATCH and PUT only exist on the stores that enable them.
 const writerFor = (store, method) => {
+  if (method === 'PUT' && store.sortable) return reorderItems
   if (method === 'POST') return appendItem
   if (method === 'DELETE' && store.idKey) return removeItems
   if (method === 'PATCH' && store.editable) return updateItem
@@ -158,6 +171,7 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
   // `idKey` enables DELETE with a `{ ids }` body to remove items. `findDeleteError` (optional)
   // gets the ids and the request, and returns why they can't be removed, if they can't.
   // `beforeDelete` (optional) fixes what points at them before they go.
+  // `sortable` enables PUT with an `{ ids }` body: every id, in the order to save the items in.
   // `editable` enables PATCH with an `{ id, changes }` body: it merges `changes` into the
   // item whose `key` field equals `id`. Only the listed `fields` can change; `null` removes one.
   const stores = {
@@ -223,6 +237,8 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
       idKey: 'id',
       // A category with expenses stays, unless the request says where they go (`moveTo`):
       // the id of another category of the same kind, or null to leave them without one.
+      // The order they are saved in is the order the lists show them in.
+      sortable: true,
       // One with subcategories stays too: they are removed or moved first.
       findDeleteError: (ids, { moveTo }) => {
         const categories = readJson(dataFile('categories.json'))
