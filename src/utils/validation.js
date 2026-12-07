@@ -184,10 +184,11 @@ export const isValidCardExpense = (expense, today = localDay()) =>
   isOptional(expense.categoryId, isText)
 
 // A category (categories.json): `kind` says whether it is for expenses or for income, and
-// `icon` is one of CATEGORY_ICONS.
+// `icon` is one of CATEGORY_ICONS. A subcategory has `parentId`; the API checks that it fits.
 export const isValidCategory = (category) =>
   isText(category.id) &&
   isText(category.name) &&
   HEX_COLOR.test(category.color) &&
   CATEGORY_ICONS.includes(category.icon) &&
-  CATEGORY_KINDS.includes(category.kind)
+  CATEGORY_KINDS.includes(category.kind) &&
+  isOptional(category.parentId, isText)

@@ -195,6 +195,26 @@ describe('standalone server', () => {
     expect((await get('/api/categories')).map((category) => category.id)).not.toContain(second.id)
   })
 
+  it('keeps subcategories under a main category of their kind, which then can not be deleted', async () => {
+    const [parent, other] = STARTER_CATEGORIES.filter((category) => category.kind === 'expense')
+    const income = STARTER_CATEGORIES.find((category) => category.kind === 'income')
+    const sub = { id: 'k1', name: 'Luz', color: '#facc15', icon: 'zap', kind: 'expense', parentId: parent.id }
+    const patch = (id, changes) => send('/api/categories', 'PATCH', { id, changes })
+
+    expect((await send('/api/categories', 'POST', { ...sub, parentId: 'nope' })).status).toBe(400)
+    expect((await send('/api/categories', 'POST', { ...sub, parentId: income.id })).status).toBe(400)
+    expect((await send('/api/categories', 'POST', sub)).status).toBe(201)
+    // One level only, both ways.
+    expect((await send('/api/categories', 'POST', { ...sub, id: 'k2', parentId: 'k1' })).status).toBe(400)
+    expect((await patch(parent.id, { parentId: other.id })).status).toBe(400)
+
+    expect((await send('/api/categories', 'DELETE', { ids: [parent.id] })).status).toBe(409)
+    expect((await patch('k1', { parentId: other.id })).status).toBe(200)
+    expect((await patch('k1', { parentId: null })).status).toBe(200)
+    expect((await get('/api/categories')).at(-1)).toEqual({ ...sub, parentId: undefined })
+    expect((await send('/api/categories', 'DELETE', { ids: [parent.id] })).status).toBe(200)
+  })
+
   it('restores a backup of the categories without touching the rest', async () => {
     const category = { id: 'k1', name: 'Supermercado', color: '#4ade80', icon: 'shopping-cart', kind: 'expense' }
     const before = await get('/api/assets')

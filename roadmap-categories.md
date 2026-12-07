@@ -13,7 +13,6 @@ Las categorías son de toda la app: las usa el gestor de gastos (`roadmap-expens
 
 ### 3. Más adelante
 
-- [ ] **Subcategorías** (Servicios → Luz, Gas, Internet).
 - [ ] **Presupuesto por categoría**: un tope mensual, con su barra de avance y aviso al pasarlo.
 - [ ] **Reglas para categorizar solo**: si la descripción dice "YPF", va a Transporte. Sirve sobre todo al importar un resumen.
 - [ ] **Unir dos categorías** en una.
@@ -31,3 +30,7 @@ Las categorías son de toda la app: las usa el gestor de gastos (`roadmap-expens
 - [x] **Quitar una categoría en uso**: el tacho pregunta a qué categoría del mismo tipo pasan sus gastos, o los deja "Sin categoría". Cada fila dice cuántos gastos tiene.
 - [x] **Backup propio** (`categories-backup-YYYY-MM-DD.csv`), con el botón "Backup" del encabezado. Al restaurar avisa cuántos gastos quedan sin categoría.
 - [x] **La dirección `/categories`**, en el menú lateral, que primero avisaba que no estaba implementada.
+
+### 3. Más adelante
+
+- [x] **Subcategorías** (Servicios → Luz, Gas, Internet): un nivel, con su nombre, ícono y color. Se agregan con el "+" de la categoría, se mueven con "Dentro de" y un gasto se puede cargar en la categoría o en una de sus subcategorías.

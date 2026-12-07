@@ -348,12 +348,44 @@ export const MAIN_ICONS = ICON_GROUPS.map((group) => group.icons[0])
 // The categories of one kind, in the order they were created.
 export const categoriesOfKind = (categories, kind) => categories.filter((category) => category.kind === kind)
 
-// Whether `name` is already taken by another category of the same kind (ignoring case and
-// the one being edited, `exceptId`).
-export const isNameTaken = (categories, { name, kind, exceptId }) =>
+// A subcategory is a category with `parentId`: the id of a main category of its kind
+// (Servicios → Luz). There is one level only: a subcategory has none of its own.
+export const subcategoriesOf = (categories, id) => categories.filter((category) => category.parentId === id)
+
+// The categories in the order they are listed: each main one followed by its subcategories.
+// One whose parent is not among them counts as a main one.
+export function categoryTree(categories) {
+  const ids = new Set(categories.map((category) => category.id))
+  return categories
+    .filter((category) => !ids.has(category.parentId))
+    .flatMap((category) => [category, ...subcategoriesOf(categories, category.id)])
+}
+
+// "Servicios › Luz" for a subcategory; the name alone for a main one.
+export function categoryLabel(category, categories) {
+  const parent = categories.find((candidate) => candidate.id === category.parentId)
+  return parent ? `${parent.name} › ${category.name}` : category.name
+}
+
+// Why `category` can't hang from its `parentId` among `categories` (all of them, with or
+// without itself), or null.
+export function findParentError(category, categories) {
+  if (category.parentId === undefined) return null
+  const parent = categories.find((candidate) => candidate.id === category.parentId)
+  if (!parent || parent.id === category.id) return 'la categoría de la que depende no existe'
+  if (parent.kind !== category.kind) return 'la categoría de la que depende es de otro tipo'
+  if (parent.parentId !== undefined) return 'una subcategoría no puede tener subcategorías'
+  if (subcategoriesOf(categories, category.id).length) return 'una categoría con subcategorías no puede ser subcategoría'
+  return null
+}
+
+// Whether `name` is already taken by another category of the same kind and under the same
+// parent (ignoring case and the one being edited, `exceptId`).
+export const isNameTaken = (categories, { name, kind, parentId, exceptId }) =>
   categories.some(
     (category) =>
       category.id !== exceptId &&
       category.kind === kind &&
+      category.parentId === parentId &&
       category.name.trim().toLowerCase() === name.trim().toLowerCase(),
   )

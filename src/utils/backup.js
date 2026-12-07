@@ -2,6 +2,7 @@
 // point. There are three kinds, each with its own file, exported and restored from its own
 // screen: the portfolio's (the catalog and every transaction), the credit cards' (the
 // cards and their expenses) and the categories'.
+import { findParentError } from './categories.js'
 import { findLedgerError } from './portfolio.js'
 import {
   isValidAsset,
@@ -35,9 +36,10 @@ const TRANSACTION_FIELDS = [
 ]
 const CARD_FIELDS = ['id', 'name', 'limit', 'color', 'last4', 'closingDay', 'dueDay', 'statements', 'payments', 'dollar']
 const EXPENSE_FIELDS = ['id', 'cardId', 'date', 'description', 'amount', 'installments', 'currency', 'categoryId']
-const CATEGORY_FIELDS = ['id', 'name', 'color', 'icon', 'kind']
+const CATEGORY_FIELDS = ['id', 'name', 'color', 'icon', 'kind', 'parentId']
 // Each kind of backup: its records (`key` is where their items go in the backup and `id` the
-// field that tells them apart) and the columns of its file.
+// field that tells them apart) and the columns of its file. A file without one of the `optional` columns (one exported before
+// the field existed) is still read.
 const KINDS = {
   portfolio: {
     records: {
@@ -58,6 +60,7 @@ const KINDS = {
   categories: {
     records: { category: { key: 'categories', id: 'id', fields: CATEGORY_FIELDS } },
     columns: ['record', ...CATEGORY_FIELDS],
+    optional: ['parentId'],
     file: 'categories-backup',
   },
 }
@@ -182,7 +185,9 @@ function fromCell({ text, quoted }, field, line) {
 export function parseBackupCsv(text) {
   const [header, ...rows] = readCells(text.charCodeAt(0) === BOM ? text.slice(1) : text)
   const columns = header?.map((cell) => cell.text) ?? []
-  const kind = Object.values(KINDS).find((candidate) => candidate.columns.every((column) => columns.includes(column)))
+  const kind = Object.values(KINDS).find((candidate) =>
+    candidate.columns.every((column) => columns.includes(column) || candidate.optional?.includes(column)),
+  )
   if (!kind) {
     throw new Error(
       'No es un backup de FinanzUp: faltan columnas. Si lo abriste y guardaste con Excel, usá el archivo original.',
@@ -242,7 +247,9 @@ function findCategoriesError({ categories }) {
   if (!Array.isArray(categories)) return 'el backup no tiene las categorías'
   const bad = categories.find((category) => !isValidCategory(category))
   if (bad) return `la categoría ${bad.name ?? '(sin nombre)'} tiene datos inválidos`
-  return firstRepeated(categories.map((category) => category.id)) ? 'hay una categoría repetida' : null
+  if (firstRepeated(categories.map((category) => category.id))) return 'hay una categoría repetida'
+  const misplaced = categories.find((category) => findParentError(category, categories))
+  return misplaced ? `la categoría ${misplaced.name} no puede ser subcategoría: ${findParentError(misplaced, categories)}` : null
 }
 
 // Why this backup can't replace the data, or null. The same rules the write endpoints apply

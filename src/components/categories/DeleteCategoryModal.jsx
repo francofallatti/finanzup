@@ -2,14 +2,18 @@ import { useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import CategoryIcon from './CategoryIcon.jsx'
 import { useCloseOnEscape } from '../../hooks/useCloseOnEscape.js'
+import { categoryLabel, categoryTree } from '../../utils/categories.js'
 
 // Removes a category that has expenses: asks where they go first. `count` is how many it
-// has and `others` the categories of its kind they can move to. `onConfirm` gets the id of
-// the chosen one, or null to leave them without a category, and throws with the reason when
-// it can't be removed.
-export default function DeleteCategoryModal({ category, count, others, onConfirm, onClose }) {
-  // '' is "without a category".
-  const [moveTo, setMoveTo] = useState('')
+// has and `categories` all the ones of its kind: they can move to any other. `onConfirm`
+// gets the id of the chosen one, or null to leave them without a category, and throws with
+// the reason when it can't be removed.
+export default function DeleteCategoryModal({ category, count, categories, onConfirm, onClose }) {
+  const others = categoryTree(categories).filter((other) => other.id !== category.id)
+  // '' is "without a category". The expenses of a subcategory start going to its parent.
+  const [moveTo, setMoveTo] = useState(() =>
+    others.some((other) => other.id === category.parentId) ? category.parentId : '',
+  )
   const [error, setError] = useState('')
   const [removing, setRemoving] = useState(false)
   const pressedBackdrop = useRef(false)
@@ -49,7 +53,7 @@ export default function DeleteCategoryModal({ category, count, others, onConfirm
         <form className="modal__form" onSubmit={submit}>
           <div className="category-preview">
             <CategoryIcon icon={category.icon} color={category.color} />
-            <span>{category.name}</span>
+            <span>{categoryLabel(category, categories)}</span>
           </div>
 
           <label>
@@ -58,7 +62,7 @@ export default function DeleteCategoryModal({ category, count, others, onConfirm
               <option value="">Sin categoría</option>
               {others.map((other) => (
                 <option key={other.id} value={other.id}>
-                  {other.name}
+                  {categoryLabel(other, categories)}
                 </option>
               ))}
             </select>
@@ -66,7 +70,7 @@ export default function DeleteCategoryModal({ category, count, others, onConfirm
 
           <p className="modal__hint">
             {target
-              ? `${count === 1 ? 'El gasto pasa' : `Los ${expenses} pasan`} a ${target.name}.`
+              ? `${count === 1 ? 'El gasto pasa' : `Los ${expenses} pasan`} a ${categoryLabel(target, categories)}.`
               : `${count === 1 ? 'El gasto queda' : `Los ${expenses} quedan`} sin categoría.`}{' '}
             No se borra ningún gasto.
           </p>

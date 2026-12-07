@@ -3,6 +3,7 @@
 // (vite.config.js) and inside the standalone server of the executable (server/standalone.js).
 import fs from 'node:fs'
 import path from 'node:path'
+import { findParentError } from '../src/utils/categories.js'
 import { usedSymbols } from '../src/utils/portfolio.js'
 import {
   isValidAsset,
@@ -215,16 +216,22 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
     },
     '/api/categories': {
       file: dataFile('categories.json'),
-      validate: isValidCategory,
+      // A subcategory hangs from a main category of its kind.
+      validate: (category) =>
+        isValidCategory(category) && !findParentError(category, readJson(dataFile('categories.json'))),
       uniqueKey: 'id',
       idKey: 'id',
       // A category with expenses stays, unless the request says where they go (`moveTo`):
       // the id of another category of the same kind, or null to leave them without one.
+      // One with subcategories stays too: they are removed or moved first.
       findDeleteError: (ids, { moveTo }) => {
+        const categories = readJson(dataFile('categories.json'))
+        if (categories.some((category) => ids.includes(category.parentId) && !ids.includes(category.id))) {
+          return 'No se puede borrar una categoría que tiene subcategorías: primero quitalas o movelas'
+        }
         const used = new Set(readJson(dataFile('card-expenses.json')).map((expense) => expense.categoryId))
         if (moveTo === null || !ids.some((id) => used.has(id))) return null
         if (moveTo === undefined) return 'No se puede borrar una categoría que tiene gastos'
-        const categories = readJson(dataFile('categories.json'))
         const target = categories.find((category) => category.id === moveTo)
         const fits =
           target &&
@@ -247,7 +254,7 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
         )
       },
       // The kind stays fixed: an expense category can't turn into an income one.
-      editable: { key: 'id', fields: ['name', 'color', 'icon'] },
+      editable: { key: 'id', fields: ['name', 'color', 'icon', 'parentId'] },
     },
   }
 

@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react'
 import AppMenu, { MenuButton, useAppMenu } from './components/AppMenu.jsx'
 import BackupModal from './components/BackupModal.jsx'
 import ConfirmButton from './components/ConfirmButton.jsx'
@@ -7,7 +7,7 @@ import CategoryIcon from './components/categories/CategoryIcon.jsx'
 import CategoryModal from './components/categories/CategoryModal.jsx'
 import DeleteCategoryModal from './components/categories/DeleteCategoryModal.jsx'
 import { deleteItems, restoreBackup, saveItem, updateItem } from './services/dataStore.js'
-import { CATEGORY_KINDS, KIND_LABELS, categoriesOfKind } from './utils/categories.js'
+import { CATEGORY_KINDS, KIND_LABELS, categoriesOfKind, categoryTree, subcategoriesOf } from './utils/categories.js'
 
 // The categories screen (/categories): the categories of the whole app, apart into the ones
 // for expenses and the ones for income. It keeps its own document (categories.json); the
@@ -21,10 +21,20 @@ export default function CategoriesApp({ initial }) {
     for (const { categoryId } of expenses) counts.set(categoryId, (counts.get(categoryId) ?? 0) + 1)
     return counts
   }, [expenses])
+  // The ids of the categories whose subcategories are shown: they start folded.
+  const [expanded, setExpanded] = useState(() => new Set())
+  const setFolded = (id, folded) =>
+    setExpanded((prev) => {
+      const next = new Set(prev)
+      if (folded) next.delete(id)
+      else next.add(id)
+      return next
+    })
   // The category in use that is being removed, while it asks where its expenses go.
   const [removing, setRemoving] = useState(null)
   const [backupOpen, setBackupOpen] = useState(false)
-  // null when closed; `kind` is the list it was opened from and `category` the one being edited.
+  // null when closed; `kind` is the list it was opened from, `category` the one being edited
+  // and `parentId` the category a new subcategory goes under.
   const [modal, setModal] = useState(null)
   const [error, setError] = useState('')
   const menu = useAppMenu()
@@ -34,14 +44,16 @@ export default function CategoriesApp({ initial }) {
 
   const save = async (category) => {
     if (modal.category) {
-      // The kind stays: the server only edits the name, the color and the icon.
-      const { id, name, color, icon } = category
-      await updateItem('/api/categories', id, { name, color, icon })
-      setCategories((prev) => prev.map((item) => (item.id === id ? { ...item, name, color, icon } : item)))
+      // The kind stays: the server doesn't edit it. Without a parent, it is a main category again.
+      const { id, name, color, icon, parentId } = category
+      await updateItem('/api/categories', id, { name, color, icon, parentId: parentId ?? null })
+      setCategories((prev) => prev.map((item) => (item.id === id ? category : item)))
     } else {
       await saveItem('/api/categories', category)
       setCategories((prev) => [...prev, category])
     }
+    // A subcategory just added or moved is left in sight.
+    if (category.parentId) setFolded(category.parentId, false)
     setModal(null)
   }
 
@@ -103,7 +115,10 @@ export default function CategoriesApp({ initial }) {
 
       <section className="categories">
         {CATEGORY_KINDS.map((kind) => {
-          const list = categoriesOfKind(categories, kind)
+          const ofKind = categoriesOfKind(categories, kind)
+          const list = categoryTree(ofKind).filter(
+            (category) => !ofKind.some((parent) => parent.id === category.parentId) || expanded.has(category.parentId),
+          )
           return (
             <div key={kind} className="categories__group">
               <div className="assets__toolbar">
@@ -122,15 +137,51 @@ export default function CategoriesApp({ initial }) {
               ) : (
                 <ul className="categories__list">
                   {list.map((category) => {
-                    const count = usage.get(category.id) ?? 0
+                    // `own` are the expenses filed right under it; a main category shows them
+                    // together with the ones of its subcategories.
+                    const own = usage.get(category.id) ?? 0
+                    const subcategories = subcategoriesOf(ofKind, category.id)
+                    const inSubcategories = subcategories.reduce((sum, sub) => sum + (usage.get(sub.id) ?? 0), 0)
+                    const count = own + inSubcategories
+                    const open = expanded.has(category.id)
                     return (
-                      <li key={category.id} className="categories__item">
+                      <li
+                        key={category.id}
+                        className={`categories__item${category.parentId ? ' categories__item--sub' : ''}`}
+                      >
                         <CategoryIcon icon={category.icon} color={category.color} />
                         <span className="categories__name">{category.name}</span>
+                        {subcategories.length > 0 && (
+                          <button
+                            type="button"
+                            className="categories__toggle"
+                            aria-expanded={open}
+                            onClick={() => setFolded(category.id, open)}
+                          >
+                            {subcategories.length} {subcategories.length === 1 ? 'subcategoría' : 'subcategorías'}
+                            {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                          </button>
+                        )}
                         {count > 0 && (
-                          <span className="categories__count">
+                          <span
+                            className="categories__count"
+                            title={
+                              inSubcategories > 0 ? `${own} en la categoría y ${inSubcategories} en sus subcategorías` : undefined
+                            }
+                          >
                             {count} {count === 1 ? 'gasto' : 'gastos'}
                           </span>
+                        )}
+                        {!category.parentId && (
+                          <button
+                            type="button"
+                            className="order__delete order__edit"
+                            title="Agregar subcategoría"
+                            aria-label={`Agregar subcategoría a ${category.name}`}
+                            onClick={() => setModal({ kind, category: null, parentId: category.id })}
+                          >
+                            <Plus size={16} />
+                          </button>
                         )}
                         <button
                           type="button"
@@ -140,7 +191,7 @@ export default function CategoriesApp({ initial }) {
                         >
                           <Pencil size={16} />
                         </button>
-                        {count > 0 ? (
+                        {own > 0 ? (
                           // One in use asks first where its expenses go.
                           <button
                             type="button"
@@ -174,6 +225,7 @@ export default function CategoriesApp({ initial }) {
         <CategoryModal
           editing={modal.category}
           kind={modal.kind}
+          parentId={modal.parentId}
           categories={categories}
           onSubmit={save}
           onClose={closeModal}
@@ -184,7 +236,7 @@ export default function CategoriesApp({ initial }) {
         <DeleteCategoryModal
           category={removing}
           count={usage.get(removing.id) ?? 0}
-          others={categoriesOfKind(categories, removing.kind).filter((category) => category.id !== removing.id)}
+          categories={categoriesOfKind(categories, removing.kind)}
           onConfirm={removeUsed}
           onClose={closeRemoving}
         />

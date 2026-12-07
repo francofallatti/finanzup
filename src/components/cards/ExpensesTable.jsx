@@ -3,6 +3,7 @@ import { Pencil, Plus, Trash2 } from 'lucide-react'
 import ConfirmButton from '../ConfirmButton.jsx'
 import CategoryIcon from '../categories/CategoryIcon.jsx'
 import { dollarKind, expenseStatus } from '../../utils/cards.js'
+import { categoryLabel } from '../../utils/categories.js'
 import { formatARS, formatIsoDate, formatUSD } from '../../utils/format.js'
 
 // Every expense, the newest first, with where its installments stand `today`
@@ -117,17 +118,21 @@ export default function ExpensesTable({
                     {category ? (
                       <span className="asset-name">
                         <CategoryIcon icon={category.icon} color={category.color} small />
-                        {category.name}
+                        {categoryLabel(category, categories)}
                       </span>
                     ) : (
                       <span className="muted">—</span>
                     )}
                   </td>
                   <td>
-                    <span className="asset-name">
-                      <span className="card-list__chip" style={{ '--card-color': card?.color }} />
-                      {card?.name ?? 'Tarjeta borrada'}
-                    </span>
+                    {/* Only its color: the name would repeat on every row. It is in the tooltip. */}
+                    <span
+                      className="card-list__chip"
+                      style={{ '--card-color': card?.color }}
+                      role="img"
+                      title={card?.name ?? 'Tarjeta borrada'}
+                      aria-label={card?.name ?? 'Tarjeta borrada'}
+                    />
                   </td>
                   <td title={`${inInstallments ? 'La última cuota vence' : 'Vence'} el ${formatIsoDate(status.lastDue)}`}>
                     {inInstallments ? `${status.current} de ${expense.installments}` : '1 pago'}

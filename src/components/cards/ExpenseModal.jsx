@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { useCloseOnEscape } from '../../hooks/useCloseOnEscape.js'
 import { installmentPlan } from '../../utils/cards.js'
+import { categoryTree } from '../../utils/categories.js'
 import { formatARS, formatIsoDate, formatMonth, formatUSD } from '../../utils/format.js'
 
 const MAX_INSTALLMENTS = 120
@@ -116,9 +117,9 @@ export default function ExpenseModal({ cards, categories, initialCardId, editing
             Categoría (opcional)
             <select value={form.categoryId} onChange={update('categoryId')}>
               <option value="">Sin categoría</option>
-              {categories.map((category) => (
+              {categoryTree(categories).map((category) => (
                 <option key={category.id} value={category.id}>
-                  {category.name}
+                  {category.parentId ? `↳ ${category.name}` : category.name}
                 </option>
               ))}
             </select>

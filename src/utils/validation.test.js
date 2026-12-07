@@ -230,6 +230,8 @@ describe('isValidCategory', () => {
   it('accepts a category of expenses or of income', () => {
     expect(isValidCategory(category)).toBe(true)
     expect(isValidCategory({ ...category, kind: 'income', icon: 'banknote' })).toBe(true)
+    expect(isValidCategory({ ...category, parentId: 'k0' })).toBe(true)
+    expect(isValidCategory({ ...category, parentId: '' })).toBe(false)
   })
 
   it('rejects a missing name, a bad color, an unknown icon or an unknown kind', () => {

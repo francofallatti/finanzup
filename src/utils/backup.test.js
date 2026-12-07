@@ -108,12 +108,13 @@ describe('the backup of the cards', () => {
 const categories = [
   { id: 'k1', name: 'Supermercado', color: '#4ade80', icon: 'shopping-cart', kind: 'expense' },
   { id: 'k2', name: 'Sueldo, "el fijo"', color: '#60a5fa', icon: 'banknote', kind: 'income' },
+  { id: 'k3', name: 'Verdulería', color: '#4ade80', icon: 'shopping-cart', kind: 'expense', parentId: 'k1' },
 ]
 
 describe('the backup of the categories', () => {
   it('rebuilds exactly the categories, in a file of its own', () => {
     const csv = toBackupCsv({ categories })
-    expect(csv.split('\r\n')[0]).toBe('record,id,name,color,icon,kind')
+    expect(csv.split('\r\n')[0]).toBe('record,id,name,color,icon,kind,parentId')
     expect(parseBackupCsv(csv)).toEqual({ categories })
     expect(parseBackupCsv(toBackupCsv({ categories: [] }))).toEqual({ categories: [] })
     expect(backupKind({ categories })).toBe('categories')
@@ -123,18 +124,25 @@ describe('the backup of the categories', () => {
     expect(backupKind(parseBackupCsv(toBackupCsv(data)))).toBe('portfolio')
   })
 
+  it('reads a file exported before there were subcategories', () => {
+    const [main] = categories
+    const old = ['record,id,name,color,icon,kind', 'category,k1,Supermercado,#4ade80,shopping-cart,expense', 'end,1,,,,', '']
+    expect(parseBackupCsv(old.join('\n'))).toEqual({ categories: [main] })
+  })
+
   it('accepts valid categories and rejects the ones that are not', () => {
     expect(findBackupError({ categories }, TODAY)).toBeNull()
     expect(findBackupError({ categories: [] }, TODAY)).toBeNull()
     expect(findBackupError({ categories: [{ ...categories[0], icon: 'not-an-icon' }] }, TODAY)).toMatch(/Supermercado/)
     expect(findBackupError({ categories: [categories[0], categories[0]] }, TODAY)).toMatch(/repetida/)
+    expect(findBackupError({ categories: [categories[1], categories[2]] }, TODAY)).toMatch(/Verdulería.*no existe/)
     expect(findBackupError({ ...cardData, categories }, TODAY)).toMatch(/mezcla/)
   })
 
   it('compares the categories with the ones there are', () => {
-    const current = { categories: [{ ...categories[0], name: 'Súper' }, { ...categories[1], id: 'k3' }] }
+    const current = { categories: [{ ...categories[0], name: 'Súper' }, { ...categories[1], id: 'k9' }] }
     expect(summarizeRestore(current, { categories })).toEqual({
-      categories: { total: 2, added: 1, changed: 1, removed: 1 },
+      categories: { total: 3, added: 2, changed: 1, removed: 1 },
     })
   })
 })
