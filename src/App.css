@@ -1994,7 +1994,23 @@ tbody tr:hover {
 }
 
 .icon-picker__more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  background: transparent;
   border-style: dashed;
+  border-color: var(--accent);
+}
+
+.icon-picker__more:hover {
+  color: var(--accent);
+  background: var(--surface-2);
 }
 
 .icon-group {

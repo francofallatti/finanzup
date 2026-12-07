@@ -15,7 +15,7 @@ import { pickColor } from '../../utils/colors.js'
 export default function CategoryModal({ editing = null, kind, categories, onSubmit, onClose }) {
   const [form, setForm] = useState(() => ({
     name: editing?.name ?? '',
-    icon: editing?.icon ?? 'tag',
+    icon: editing?.icon ?? MAIN_ICONS[0],
     color: editing?.color ?? pickColor(`category-${categories.length}`, categories.map((category) => category.color)),
   }))
   const [error, setError] = useState('')
@@ -116,7 +116,8 @@ export default function CategoryModal({ editing = null, kind, categories, onSubm
                 aria-label="Más íconos"
                 onClick={() => setPickingIcon(true)}
               >
-                <LayoutGrid size={18} />
+                <LayoutGrid size={16} />
+                Más
               </button>
             </div>
           </div>
