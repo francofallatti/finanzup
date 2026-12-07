@@ -1,6 +1,6 @@
 // Replaces the data with a backup: the catalog and the transactions with one of the
-// portfolio, or the credit cards and their expenses with one of the cards. A backup only
-// touches the files of its kind. Shared by the local API
+// portfolio, the credit cards and their expenses with one of the cards, or the categories
+// with one of theirs. A backup only touches the files of its kind. Shared by the local API
 // (`PUT /api/backup`), by `npm run restore` and by the executable, for when the app doesn't open.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -15,7 +15,16 @@ const FILES = {
   transactions: 'transactions.json',
   cards: 'cards.json',
   expenses: 'card-expenses.json',
+  categories: 'categories.json',
 }
+
+// "3 tarjetas y 12 gastos": what a backup holds, for the commands that restore one.
+export const describeBackup = (backup) =>
+  backup.categories
+    ? `${backup.categories.length} categorías`
+    : backup.cards
+      ? `${backup.cards.length} tarjetas y ${backup.expenses.length} gastos`
+      : `${backup.transactions.length} transacciones y ${backup.assets.length} activos`
 
 // '2026-11-05T14-30-59': sorts by time and is a valid folder name on Windows.
 const stamp = (date) => new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 19).replaceAll(':', '-')

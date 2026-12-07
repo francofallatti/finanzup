@@ -1,15 +1,10 @@
 # Roadmap: categorías
 
-Qué va a tener la pantalla de categorías (`/categories`) y en qué orden. Hoy tiene la primera versión: la lista de categorías con agregar, editar y quitar. Arriba va lo pendiente y al final lo hecho. Es una propuesta de arranque: se ajusta cuando se empiece.
+Qué va a tener la pantalla de categorías (`/categories`) y en qué orden. Hoy tiene la primera versión completa: la lista de categorías con agregar, editar y quitar, y su backup. Arriba va lo pendiente y al final lo hecho. Es una propuesta de arranque: se ajusta cuando se empiece.
 
 Las categorías son de toda la app: las usa el gestor de gastos (`roadmap-expenses.md`) y los gastos de las tarjetas (`roadmap-creditcard.md`).
 
 ## Pendiente
-
-### 1. Primera versión
-
-- [ ] **Quitar una categoría en uso**: hoy no se puede (la API responde 409). Falta poder borrarla diciendo a cuál pasan sus gastos, o que queden "Sin categoría".
-- [ ] **Sumarlas al backup.**
 
 ### 2. Usarlas en el resto de la app
 
@@ -33,4 +28,6 @@ Las categorías son de toda la app: las usa el gestor de gastos (`roadmap-expens
 - [x] **Categoría en los gastos de las tarjetas** (`categoryId` en `card-expenses.json`), opcional, elegida en el formulario del gasto y visible en la tabla. La API rechaza una categoría que no existe y bloquea borrar una que tiene gastos.
 - [x] **Más íconos, por tema.** 243 íconos (Lucide actualizado a 1.x) en 14 grupos (`ICON_GROUPS`); el formulario muestra el principal de cada uno y "Más íconos" abre la lista completa. Idea pendiente: un buscador.
 - [x] **Categorías de arranque** en una app vacía y en la release (`server/starterCategories.js`): 11 de gastos (supermercado, comida y salidas, servicios, hogar, transporte, salud…) y 3 de ingresos (sueldo, inversiones, otros). Se pueden cambiar o borrar.
+- [x] **Quitar una categoría en uso**: el tacho pregunta a qué categoría del mismo tipo pasan sus gastos, o los deja "Sin categoría". Cada fila dice cuántos gastos tiene.
+- [x] **Backup propio** (`categories-backup-YYYY-MM-DD.csv`), con el botón "Backup" del encabezado. Al restaurar avisa cuántos gastos quedan sin categoría.
 - [x] **La dirección `/categories`**, en el menú lateral, que primero avisaba que no estaba implementada.

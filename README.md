@@ -56,7 +56,7 @@ Con el ejecutable están en la carpeta `data`, a su lado; desde el código, en `
 - `history.json`: snapshots del valor, de respaldo. Se crea solo y git lo ignora.
 - `settings.json`: tu key de Finnhub, si la cargaste desde la app. Git lo ignora.
 
-Para hacer un backup, usá el botón "Backup" de la tabla: descarga un CSV con tus operaciones y el catálogo. La pantalla de tarjetas (`/credit-card`) tiene su propio botón "Backup", con las tarjetas y sus gastos en otro archivo. Guardalo fuera de la compu (por ejemplo en Drive) y no lo abras con Excel, que cambia los números. Para volver a ese punto, "Backup" → "Elegir archivo…"; si la app no abre, arrastrá el CSV sobre `FinanzUp.exe` (o, desde el código, `npm run restore -- <backup.csv>`). Lo que la restauración reemplaza queda en `backups/`.
+Para hacer un backup, usá el botón "Backup" de la tabla: descarga un CSV con tus operaciones y el catálogo. La pantalla de tarjetas (`/credit-card`) tiene su propio botón "Backup", con las tarjetas y sus gastos en otro archivo, y la de categorías (`/categories`) el suyo. Guardalo fuera de la compu (por ejemplo en Drive) y no lo abras con Excel, que cambia los números. Para volver a ese punto, "Backup" → "Elegir archivo…"; si la app no abre, arrastrá el CSV sobre `FinanzUp.exe` (o, desde el código, `npm run restore -- <backup.csv>`). Lo que la restauración reemplaza queda en `backups/`.
 
 Si subís tu copia a un repo público, **no commitees `assets.json` ni `transactions.json` con tus datos**.
 

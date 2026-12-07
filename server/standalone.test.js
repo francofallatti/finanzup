@@ -167,6 +167,49 @@ describe('standalone server', () => {
     expect((await send('/api/categories', 'DELETE', { ids: [other] })).status).toBe(200)
   })
 
+  it('deletes a category in use when told where its expenses go', async () => {
+    const card = { id: 'c1', name: 'Visa', limit: 1000, color: '#60a5fa' }
+    const expense = { id: 'e1', cardId: 'c1', date: '2026-01-06', description: 'Super', amount: 300, installments: 1 }
+    const [first, second, third] = STARTER_CATEGORIES.filter((category) => category.kind === 'expense')
+    const income = STARTER_CATEGORIES.find((category) => category.kind === 'income')
+    const remove = (id, moveTo) => send('/api/categories', 'DELETE', { ids: [id], moveTo })
+    await send('/api/cards', 'POST', card)
+    await send('/api/card-expenses', 'POST', { ...expense, categoryId: first.id })
+    await send('/api/card-expenses', 'POST', { ...expense, id: 'e2', categoryId: third.id })
+
+    // Only to another category of the same kind, that exists and is not the one going away.
+    expect((await remove(first.id, income.id)).status).toBe(409)
+    expect((await remove(first.id, 'nope')).status).toBe(409)
+    expect((await remove(first.id, first.id)).status).toBe(409)
+    expect(await get('/api/categories')).toEqual(STARTER_CATEGORIES)
+
+    expect((await remove(first.id, second.id)).status).toBe(200)
+    expect(await get('/api/card-expenses')).toEqual([
+      { ...expense, categoryId: second.id },
+      { ...expense, id: 'e2', categoryId: third.id },
+    ])
+
+    // null leaves them without a category.
+    expect((await remove(second.id, null)).status).toBe(200)
+    expect(await get('/api/card-expenses')).toEqual([expense, { ...expense, id: 'e2', categoryId: third.id }])
+    expect((await get('/api/categories')).map((category) => category.id)).not.toContain(second.id)
+  })
+
+  it('restores a backup of the categories without touching the rest', async () => {
+    const category = { id: 'k1', name: 'Supermercado', color: '#4ade80', icon: 'shopping-cart', kind: 'expense' }
+    const before = await get('/api/assets')
+
+    expect((await send('/api/backup', 'PUT', { categories: [{ ...category, kind: 'other' }] })).status).toBe(400)
+    expect((await send('/api/backup', 'PUT', { categories: [category], cards: [], expenses: [] })).status).toBe(400)
+    expect(await get('/api/categories')).toEqual(STARTER_CATEGORIES)
+
+    expect((await send('/api/backup', 'PUT', { categories: [category] })).status).toBe(200)
+    expect(await get('/api/categories')).toEqual([category])
+    expect(await get('/api/assets')).toEqual(before)
+    const [keptIn] = fs.readdirSync(path.join(root, 'backups'))
+    expect(fs.existsSync(path.join(root, 'backups', keptIn, 'categories.json'))).toBe(true)
+  })
+
   it('keeps credit cards and their expenses, but does not delete a card that has expenses', async () => {
     const card = { id: 'c1', name: 'Visa', limit: 1000, color: '#60a5fa' }
     const expense = { id: 'e1', cardId: 'c1', date: '2026-01-06', description: 'Super', amount: 300, installments: 3 }

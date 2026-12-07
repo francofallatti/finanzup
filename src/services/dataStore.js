@@ -40,14 +40,19 @@ export async function loadCardData() {
 
 export const saveItem = (route, item) => request(route, 'POST', item)
 
-export const deleteItems = (route, ids) => request(route, 'DELETE', { ids })
+// `options` go along with the ids (`moveTo`, when deleting a category that has expenses).
+export const deleteItems = (route, ids, options) => request(route, 'DELETE', { ids, ...options })
 
 export const updateItem = (route, id, changes) => request(route, 'PATCH', { id, changes })
 
-// Replaces the catalog and every transaction with `{ assets, transactions }`.
+// Replaces the data of one kind with a backup of it: `{ assets, transactions }`,
+// `{ cards, expenses }` or `{ categories }`.
 export const restoreBackup = (backup) => request('/api/backup', 'PUT', backup)
 
 export const saveSettings = (settings) => request('/api/settings', 'PUT', settings)
 
-// What the categories page starts with: its one document.
-export const loadCategories = () => read('/api/categories')
+// What the categories page starts with: its one document, and the expenses that use it.
+export async function loadCategoryData() {
+  const [categories, expenses] = await Promise.all(['/api/categories', '/api/card-expenses'].map(read))
+  return { categories, expenses }
+}

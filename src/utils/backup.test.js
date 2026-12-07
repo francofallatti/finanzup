@@ -105,6 +105,40 @@ describe('the backup of the cards', () => {
   })
 })
 
+const categories = [
+  { id: 'k1', name: 'Supermercado', color: '#4ade80', icon: 'shopping-cart', kind: 'expense' },
+  { id: 'k2', name: 'Sueldo, "el fijo"', color: '#60a5fa', icon: 'banknote', kind: 'income' },
+]
+
+describe('the backup of the categories', () => {
+  it('rebuilds exactly the categories, in a file of its own', () => {
+    const csv = toBackupCsv({ categories })
+    expect(csv.split('\r\n')[0]).toBe('record,id,name,color,icon,kind')
+    expect(parseBackupCsv(csv)).toEqual({ categories })
+    expect(parseBackupCsv(toBackupCsv({ categories: [] }))).toEqual({ categories: [] })
+    expect(backupKind({ categories })).toBe('categories')
+    expect(backupFileName(new Date(2026, 10, 5), 'categories')).toBe('categories-backup-2026-11-05.csv')
+    // The other files are still told apart from it.
+    expect(backupKind(parseBackupCsv(toBackupCsv(cardData)))).toBe('cards')
+    expect(backupKind(parseBackupCsv(toBackupCsv(data)))).toBe('portfolio')
+  })
+
+  it('accepts valid categories and rejects the ones that are not', () => {
+    expect(findBackupError({ categories }, TODAY)).toBeNull()
+    expect(findBackupError({ categories: [] }, TODAY)).toBeNull()
+    expect(findBackupError({ categories: [{ ...categories[0], icon: 'not-an-icon' }] }, TODAY)).toMatch(/Supermercado/)
+    expect(findBackupError({ categories: [categories[0], categories[0]] }, TODAY)).toMatch(/repetida/)
+    expect(findBackupError({ ...cardData, categories }, TODAY)).toMatch(/mezcla/)
+  })
+
+  it('compares the categories with the ones there are', () => {
+    const current = { categories: [{ ...categories[0], name: 'Súper' }, { ...categories[1], id: 'k3' }] }
+    expect(summarizeRestore(current, { categories })).toEqual({
+      categories: { total: 2, added: 1, changed: 1, removed: 1 },
+    })
+  })
+})
+
 describe('toBackupCsv / parseBackupCsv', () => {
   it('rebuilds exactly what was exported', () => {
     expect(parseBackupCsv(toBackupCsv(data))).toEqual(data)

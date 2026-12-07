@@ -30,15 +30,19 @@ function describeChanges({ added, changed, removed }, { fresh, different }) {
     removed && `${removed} que no ${removed === 1 ? 'está' : 'están'} en el backup`,
   ].filter(Boolean)
   if (!parts.length) return null
-  return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} y ${parts.at(-1)}`
+  return listed(parts)
 }
+
+// "a, b y c"
+const listed = (parts) => (parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} y ${parts.at(-1)}`)
 
 const FEMININE = { fresh: ['nueva', 'nuevas'], different: ['distinta', 'distintas'] }
 const MASCULINE = { fresh: ['nuevo', 'nuevos'], different: ['distinto', 'distintos'] }
 
-// What changes between the backup of the portfolio and the one of the credit cards: the two
-// lists each one holds (`key` in the backup) and how the texts name them. `lost` is the list
-// whose items missing from the backup get a warning.
+// What changes between the backups of the portfolio, the credit cards and the categories:
+// the lists each one holds (`key` in the backup) and how the texts name them. `lost` is the
+// list whose items missing from the backup get a warning, and `foreign` what is said when
+// its file is chosen on another screen.
 const KINDS = {
   portfolio: {
     title: 'Backup del portfolio',
@@ -49,7 +53,7 @@ const KINDS = {
     lost: 'transactions',
     holds: 'del catálogo: todo lo necesario para reconstruir el portfolio',
     replaces: 'las transacciones y el catálogo',
-    elsewhere: 'Es un backup de las tarjetas: se restaura desde la pantalla de tarjetas.',
+    foreign: 'Es un backup del portfolio: se restaura desde la pantalla del portfolio.',
   },
   cards: {
     title: 'Backup de las tarjetas',
@@ -60,17 +64,27 @@ const KINDS = {
     lost: 'expenses',
     holds: 'todo lo necesario para reconstruir las tarjetas',
     replaces: 'las tarjetas y sus gastos',
-    elsewhere: 'Es un backup del portfolio: se restaura desde la pantalla del portfolio.',
+    foreign: 'Es un backup de las tarjetas: se restaura desde la pantalla de tarjetas.',
+  },
+  categories: {
+    title: 'Backup de las categorías',
+    lists: [{ key: 'categories', name: ['categoría', 'categorías'], label: 'Categorías', words: FEMININE }],
+    lost: 'categories',
+    holds: 'las de gastos y las de ingresos',
+    replaces: 'las categorías',
+    foreign: 'Es un backup de las categorías: se restaura desde la pantalla de categorías.',
   },
 }
 
 // Exports the data of a screen to a CSV and restores it from one: the catalog and the
 // transactions on the portfolio (`assets`, `transactions`), the credit cards and their
-// expenses on the cards screen (`cards`, `expenses`). Each screen has its own backup.
-export default function BackupModal({ assets, transactions, cards, expenses, onRestore, onClose }) {
-  const current = cards ? { cards, expenses } : { assets, transactions }
+// expenses on the cards screen (`cards`, `expenses`) and the categories on theirs
+// (`categories`, which also passes the `expenses` that use them, only to warn about the
+// ones a restore leaves without a category). Each screen has its own backup.
+export default function BackupModal({ assets, transactions, cards, expenses, categories, onRestore, onClose }) {
+  const current = cards ? { cards, expenses } : categories ? { categories } : { assets, transactions }
   const kind = backupKind(current)
-  const { title, lists, lost, holds, replaces, elsewhere } = KINDS[kind]
+  const { title, lists, lost, holds, replaces } = KINDS[kind]
   // The file chosen to restore: `{ name, backup, summary }`.
   const [chosen, setChosen] = useState(null)
   const [error, setError] = useState('')
@@ -102,7 +116,7 @@ export default function BackupModal({ assets, transactions, cards, expenses, onR
     setNotice('')
     try {
       const backup = parseBackupCsv(await file.text())
-      if (backupKind(backup) !== kind) throw new Error(elsewhere)
+      if (backupKind(backup) !== kind) throw new Error(KINDS[backupKind(backup)].foreign)
       const backupError = findBackupError(backup)
       if (backupError) throw new Error(`No se puede restaurar: ${backupError}.`)
       setChosen({ name: file.name, backup, summary: summarizeRestore(current, backup) })
@@ -134,6 +148,15 @@ export default function BackupModal({ assets, transactions, cards, expenses, onR
     : []
   const lostList = lists.find((list) => list.key === lost)
   const lostCount = chosen?.summary[lost].removed ?? 0
+  // Expenses filed under a category the backup doesn't bring.
+  const uncategorized =
+    chosen && kind === 'categories'
+      ? expenses.filter(
+          ({ categoryId }) =>
+            categoryId !== undefined && !chosen.backup.categories.some((category) => category.id === categoryId),
+        ).length
+      : 0
+  const counts = (source) => listed(lists.map((list) => count(source, list)))
 
   return (
     <div
@@ -155,7 +178,7 @@ export default function BackupModal({ assets, transactions, cards, expenses, onR
           <section className="backup__section">
             <h4>Exportar</h4>
             <p className="modal__hint">
-              Un CSV con {count(current, lists[0])} y {count(current, lists[1])}
+              Un CSV con {counts(current)}
               {kind === 'portfolio' ? ' ' : ': '}
               {holds}.
             </p>
@@ -167,8 +190,8 @@ export default function BackupModal({ assets, transactions, cards, expenses, onR
           <section className="backup__section">
             <h4>Restaurar</h4>
             <p className="modal__hint">
-              Reemplaza {replaces} por los de un backup exportado desde acá. No lo abras ni lo guardes con Excel:
-              cambia los números.
+              Reemplaza {replaces} por lo que trae un backup exportado desde acá. No lo abras ni lo guardes con
+              Excel: cambia los números.
             </p>
             <input ref={fileInput} type="file" accept=".csv,text/csv" hidden onChange={chooseFile} />
             <button type="button" className="ghost-button backup__button" onClick={() => fileInput.current.click()}>
@@ -178,8 +201,7 @@ export default function BackupModal({ assets, transactions, cards, expenses, onR
             {chosen && (
               <div className="backup__preview">
                 <p>
-                  <strong>{chosen.name}</strong> tiene {count(chosen.summary, lists[0])} y{' '}
-                  {count(chosen.summary, lists[1])}.
+                  <strong>{chosen.name}</strong> tiene {counts(chosen.summary)}.
                 </p>
                 {changes.length > 0 ? (
                   <>
@@ -195,6 +217,12 @@ export default function BackupModal({ assets, transactions, cards, expenses, onR
                       <p className="modal__error">
                         Se van a perder {plural(lostCount, lostList.name)} que no {lostCount === 1 ? 'está' : 'están'}{' '}
                         en el backup.
+                      </p>
+                    )}
+                    {uncategorized > 0 && (
+                      <p className="modal__error">
+                        {plural(uncategorized, ['gasto queda', 'gastos quedan'])} sin categoría: la que{' '}
+                        {uncategorized === 1 ? 'tiene' : 'tienen'} no está en el backup.
                       </p>
                     )}
                     <ConfirmButton

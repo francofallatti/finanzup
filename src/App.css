@@ -1938,6 +1938,23 @@ tbody tr:hover {
   white-space: nowrap;
 }
 
+.categories__count {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.categories__backup {
+  justify-self: end;
+  align-self: start;
+}
+
+@media (max-width: 640px) {
+  .categories__backup {
+    justify-self: center;
+  }
+}
+
 .categories__empty {
   margin: 0;
   color: var(--muted);

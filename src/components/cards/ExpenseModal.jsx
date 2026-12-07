@@ -16,7 +16,8 @@ export default function ExpenseModal({ cards, categories, initialCardId, editing
     description: editing?.description ?? '',
     amount: editing ? String(editing.amount) : '',
     currency: editing?.currency ?? 'ARS',
-    categoryId: editing?.categoryId ?? '',
+    // A category that no longer exists counts as none: saving clears it from the expense.
+    categoryId: categories.some((category) => category.id === editing?.categoryId) ? editing.categoryId : '',
     installments: String(editing?.installments ?? 1),
   }))
   const [error, setError] = useState('')
@@ -120,10 +121,6 @@ export default function ExpenseModal({ cards, categories, initialCardId, editing
                   {category.name}
                 </option>
               ))}
-              {/* One that is no longer in the list stays selectable, not silently dropped. */}
-              {form.categoryId && !categories.some((category) => category.id === form.categoryId) && (
-                <option value={form.categoryId}>Categoría borrada</option>
-              )}
             </select>
           </label>
 

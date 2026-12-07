@@ -75,11 +75,13 @@ function appendItem({ file, validate, uniqueKey }, item, res) {
   sendJson(res, 201, item)
 }
 
-function removeItems({ file, idKey, findDeleteError }, { ids }, res) {
+function removeItems({ file, idKey, findDeleteError, beforeDelete }, body, res) {
+  const { ids } = body
   if (!Array.isArray(ids)) return sendJson(res, 400, { error: 'Falta la lista de ids' })
 
-  const deleteError = findDeleteError?.(ids)
+  const deleteError = findDeleteError?.(ids, body)
   if (deleteError) return sendJson(res, 409, { error: deleteError })
+  beforeDelete?.(ids, body)
 
   const items = readJson(file)
   const remaining = items.filter((item) => !ids.includes(item[idKey]))
@@ -153,7 +155,8 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
   // GET returns the whole array and POST appends the request body to it.
   // `uniqueKey` rejects items whose value for that field already exists.
   // `idKey` enables DELETE with a `{ ids }` body to remove items. `findDeleteError` (optional)
-  // gets the ids and returns why they can't be removed, if they can't.
+  // gets the ids and the request, and returns why they can't be removed, if they can't.
+  // `beforeDelete` (optional) fixes what points at them before they go.
   // `editable` enables PATCH with an `{ id, changes }` body: it merges `changes` into the
   // item whose `key` field equals `id`. Only the listed `fields` can change; `null` removes one.
   const stores = {
@@ -215,10 +218,33 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
       validate: isValidCategory,
       uniqueKey: 'id',
       idKey: 'id',
-      // A category with expenses stays: they would be left pointing at nothing.
-      findDeleteError: (ids) => {
+      // A category with expenses stays, unless the request says where they go (`moveTo`):
+      // the id of another category of the same kind, or null to leave them without one.
+      findDeleteError: (ids, { moveTo }) => {
         const used = new Set(readJson(dataFile('card-expenses.json')).map((expense) => expense.categoryId))
-        return ids.some((id) => used.has(id)) ? 'No se puede borrar una categoría que tiene gastos' : null
+        if (moveTo === null || !ids.some((id) => used.has(id))) return null
+        if (moveTo === undefined) return 'No se puede borrar una categoría que tiene gastos'
+        const categories = readJson(dataFile('categories.json'))
+        const target = categories.find((category) => category.id === moveTo)
+        const fits =
+          target &&
+          !ids.includes(moveTo) &&
+          categories.every((category) => !ids.includes(category.id) || category.kind === target.kind)
+        return fits ? null : 'Los gastos solo pueden pasar a otra categoría del mismo tipo'
+      },
+      beforeDelete: (ids, { moveTo }) => {
+        const file = dataFile('card-expenses.json')
+        const expenses = readJson(file)
+        if (!expenses.some((expense) => ids.includes(expense.categoryId))) return
+        writeJson(
+          file,
+          expenses.map((expense) => {
+            if (!ids.includes(expense.categoryId)) return expense
+            const moved = { ...expense, categoryId: moveTo }
+            if (!moveTo) delete moved.categoryId
+            return moved
+          }),
+        )
       },
       // The kind stays fixed: an expense category can't turn into an income one.
       editable: { key: 'id', fields: ['name', 'color', 'icon'] },
@@ -249,8 +275,9 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
     }
 
     // PUT replaces the catalog and the transactions with a backup of the portfolio
-    // (`{ assets, transactions }`), or the credit cards and their expenses with one of the
-    // cards (`{ cards, expenses }`), after keeping the files it replaces in `safetyDir`.
+    // (`{ assets, transactions }`), the credit cards and their expenses with one of the
+    // cards (`{ cards, expenses }`) or the categories with one of theirs (`{ categories }`),
+    // after keeping the files it replaces in `safetyDir`.
     if (route === '/api/backup' && method === 'PUT') {
       restoreData(await readBody(req), { dataDir, safetyDir })
       return sendJson(res, 200, { restored: true })
