@@ -22,6 +22,15 @@ export const ASSET_COLORS = [
 
 export const CASH_COLOR = '#a3e635'
 
+// The color of what is drawn on top of `color` (a `#rrggbb`): dark, or light when the
+// background is too dark for it to show (black, navy, a deep red). It goes by how bright
+// the eye sees the color (green counts the most, blue the least), not by its numbers.
+export function readableOn(color) {
+  const [red, green, blue] = [1, 3, 5].map((start) => parseInt(color.slice(start, start + 2), 16))
+  const brightness = (red * 299 + green * 587 + blue * 114) / 1000
+  return brightness < 110 ? '#f4f4f5' : '#111111'
+}
+
 // Stable per symbol, skipping colors other assets (or cash) already use while any is free.
 export function pickColor(symbol, usedColors = []) {
   const taken = [CASH_COLOR, ...usedColors]

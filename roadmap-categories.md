@@ -25,7 +25,7 @@ Las categorías son de toda la app: las usa el gestor de gastos (`roadmap-expens
 - [x] **Documento `categories.json`**: `{ id, name, color, icon, kind }`, con `kind` en `expense` o `income`, su validador (`isValidCategory`), su endpoint (`/api/categories`) y sus tests.
 - [x] **La pantalla**: la lista de categorías, separadas en gastos e ingresos, con agregar, editar (nombre, color e ícono; el tipo queda fijo) y quitar (dos clics). No deja repetir un nombre dentro del mismo tipo.
 - [x] **Categoría en los gastos de las tarjetas** (`categoryId` en `card-expenses.json`), opcional, elegida en el formulario del gasto y visible en la tabla. La API rechaza una categoría que no existe y bloquea borrar una que tiene gastos.
-- [x] **Más íconos, por tema.** 243 íconos (Lucide actualizado a 1.x) en 14 grupos (`ICON_GROUPS`); el formulario muestra el principal de cada uno y "Más íconos" abre la lista completa. Idea pendiente: un buscador.
+- [x] **Más íconos, por tema.** 244 íconos (Lucide actualizado a 1.x) en 14 grupos (`ICON_GROUPS`); el formulario muestra el principal de cada uno y "Más íconos" abre la lista completa. Idea pendiente: un buscador.
 - [x] **Categorías de arranque** en una app vacía y en la release (`server/starterCategories.js`): 11 de gastos (supermercado, comida y salidas, servicios, hogar, transporte, salud…) y 3 de ingresos (sueldo, inversiones, otros). Se pueden cambiar o borrar.
 - [x] **Quitar una categoría en uso**: el tacho pregunta a qué categoría del mismo tipo pasan sus gastos, o los deja "Sin categoría". Cada fila dice cuántos gastos tiene.
 - [x] **Backup propio** (`categories-backup-YYYY-MM-DD.csv`), con el botón "Backup" del encabezado. Al restaurar avisa cuántos gastos quedan sin categoría.

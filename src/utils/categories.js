@@ -38,6 +38,7 @@ export const ICON_GROUPS = [
     icons: [
       'car',
       'car-front',
+      'car-taxi-front',
       'bus',
       'bus-front',
       'train-front',
