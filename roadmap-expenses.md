@@ -19,8 +19,7 @@ Va a ser el inicio de la app (ver `ROADMAP.md`): lo que entra y lo que sale todo
 
 ### 3. Cuentas y tarjetas
 
-- [ ] **Cuentas**: efectivo, banco, billetera virtual. Cada movimiento sale de una o entra a una (`accountId`), y cada cuenta tiene su saldo.
-- [ ] **Transferencias entre cuentas**, que no son ni ingreso ni gasto.
+- [ ] **Cuenta en cada movimiento** y **transferencias entre cuentas**: las cuentas ya tienen su pantalla (`/accounts`); lo que falta está en `roadmap-accounts.md`.
 - [ ] **Las tarjetas de crédito adentro**: los gastos de las tarjetas se ven en el mes en que vencen, y el pago del resumen no se cuenta dos veces.
 - [ ] **Plata que va al portfolio**: un depósito en el portfolio es una transferencia, no un gasto.
 

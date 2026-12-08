@@ -1,11 +1,12 @@
 import { formatARS, formatDateTime } from '../utils/format.js'
 
-// Picks the display currency: dollars, or pesos at the CCL dollar (`rates`, null until they load).
+// Picks the display currency: dollars, or pesos at a dollar of `rates` (null until they
+// load): the CCL one, unless `kind` and its `name` say another ('official', "oficial").
 // Amounts in pesos wait in dollars until the rate arrives.
-export default function CurrencyToggle({ currency, rates, failed, onChange }) {
+export default function CurrencyToggle({ currency, rates, failed, onChange, kind = 'ccl', name = 'CCL' }) {
   const rateLabel = () => {
-    if (rates) return `Dólar CCL ${formatARS(rates.ccl)}`
-    return failed ? 'No se pudo cargar el dólar CCL' : 'Cargando dólar CCL…'
+    if (rates?.[kind]) return `Dólar ${name} ${formatARS(rates[kind])}`
+    return failed || rates ? `No se pudo cargar el dólar ${name}` : `Cargando dólar ${name}…`
   }
 
   return (

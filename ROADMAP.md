@@ -8,7 +8,8 @@ FinanzUp junta en un solo lugar las finanzas de una persona: los gastos de todos
 | --- | --- | --- | --- |
 | Portfolio | `/` | En uso | `roadmap-portfolio.md` |
 | Tarjetas de crédito | `/credit-card` | En uso | `roadmap-creditcard.md` |
-| Gestor de gastos | `/expenses` | Sin implementar | `roadmap-expenses.md` |
+| Cuentas | `/accounts` | Primera versión | `roadmap-accounts.md` |
+| Gestor de gastos | `/expenses` | Primera versión | `roadmap-expenses.md` |
 | Categorías | `/categories` | Sin implementar | `roadmap-categories.md` |
 
 ## Pendiente

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  isValidAccount,
   isValidAsset,
   isValidCard,
   isValidCardExpense,
@@ -253,6 +254,29 @@ describe('isValidMovement', () => {
     expect(validMovement({ ...movement, description: '' })).toBe(false)
     expect(validMovement({ ...movement, id: '' })).toBe(false)
     expect(validMovement({ ...movement, categoryId: '' })).toBe(false)
+  })
+})
+
+describe('isValidAccount', () => {
+  const account = { id: 'a1', name: 'Banco', color: '#60a5fa', currency: 'ARS', balance: 1500.5 }
+
+  it('accepts an account in pesos or in dollars, empty or set aside', () => {
+    expect(isValidAccount(account)).toBe(true)
+    expect(isValidAccount({ ...account, currency: 'USD', balance: 0, reserved: true })).toBe(true)
+  })
+
+  it('rejects another currency, a balance that is not a number of 0 or more, and a bad color', () => {
+    expect(isValidAccount({ ...account, currency: 'EUR' })).toBe(false)
+    expect(isValidAccount({ ...account, currency: undefined })).toBe(false)
+    expect(isValidAccount({ ...account, balance: '1500' })).toBe(false)
+    expect(isValidAccount({ ...account, balance: -1 })).toBe(false)
+    expect(isValidAccount({ ...account, color: 'azul' })).toBe(false)
+    expect(isValidAccount({ ...account, name: '' })).toBe(false)
+  })
+
+  it('only takes `reserved` as true: without it, the account is not set aside', () => {
+    expect(isValidAccount({ ...account, reserved: false })).toBe(false)
+    expect(isValidAccount({ ...account, reserved: 'yes' })).toBe(false)
   })
 })
 

@@ -47,6 +47,11 @@ export async function loadBudgetData() {
   return { budget, categories, cards, expenses }
 }
 
+// What the accounts page starts with: its one document.
+export async function loadAccountData() {
+  return { accounts: await read('/api/accounts') }
+}
+
 // What the expense manager starts with: its movements and the categories they are filed under.
 export async function loadMovementData() {
   const [movements, categories] = await Promise.all(['/api/movements', '/api/categories'].map(read))

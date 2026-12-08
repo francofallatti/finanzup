@@ -1,0 +1,42 @@
+# Roadmap: cuentas
+
+Qué va a tener la pantalla de cuentas (`/accounts`) y en qué orden. La idea: una cuenta por cada lugar donde hay plata (el banco, los dólares, las inversiones, la cripto, un fondo de emergencia), cada una con su saldo, y arriba el total de todas, en pesos o en dólares, al dólar oficial. Hoy tiene la primera versión. Arriba va lo pendiente y al final lo hecho.
+
+Es la base del gestor de gastos (`roadmap-expenses.md`) y del presupuesto (`roadmap-budget.md`): cada movimiento va a salir de una cuenta o entrar a una.
+
+## Pendiente
+
+### 1. Primera versión
+
+- [ ] **Sumarlo al backup.** Hoy `accounts.json` no entra en ninguno.
+- [ ] **Elegir el dólar** con el que se suma el total (MEP, CCL, blue…). Hoy es siempre el oficial.
+- [ ] **Ordenar las cuentas** arrastrando, como las categorías.
+- [ ] **Ícono por cuenta**, además del color.
+
+### 2. Movimientos
+
+- [ ] **Cuenta en cada movimiento** del gestor de gastos (`accountId`): un gasto baja el saldo de su cuenta y un ingreso lo sube. El saldo deja de cargarse a mano: pasa a ser el saldo inicial más sus movimientos.
+- [ ] **Transferencias entre cuentas**, que no son ni ingreso ni gasto (pasar plata al fondo de emergencia, comprar dólares).
+- [ ] **Movimientos de una cuenta**: al tocarla, lo que entró y lo que salió.
+- [ ] **El pago de un resumen de tarjeta** sale de una cuenta.
+
+### 3. Con el resto de la app
+
+- [ ] **Cuentas atadas al portfolio**: que la cuenta de inversiones y la de cripto tomen su saldo del valor del portfolio (acciones y efectivo, cripto) en vez de cargarlo a mano.
+- [ ] **El presupuesto sobre lo disponible**: que el presupuesto no cuente la plata reservada.
+- [ ] **El total en el inicio**, cuando el gestor de gastos pase a ser el inicio.
+
+### 4. Más adelante
+
+- [ ] **Historia del total**: cómo fue cambiando, cuenta por cuenta.
+- [ ] **Objetivo por cuenta** (llegar a tanto en el fondo de emergencia), con su barra.
+- [ ] **Otras monedas** además de pesos y dólares.
+
+## Hecho
+
+### 1. Primera versión
+
+- [x] **Documento `accounts.json`**: `{ id, name, color, currency, balance, reserved? }`, con `currency` en `ARS` o `USD`. Con su validador (`isValidAccount`), su endpoint (`/api/accounts`) y sus tests.
+- [x] **Los cálculos** (`utils/accounts.js`, con tests): el total, lo reservado, lo disponible y el peso de cada cuenta.
+- [x] **La pantalla**: el total de todas las cuentas en pesos o en dólares (selector "USD | ARS", como en el portfolio; arranca en pesos), al dólar oficial, lo disponible y lo reservado, y una tarjeta por cuenta con su saldo y su peso en el total. Con agregar, editar y quitar.
+- [x] **Cuentas reservadas** (un fondo de emergencia): suman en el total, pero no en lo disponible.

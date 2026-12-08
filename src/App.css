@@ -2407,3 +2407,31 @@ tbody tr:hover {
   border: 1px dashed var(--muted);
   border-radius: 50%;
 }
+
+/* Accounts (/accounts) */
+
+.account-badge {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  font-size: 11px;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.modal__form .account-reserved {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.modal__form .account-reserved input {
+  padding: 0;
+  accent-color: var(--accent);
+}

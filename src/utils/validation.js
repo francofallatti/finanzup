@@ -1,4 +1,5 @@
 // What the write endpoints (server/api.js) accept in each JSON document.
+import { ACCOUNT_CURRENCIES } from './accounts.js'
 import { CATEGORY_ICONS, CATEGORY_KINDS } from './categories.js'
 
 // Local date, with the time of day when it's known.
@@ -225,6 +226,16 @@ export const isValidMovement = (movement, today = localDay()) =>
   isPositive(movement.amount) &&
   isText(movement.description) &&
   isOptional(movement.categoryId, isText)
+
+// An account (accounts.json): where money is, with how much it has (`balance`, 0 or more)
+// in its `currency`. `reserved` marks money set aside: it is there, but not to be spent.
+export const isValidAccount = (account) =>
+  isText(account.id) &&
+  isText(account.name) &&
+  HEX_COLOR.test(account.color) &&
+  ACCOUNT_CURRENCIES.includes(account.currency) &&
+  isAmount(account.balance) &&
+  isOptional(account.reserved, (reserved) => reserved === true)
 
 // A category (categories.json): `kind` says whether it is for expenses or for income, and
 // `icon` is one of CATEGORY_ICONS. A subcategory has `parentId`; the API checks that it fits.

@@ -6,6 +6,7 @@ export const APP_NAME = 'FinanzUp'
 export const SCREENS = [
   { path: '/', label: 'Portfolio' },
   { path: '/credit-card', label: 'Tarjetas de crédito' },
+  { path: '/accounts', label: 'Cuentas' },
   { path: '/expenses', label: 'Gestor de gastos' },
   { path: '/budget', label: 'Presupuesto' },
   { path: '/categories', label: 'Categorías' },

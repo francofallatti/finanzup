@@ -1,6 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { loadBudgetData, loadCardData, loadCategoryData, loadData, loadMovementData } from './services/dataStore.js'
+import { loadAccountData, loadBudgetData, loadCardData, loadCategoryData, loadData, loadMovementData } from './services/dataStore.js'
 import { setFinnhubKey } from './services/finnhubQuotes.js'
 import { APP_NAME, SCREENS } from './screens.js'
 import './App.css'
@@ -22,6 +22,10 @@ const LOADERS = {
   '/expenses': async () => {
     const [{ default: ExpensesApp }, data] = await Promise.all([import('./ExpensesApp.jsx'), loadMovementData()])
     return <ExpensesApp initial={data} />
+  },
+  '/accounts': async () => {
+    const [{ default: AccountsApp }, data] = await Promise.all([import('./AccountsApp.jsx'), loadAccountData()])
+    return <AccountsApp initial={data} />
   },
   '/budget': async () => {
     const [{ default: BudgetApp }, data] = await Promise.all([import('./BudgetApp.jsx'), loadBudgetData()])

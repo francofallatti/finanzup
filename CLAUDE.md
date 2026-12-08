@@ -1,6 +1,6 @@
 # FinanzUp
 
-App personal para tener las finanzas de una persona en un solo lugar. Tiene cinco pantallas: el portfolio de cripto y acciones (`/`), las tarjetas de crédito (`/credit-card`, ver "Tarjetas de crédito"), el gestor de gastos (`/expenses`, ver "Gestor de gastos"), que va a ser el inicio, el presupuesto (`/budget`, ver "Presupuesto") y las categorías (`/categories`, ver "Categorías"). Se llamaba Portfolio Tracker: la carpeta del proyecto conserva ese nombre. Los repos son `finanzup-private` (`origin`, privado) y `finanzup` (`public`). Proyecto 100% vibe-coded: Claude decide e implementa; el usuario dice qué quiere y revisa el resultado en el navegador.
+App personal para tener las finanzas de una persona en un solo lugar. Tiene seis pantallas: el portfolio de cripto y acciones (`/`), las tarjetas de crédito (`/credit-card`, ver "Tarjetas de crédito"), las cuentas (`/accounts`, ver "Cuentas"), el gestor de gastos (`/expenses`, ver "Gestor de gastos"), que va a ser el inicio, el presupuesto (`/budget`, ver "Presupuesto") y las categorías (`/categories`, ver "Categorías"). Se llamaba Portfolio Tracker: la carpeta del proyecto conserva ese nombre. Los repos son `finanzup-private` (`origin`, privado) y `finanzup` (`public`). Proyecto 100% vibe-coded: Claude decide e implementa; el usuario dice qué quiere y revisa el resultado en el navegador.
 
 ## Cómo trabajar acá
 
@@ -39,6 +39,7 @@ src/
   CreditCardsApp.jsx las tarjetas de crédito (`/credit-card`): lo mismo para esa pantalla
   BudgetApp.jsx      el presupuesto (`/budget`): lo mismo para esa pantalla
   CategoriesApp.jsx  las categorías (`/categories`): lo mismo para esa pantalla
+  AccountsApp.jsx    las cuentas (`/accounts`): lo mismo para esa pantalla
   ExpensesApp.jsx    el gestor de gastos (`/expenses`): lo mismo para esa pantalla
   components/        AppMenu (el menú lateral de todas las pantallas, ver "Menú lateral"),
                      PortfolioHeader, HistoryChart, AllocationChart, AssetsTable,
@@ -49,11 +50,12 @@ src/
                      ColorPicker (la paleta, "Otro color" con el selector nativo y el último color elegido ahí,
                      que recuerda en `localStorage`, `last-custom-color`),
                      ConfirmButton (confirmación en dos clics para acciones destructivas),
-                     CurrencyToggle (USD | ARS en el encabezado)
+                     CurrencyToggle (USD | ARS en el encabezado; lo usan el portfolio, al CCL, y las cuentas, al oficial)
   components/transaction/  los campos de TransactionModal por tipo de operación: TradeFields (compra o venta: la
                      moneda, UsdTradeFields o PesosTradeFields, y con qué se paga o se cobra), IncomeFields,
                      SplitFields y AmountField (depósito, retiro o renta en efectivo)
   components/budget/ la pantalla de presupuesto: BudgetGroupModal (agregar o editar una parte)
+  components/accounts/  la pantalla de cuentas: AccountModal (agregar o editar una cuenta)
   components/movements/  la pantalla del gestor de gastos: DailyChart (gastos por día), CategoryChart (gastos por
                      categoría), MovementsList (los movimientos del mes, por día) y MovementModal (agregar o editar uno)
   components/categories/  la pantalla de categorías: CategoryModal (agregar o editar), DeleteCategoryModal
@@ -84,6 +86,7 @@ src/
                      backup.js (los backups en CSV, el del portfolio y el de las tarjetas: exportar, leer, validar y comparar),
                      cards.js (cálculos de las tarjetas: cuotas, límite en uso y series del gráfico),
                      categories.js (los tipos, los íconos permitidos y los helpers de las categorías),
+                     accounts.js (cálculos de las cuentas: el total en dólares, lo reservado y lo disponible),
                      movements.js (cálculos del gestor de gastos: totales del mes, gastos por categoría y por día),
                      budget.js (cálculos del presupuesto: lo gastado por categoría en un mes y cómo queda cada parte)
                      *.test.js: tests de Vitest al lado de cada archivo
@@ -340,12 +343,23 @@ Una segunda pantalla, con el mismo estilo, para llevar los gastos de las tarjeta
   - `SpendingChart`: "Día | Mes | Año" (estado local, arranca en "Mes"). La línea punteada son las cuotas por vencer; comparte el último punto con la llena para que se unan, y por eso el tooltip es propio (un solo monto por período).
 - El color de una tarjeta sale de la misma paleta que los activos (`ColorPicker`, `pickColor`). Son tonos claros, así que el texto de la tarjeta va oscuro.
 
+## Cuentas (`/accounts`)
+
+Dónde está la plata: una cuenta por cada lugar (el banco, los dólares, las inversiones, la cripto, un fondo de emergencia), cada una con su saldo, y arriba el total de todas. Es la base para el gestor de gastos y el presupuesto, que todavía no la usan. Lo pendiente está en `roadmap-accounts.md`.
+
+- Carga sus datos con `loadAccountData`: solo las cuentas. No usa `MoneyContext`.
+- Documento `accounts.json` en `src/data/` (se versiona; en la rama `release` va vacío, `build-release.mjs`, y el servidor lo crea vacío si falta): `{ id, name, color, currency, balance, reserved? }`. `currency` es `ARS` o `USD` (`ACCOUNT_CURRENCIES`); `balance`, el saldo en esa moneda, 0 o más, cargado a mano (hasta que los movimientos tengan cuenta, es la fuente de verdad); `reserved: true` marca plata que no se piensa tocar (un fondo de emergencia). Lo valida `isValidAccount`.
+- Endpoint `/api/accounts` con `POST`, `PATCH` y `DELETE` (`stores` en `server/api.js`). `PATCH` con `reserved: null` le quita la marca. No entra en ningún backup todavía.
+- El total ("main") no es una cuenta: es la suma de todas, en pesos o en dólares según el selector "USD | ARS" del encabezado, al dólar oficial de hoy. Es el `CurrencyToggle` del portfolio, con `kind="official"` (sin esos props usa el CCL), pero la moneda se recuerda aparte (`accounts-currency`) y arranca en pesos. El dólar sale de `useDollarRates` (dolarapi), que se pide solo si hay alguna cuenta. Elegir otro dólar está en el roadmap.
+- No se guarda nada derivado: `accountsSummary(accounts, rate, currency)` (`utils/accounts.js`, con tests) da `pesos` y `usd` (los saldos de cada moneda, tal cual), y en la moneda elegida `total`, `reserved` (lo de las cuentas reservadas), `available` (el resto) y, por cuenta, `value` y `share`. Sin cotización esos dan `null` (salvo que todas las cuentas ya estén en esa moneda) y el encabezado muestra los pesos y los dólares por separado.
+- `AccountsApp`: el encabezado (total, el selector de moneda, y al lado lo disponible, lo reservado y lo que hay en cada moneda) y una tarjeta por cuenta: saldo en su moneda, lo que cuenta en el total si está en la otra, la barra con su peso en el total, la etiqueta "Reservada", el lápiz y el tacho (dos clics). `AccountModal` pide nombre (no se repite), moneda, saldo, color (`ColorPicker`) y la casilla de plata reservada. Las tarjetas usan los estilos de las partes del presupuesto (`budget-group`).
+
 ## Gestor de gastos (`/expenses`)
 
 Lo que entra y lo que sale todos los días, mes por mes. Tiene su documento, sus cálculos y sus componentes; de las otras pantallas solo lee las categorías. Lo pendiente está en `roadmap-expenses.md`.
 
 - Carga sus datos con `loadMovementData`: los movimientos y las categorías. Todo en pesos (`formatARS`), sin `MoneyContext`.
-- Documento `movements.json` en `src/data/` (se versiona; en la rama `release` va vacío, `build-release.mjs`, y el servidor lo crea vacío si falta): `{ id, date, type, amount, description, categoryId? }`. `type` es `income` o `expense`; `amount`, en pesos, mayor a 0; `date` es `YYYY-MM-DD`, sin hora y nunca futura. Todavía no tiene moneda ni cuenta (`currency`, `accountId`): llegan con "Pesos y dólares" y "Cuentas" del roadmap. Lo valida `isValidMovement`.
+- Documento `movements.json` en `src/data/` (se versiona; en la rama `release` va vacío, `build-release.mjs`, y el servidor lo crea vacío si falta): `{ id, date, type, amount, description, categoryId? }`. `type` es `income` o `expense`; `amount`, en pesos, mayor a 0; `date` es `YYYY-MM-DD`, sin hora y nunca futura. Todavía no tiene moneda ni cuenta (`currency`, `accountId`): llegan con "Pesos y dólares" del roadmap y con "Cuenta en cada movimiento" de `roadmap-accounts.md`. Lo valida `isValidMovement`.
 - Endpoint `/api/movements` con `POST`, `PATCH` y `DELETE` (`stores` en `server/api.js`). La categoría tiene que existir y ser del tipo del movimiento (un gasto no va en "Sueldo"), así que pasar un movimiento de gasto a ingreso con su categoría puesta se rechaza: el formulario la quita al cambiar el tipo. No entra en ningún backup todavía.
 - No se guarda nada derivado: todo sale de `utils/movements.js`, con tests. `monthMovements` (los de un mes), `movementTotals` (`income`, `expense` y `balance`, sumados en centavos), `totalsByCategory` (lo gastado por categoría principal, de mayor a menor, con su `share`; una subcategoría cuenta en la suya y lo que no tiene categoría va junto, con `category: null`), `dailySeries` (un punto por día del mes) y `groupByDay` (los movimientos por día, el más nuevo primero, con el neto de cada día).
 - `ExpensesApp`: en el encabezado, el mes (flechas; arranca en el de hoy y no pasa de ahí) con su saldo (lo que entró menos lo que salió), y al lado los gastos y los ingresos del mes. Después `DailyChart` (barras con lo gastado cada día; los ingresos solo en el tooltip, porque un sueldo aplastaría las demás barras) y `CategoryChart` (torta de gastos por categoría principal, con la lista de montos y %). Abajo `MovementsList`: los movimientos del mes agrupados por día, con el neto del día, las pestañas "Todos | Gastos | Ingresos", y el lápiz y el tacho (dos clics) en cada uno.
@@ -380,11 +394,12 @@ La tercera pantalla, con el mismo estilo: las categorías de toda la app, separa
 
 ## Pendientes
 
-Hay seis roadmaps, uno general y uno por pantalla:
+Hay siete roadmaps, uno general y uno por pantalla:
 
 - `ROADMAP.md`: la app entera (nombre, estructura, datos compartidos entre pantallas, el ejecutable, calidad técnica).
 - `roadmap-portfolio.md`: el portfolio. Era el roadmap general hasta el cambio de nombre, así que tiene casi toda la historia.
 - `roadmap-creditcard.md`: las tarjetas de crédito.
+- `roadmap-accounts.md`: las cuentas.
 - `roadmap-expenses.md`: el gestor de gastos.
 - `roadmap-budget.md`: el presupuesto.
 - `roadmap-categories.md`: las categorías.

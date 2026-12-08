@@ -209,6 +209,24 @@ describe('standalone server', () => {
     expect((await get('/api/categories')).map((category) => category.id)).not.toContain(second.id)
   })
 
+  it('saves, edits and deletes the accounts', async () => {
+    const account = { id: 'a1', name: 'Banco', color: '#60a5fa', currency: 'ARS', balance: 1000, reserved: true }
+    const patch = (changes) => send('/api/accounts', 'PATCH', { id: 'a1', changes })
+
+    expect(await get('/api/accounts')).toEqual([])
+    expect((await send('/api/accounts', 'POST', { ...account, balance: '1000' })).status).toBe(400)
+    expect((await send('/api/accounts', 'POST', account)).status).toBe(201)
+    expect((await send('/api/accounts', 'POST', account)).status).toBe(409)
+
+    expect((await patch({ balance: -5 })).status).toBe(400)
+    // null takes it out of the ones set aside.
+    expect((await patch({ balance: 2500, currency: 'USD', reserved: null })).status).toBe(200)
+    expect(await get('/api/accounts')).toEqual([{ id: 'a1', name: 'Banco', color: '#60a5fa', currency: 'USD', balance: 2500 }])
+
+    expect((await send('/api/accounts', 'DELETE', { ids: ['a1'] })).status).toBe(200)
+    expect(await get('/api/accounts')).toEqual([])
+  })
+
   it('saves, edits and deletes the movements of the expense manager', async () => {
     const movement = { id: 'm1', date: '2026-01-06', type: 'expense', amount: 300, description: 'Verdulería' }
     const patch = (changes) => send('/api/movements', 'PATCH', { id: 'm1', changes })

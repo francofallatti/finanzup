@@ -1,0 +1,208 @@
+import { useCallback, useMemo, useState } from 'react'
+import { Lock, Pencil, Plus, Trash2 } from 'lucide-react'
+import AppMenu, { MenuButton, useAppMenu } from './components/AppMenu.jsx'
+import ConfirmButton from './components/ConfirmButton.jsx'
+import CurrencyToggle from './components/CurrencyToggle.jsx'
+import AccountModal from './components/accounts/AccountModal.jsx'
+import { useDollarRates } from './hooks/useMoney.js'
+import { deleteItems, saveItem, updateItem } from './services/dataStore.js'
+import { accountsSummary } from './utils/accounts.js'
+import { formatARS, formatPesosAndDollars, formatUSD } from './utils/format.js'
+
+// The currency the totals show in, remembered per browser. It starts in pesos.
+const CURRENCY_KEY = 'accounts-currency'
+const readCurrency = () => {
+  try {
+    return localStorage.getItem(CURRENCY_KEY) === 'USD' ? 'USD' : 'ARS'
+  } catch {
+    return 'ARS'
+  }
+}
+
+const dollars = (value) => `US${formatUSD(value)}`
+const moneyIn = (currency) => (currency === 'USD' ? dollars : formatARS)
+
+// The accounts screen (/accounts): where the money is, account by account, and the total of
+// them all in pesos or in dollars ("USD | ARS", as in the portfolio), at the official
+// dollar. It keeps its own document (accounts.json).
+export default function AccountsApp({ initial }) {
+  const [accounts, setAccounts] = useState(initial.accounts)
+  const [currency, setCurrency] = useState(readCurrency)
+  // null when closed; `account` is the one being edited.
+  const [modal, setModal] = useState(null)
+  const [error, setError] = useState('')
+  const menu = useAppMenu()
+  const closeModal = useCallback(() => setModal(null), [])
+
+  // The rate only matters once there are pesos to turn into dollars, or dollars into pesos.
+  const { rates, failed } = useDollarRates(accounts.length > 0)
+  const rate = rates?.official ?? null
+  const summary = useMemo(() => accountsSummary(accounts, rate, currency), [accounts, rate, currency])
+  const money = moneyIn(currency)
+
+  const changeCurrency = (next) => {
+    setCurrency(next)
+    try {
+      localStorage.setItem(CURRENCY_KEY, next)
+    } catch {
+      // Not remembered; the currency still changes for this visit.
+    }
+  }
+
+  const saveAccount = async (account) => {
+    if (modal.account) {
+      const { id, ...fields } = account
+      await updateItem('/api/accounts', id, { ...fields, reserved: fields.reserved ?? null })
+      setAccounts((prev) => prev.map((item) => (item.id === id ? account : item)))
+    } else {
+      await saveItem('/api/accounts', account)
+      setAccounts((prev) => [...prev, account])
+    }
+    setModal(null)
+  }
+
+  const deleteAccount = async (id) => {
+    setError('')
+    try {
+      await deleteItems('/api/accounts', [id])
+      setAccounts((prev) => prev.filter((account) => account.id !== id))
+    } catch (deleteError) {
+      setError(deleteError.message)
+    }
+  }
+
+  const connections = [
+    {
+      name: 'Dólar de hoy',
+      source: 'dolarapi',
+      ...(accounts.length > 0
+        ? { status: failed ? 'error' : rates ? 'live' : 'connecting' }
+        : { status: 'idle', label: 'En pausa', hint: 'Se pide cuando hay alguna cuenta' }),
+    },
+  ]
+
+  return (
+    <div className="app">
+      <AppMenu menu={menu} current="/accounts" connections={connections} />
+      <header className="header">
+        <div className="header__aside">
+          <MenuButton menu={menu} connections={connections} />
+          <CurrencyToggle
+            currency={currency}
+            rates={rates}
+            failed={failed}
+            onChange={changeCurrency}
+            kind="official"
+            name="oficial"
+          />
+        </div>
+
+        <div className="header__total">
+          <span className="label">Total de mis cuentas</span>
+          <div className="header__value">
+            <strong>
+              {summary.total === null ? formatPesosAndDollars(summary.pesos, summary.usd) : money(summary.total)}
+            </strong>
+          </div>
+          {summary.total === null && (
+            <span className={`label${failed ? ' down' : ''}`}>
+              {failed || rates ? 'Sin cotización del dólar oficial: no se puede sumar todo junto' : 'Cargando el dólar…'}
+            </span>
+          )}
+        </div>
+
+        <div className="gain-card gain-card--neutral">
+          <span className="label">Disponible</span>
+          <strong>{summary.available === null ? '—' : money(summary.available)}</strong>
+          <dl className="gain-card__breakdown">
+            <div>
+              <dt title="Lo que hay en las cuentas marcadas como reservadas: suma en el total, pero no es para gastar">
+                Reservado
+              </dt>
+              <dd>{summary.reserved === null ? '—' : money(summary.reserved)}</dd>
+            </div>
+            <div>
+              <dt>En pesos</dt>
+              <dd>{formatARS(summary.pesos)}</dd>
+            </div>
+            <div>
+              <dt>En dólares</dt>
+              <dd>{dollars(summary.usd)}</dd>
+            </div>
+          </dl>
+        </div>
+      </header>
+
+      {error && <p className="modal__error">{error}</p>}
+
+      <section className="budget">
+        <div className="assets__toolbar">
+          <h3>Cuentas</h3>
+          <button type="button" className="add-button add-button--small" onClick={() => setModal({ account: null })}>
+            <Plus size={14} /> Agregar cuenta
+          </button>
+        </div>
+
+        {accounts.length === 0 && (
+          <p className="categories__empty">
+            Creá una cuenta por cada lugar donde tenés plata (el banco, los dólares, las inversiones, la cripto, un fondo
+            de emergencia) y cargale su saldo. El total las suma todas en dólares.
+          </p>
+        )}
+
+        <div className="budget__groups">
+          {summary.items.map(({ account, value, share }) => {
+            const inDollars = account.currency === 'USD'
+            return (
+              <article key={account.id} className="budget-group">
+                <div className="budget-group__header">
+                  <span className="budget-group__dot" style={{ background: account.color }} />
+                  <h4>{account.name}</h4>
+                  {account.reserved && (
+                    <span className="account-badge" title="Suma en el total, pero no en lo disponible">
+                      <Lock size={11} /> Reservada
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    className="order__delete order__edit"
+                    aria-label={`Editar ${account.name}`}
+                    onClick={() => setModal({ account })}
+                  >
+                    <Pencil size={16} />
+                  </button>
+                  <ConfirmButton
+                    className="order__delete"
+                    ariaLabel={`Quitar ${account.name}`}
+                    confirmLabel="¿Quitar?"
+                    onConfirm={() => deleteAccount(account.id)}
+                  >
+                    <Trash2 size={16} />
+                  </ConfirmButton>
+                </div>
+
+                <p className="budget-group__amounts">
+                  <strong>{inDollars ? dollars(account.balance) : formatARS(account.balance)}</strong>
+                </p>
+                {/* What it counts as in the total, when that is in the other currency. */}
+                {account.currency !== currency && value !== null && (
+                  <p className="budget-group__left">{money(value)} al dólar oficial</p>
+                )}
+                {share !== null && (
+                  <>
+                    <div className="budget-group__bar">
+                      <span style={{ width: `${share}%`, background: account.color }} />
+                    </div>
+                    <p className="budget-group__left">{share.toFixed(1)}% del total</p>
+                  </>
+                )}
+              </article>
+            )
+          })}
+        </div>
+      </section>
+
+      {modal && <AccountModal editing={modal.account} accounts={accounts} onSubmit={saveAccount} onClose={closeModal} />}
+    </div>
+  )
+}

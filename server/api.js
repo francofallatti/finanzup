@@ -7,6 +7,7 @@ import { findParentError } from '../src/utils/categories.js'
 import { SNAPSHOT_INTERVAL } from '../src/utils/history.js'
 import { usedSymbols } from '../src/utils/portfolio.js'
 import {
+  isValidAccount,
   isValidAsset,
   isValidBudget,
   isValidCard,
@@ -41,6 +42,8 @@ const EMPTY_DOCUMENTS = {
   'categories.json': STARTER_CATEGORIES,
   // The expense manager (/expenses): what came in and what went out.
   'movements.json': [],
+  // The accounts (/accounts): where the money is.
+  'accounts.json': [],
   // The budget (/budget): one object, not a list.
   [BUDGET_FILE]: { income: 0, groups: [] },
 }
@@ -250,6 +253,13 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
         key: 'id',
         fields: ['cardId', 'date', 'description', 'amount', 'installments', 'currency', 'categoryId'],
       },
+    },
+    '/api/accounts': {
+      file: dataFile('accounts.json'),
+      validate: isValidAccount,
+      uniqueKey: 'id',
+      idKey: 'id',
+      editable: { key: 'id', fields: ['name', 'color', 'currency', 'balance', 'reserved'] },
     },
     '/api/movements': {
       file: dataFile('movements.json'),
