@@ -148,14 +148,14 @@ describe('the backup of the categories', () => {
 })
 
 const accounts = [
-  { id: 'a1', name: 'Banco', color: '#60a5fa', currency: 'ARS', balance: 300000.5 },
+  { id: 'a1', name: 'Banco', color: '#60a5fa', currency: 'ARS', balance: 300000.5, icon: 'landmark' },
   { id: 'a2', name: 'Fondo, "el intocable"', color: '#f87171', currency: 'USD', balance: 0, reserved: true },
 ]
 
 describe('the backup of the accounts', () => {
   it('rebuilds exactly the accounts, in a file of its own', () => {
     const csv = toBackupCsv({ accounts })
-    expect(csv.split('\r\n')[0]).toBe('record,id,name,color,currency,balance,reserved')
+    expect(csv.split('\r\n')[0]).toBe('record,id,name,color,currency,balance,reserved,icon')
     expect(parseBackupCsv(csv)).toEqual({ accounts })
     expect(parseBackupCsv(toBackupCsv({ accounts: [] }))).toEqual({ accounts: [] })
     expect(backupKind({ accounts })).toBe('accounts')
@@ -164,6 +164,13 @@ describe('the backup of the accounts', () => {
     expect(backupKind(parseBackupCsv(toBackupCsv(cardData)))).toBe('cards')
     expect(backupKind(parseBackupCsv(toBackupCsv({ categories })))).toBe('categories')
     expect(backupKind(parseBackupCsv(toBackupCsv(data)))).toBe('portfolio')
+  })
+
+  it('reads a file exported before the accounts had an icon', () => {
+    const old = 'record,id,name,color,currency,balance,reserved\r\naccount,a1,Banco,#60a5fa,ARS,1500,\r\nend,1,,,,,\r\n'
+    expect(parseBackupCsv(old)).toEqual({
+      accounts: [{ id: 'a1', name: 'Banco', color: '#60a5fa', currency: 'ARS', balance: 1500 }],
+    })
   })
 
   it('only writes and reads `reserved` as true', () => {

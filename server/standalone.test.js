@@ -223,7 +223,19 @@ describe('standalone server', () => {
     expect((await patch({ balance: 2500, currency: 'USD', reserved: null })).status).toBe(200)
     expect(await get('/api/accounts')).toEqual([{ id: 'a1', name: 'Banco', color: '#60a5fa', currency: 'USD', balance: 2500 }])
 
-    expect((await send('/api/accounts', 'DELETE', { ids: ['a1'] })).status).toBe(200)
+    // An icon is one of the known ones; null takes it away.
+    expect((await patch({ icon: 'nope' })).status).toBe(400)
+    expect((await patch({ icon: 'vault' })).status).toBe(200)
+    expect((await get('/api/accounts'))[0].icon).toBe('vault')
+    expect((await patch({ icon: null })).status).toBe(200)
+
+    // PUT saves them in the order given, and only with every one of them.
+    expect((await send('/api/accounts', 'POST', { ...account, id: 'a2', name: 'Dólares' })).status).toBe(201)
+    expect((await send('/api/accounts', 'PUT', { ids: ['a2'] })).status).toBe(400)
+    expect((await send('/api/accounts', 'PUT', { ids: ['a2', 'a1'] })).status).toBe(200)
+    expect((await get('/api/accounts')).map((item) => item.id)).toEqual(['a2', 'a1'])
+
+    expect((await send('/api/accounts', 'DELETE', { ids: ['a1', 'a2'] })).status).toBe(200)
     expect(await get('/api/accounts')).toEqual([])
   })
 

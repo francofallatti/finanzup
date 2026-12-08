@@ -2422,6 +2422,24 @@ tbody tr:hover {
   border-radius: 999px;
 }
 
+/* The accounts being put in order: each card is dragged to its place. */
+.account-card.is-sortable {
+  cursor: grab;
+  user-select: none;
+}
+
+.account-card.is-dragging {
+  opacity: 0.4;
+}
+
+.account-card.is-drop-before {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.account-card.is-drop-after {
+  box-shadow: inset -3px 0 0 var(--accent);
+}
+
 .modal__form .account-reserved {
   flex-direction: row;
   align-items: center;

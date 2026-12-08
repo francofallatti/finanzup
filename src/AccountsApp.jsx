@@ -1,13 +1,14 @@
 import { useCallback, useMemo, useState } from 'react'
-import { Lock, Pencil, Plus, Trash2 } from 'lucide-react'
+import { GripHorizontal, Lock, Pencil, Plus, Trash2 } from 'lucide-react'
 import AppMenu, { MenuButton, useAppMenu } from './components/AppMenu.jsx'
 import BackupModal from './components/BackupModal.jsx'
 import ConfirmButton from './components/ConfirmButton.jsx'
 import CurrencyToggle from './components/CurrencyToggle.jsx'
 import AccountModal from './components/accounts/AccountModal.jsx'
+import CategoryIcon from './components/categories/CategoryIcon.jsx'
 import { useDollarRates } from './hooks/useMoney.js'
-import { deleteItems, restoreBackup, saveItem, updateItem } from './services/dataStore.js'
-import { accountsSummary } from './utils/accounts.js'
+import { deleteItems, reorderItems, restoreBackup, saveItem, updateItem } from './services/dataStore.js'
+import { DEFAULT_ACCOUNT_ICON, accountsSummary, moveAccount } from './utils/accounts.js'
 import { formatARS, formatPesosAndDollars, formatUSD } from './utils/format.js'
 
 // The currency the totals show in, remembered per browser. It starts in pesos.
@@ -32,6 +33,10 @@ export default function AccountsApp({ initial }) {
   // null when closed; `account` is the one being edited.
   const [modal, setModal] = useState(null)
   const [error, setError] = useState('')
+  // While the accounts are being put in order, each card is dragged instead of showing its buttons.
+  const [sorting, setSorting] = useState(false)
+  // The card being dragged (`id`) and where it would land: on the card `over`, `after` it or before.
+  const [drag, setDrag] = useState(null)
   const menu = useAppMenu()
   const closeModal = useCallback(() => setModal(null), [])
   const [backupOpen, setBackupOpen] = useState(false)
@@ -71,6 +76,42 @@ export default function AccountsApp({ initial }) {
       setAccounts((prev) => prev.filter((account) => account.id !== id))
     } catch (deleteError) {
       setError(deleteError.message)
+    }
+  }
+
+  // On which side of `account` the dragged one would land, or null when it can't go there.
+  // The cards go in a grid, so it is the half of the card the pointer is on, left or right.
+  const landingOn = (account, event) => {
+    if (!drag || drag.id === account.id) return null
+    const { left, width } = event.currentTarget.getBoundingClientRect()
+    return { after: event.clientX > left + width / 2 }
+  }
+
+  const dragOver = (account) => (event) => {
+    const landing = landingOn(account, event)
+    if (!landing) return
+    // Without this the browser doesn't let it be dropped here.
+    event.preventDefault()
+    setDrag((prev) =>
+      prev.over === account.id && prev.after === landing.after ? prev : { ...prev, over: account.id, after: landing.after },
+    )
+  }
+
+  // Saves the new order. The list changes at once and goes back if it can't be saved.
+  const drop = (account) => async (event) => {
+    const landing = landingOn(account, event)
+    setDrag(null)
+    if (!landing) return
+    event.preventDefault()
+    const next = moveAccount(accounts, drag.id, account.id, landing.after)
+    if (next === accounts) return
+    setError('')
+    setAccounts(next)
+    try {
+      await reorderItems('/api/accounts', next.map((item) => item.id))
+    } catch (moveError) {
+      setAccounts(accounts)
+      setError(moveError.message)
     }
   }
 
@@ -148,6 +189,19 @@ export default function AccountsApp({ initial }) {
         <div className="assets__toolbar">
           <h3>Cuentas</h3>
           <div className="assets__actions">
+            {accounts.length > 1 && (
+              <button
+                type="button"
+                className="ghost-button categories__sort"
+                aria-pressed={sorting}
+                onClick={() => {
+                  setDrag(null)
+                  setSorting(!sorting)
+                }}
+              >
+                {sorting ? 'Listo' : 'Ordenar'}
+              </button>
+            )}
             <button type="button" className="ghost-button" onClick={() => setBackupOpen(true)}>
               Backup
             </button>
@@ -167,32 +221,53 @@ export default function AccountsApp({ initial }) {
         <div className="budget__groups">
           {summary.items.map(({ account, value, share }) => {
             const inDollars = account.currency === 'USD'
+            const landing = drag?.over === account.id ? (drag.after ? ' is-drop-after' : ' is-drop-before') : ''
             return (
-              <article key={account.id} className="budget-group">
+              <article
+                key={account.id}
+                className={`budget-group account-card${sorting ? ' is-sortable' : ''}${
+                  drag?.id === account.id ? ' is-dragging' : ''
+                }${landing}`}
+                draggable={sorting}
+                onDragStart={(event) => {
+                  // Firefox only starts a drag that carries something.
+                  event.dataTransfer.setData('text/plain', account.id)
+                  event.dataTransfer.effectAllowed = 'move'
+                  setDrag({ id: account.id, over: null, after: false })
+                }}
+                onDragOver={sorting ? dragOver(account) : undefined}
+                onDrop={sorting ? drop(account) : undefined}
+                onDragEnd={() => setDrag(null)}
+              >
                 <div className="budget-group__header">
-                  <span className="budget-group__dot" style={{ background: account.color }} />
+                  {sorting && <GripHorizontal size={16} className="categories__grip" aria-hidden="true" />}
+                  <CategoryIcon icon={account.icon ?? DEFAULT_ACCOUNT_ICON} color={account.color} />
                   <h4>{account.name}</h4>
                   {account.reserved && (
                     <span className="account-badge" title="Suma en el total, pero no en lo disponible">
                       <Lock size={11} /> Reservada
                     </span>
                   )}
-                  <button
-                    type="button"
-                    className="order__delete order__edit"
-                    aria-label={`Editar ${account.name}`}
-                    onClick={() => setModal({ account })}
-                  >
-                    <Pencil size={16} />
-                  </button>
-                  <ConfirmButton
-                    className="order__delete"
-                    ariaLabel={`Quitar ${account.name}`}
-                    confirmLabel="¿Quitar?"
-                    onConfirm={() => deleteAccount(account.id)}
-                  >
-                    <Trash2 size={16} />
-                  </ConfirmButton>
+                  {!sorting && (
+                    <>
+                      <button
+                        type="button"
+                        className="order__delete order__edit"
+                        aria-label={`Editar ${account.name}`}
+                        onClick={() => setModal({ account })}
+                      >
+                        <Pencil size={16} />
+                      </button>
+                      <ConfirmButton
+                        className="order__delete"
+                        ariaLabel={`Quitar ${account.name}`}
+                        confirmLabel="¿Quitar?"
+                        onConfirm={() => deleteAccount(account.id)}
+                      >
+                        <Trash2 size={16} />
+                      </ConfirmButton>
+                    </>
+                  )}
                 </div>
 
                 <p className="budget-group__amounts">

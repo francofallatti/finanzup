@@ -274,6 +274,12 @@ describe('isValidAccount', () => {
     expect(isValidAccount({ ...account, name: '' })).toBe(false)
   })
 
+  it('takes an icon, when it has one, only from the ones there are', () => {
+    expect(isValidAccount({ ...account, icon: 'landmark' })).toBe(true)
+    expect(isValidAccount({ ...account, icon: 'nope' })).toBe(false)
+    expect(isValidAccount({ ...account, icon: '' })).toBe(false)
+  })
+
   it('only takes `reserved` as true: without it, the account is not set aside', () => {
     expect(isValidAccount({ ...account, reserved: false })).toBe(false)
     expect(isValidAccount({ ...account, reserved: 'yes' })).toBe(false)

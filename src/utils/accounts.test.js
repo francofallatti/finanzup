@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { accountsSummary } from './accounts.js'
+import { accountsSummary, moveAccount } from './accounts.js'
 
 const bank = { id: 'a1', name: 'Banco', color: '#60a5fa', currency: 'ARS', balance: 300000 }
 const dollars = { id: 'a2', name: 'Dólares', color: '#34d399', currency: 'USD', balance: 500 }
@@ -47,5 +47,23 @@ describe('accountsSummary', () => {
     expect(accountsSummary(cents, 1500).total).toBe(0.3)
     expect(accountsSummary([], 1500)).toEqual({ pesos: 0, usd: 0, total: 0, reserved: 0, available: 0, items: [] })
     expect(accountsSummary([{ ...dollars, balance: 0 }], 1500).items[0].share).toBe(0)
+  })
+})
+
+describe('moveAccount', () => {
+  const accounts = [bank, dollars, emergency]
+  const order = (list) => list.map((account) => account.id)
+
+  it('puts an account before another one, or after it', () => {
+    expect(order(moveAccount(accounts, 'a3', 'a1'))).toEqual(['a3', 'a1', 'a2'])
+    expect(order(moveAccount(accounts, 'a1', 'a3', true))).toEqual(['a2', 'a3', 'a1'])
+    expect(order(moveAccount(accounts, 'a1', 'a3'))).toEqual(['a2', 'a1', 'a3'])
+  })
+
+  it('gives the same list back when nothing moves', () => {
+    expect(moveAccount(accounts, 'a1', 'a2')).toBe(accounts)
+    expect(moveAccount(accounts, 'a2', 'a1', true)).toBe(accounts)
+    expect(moveAccount(accounts, 'a1', 'a1')).toBe(accounts)
+    expect(moveAccount(accounts, 'a1', 'nope')).toBe(accounts)
   })
 })

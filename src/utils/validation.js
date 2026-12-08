@@ -229,13 +229,15 @@ export const isValidMovement = (movement, today = localDay()) =>
 
 // An account (accounts.json): where money is, with how much it has (`balance`, 0 or more)
 // in its `currency`. `reserved` marks money set aside: it is there, but not to be spent.
+// `icon`, when it has one, is one of CATEGORY_ICONS.
 export const isValidAccount = (account) =>
   isText(account.id) &&
   isText(account.name) &&
   HEX_COLOR.test(account.color) &&
   ACCOUNT_CURRENCIES.includes(account.currency) &&
   isAmount(account.balance) &&
-  isOptional(account.reserved, (reserved) => reserved === true)
+  isOptional(account.reserved, (reserved) => reserved === true) &&
+  isOptional(account.icon, (icon) => CATEGORY_ICONS.includes(icon))
 
 // A category (categories.json): `kind` says whether it is for expenses or for income, and
 // `icon` is one of CATEGORY_ICONS. A subcategory has `parentId`; the API checks that it fits.

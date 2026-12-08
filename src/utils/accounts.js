@@ -4,6 +4,22 @@
 
 export const ACCOUNT_CURRENCIES = ['ARS', 'USD']
 
+// The icon of an account that has none (one saved before accounts had icons), and the one a
+// new account starts with. One of CATEGORY_ICONS, as every account icon.
+export const DEFAULT_ACCOUNT_ICON = 'landmark'
+
+// The accounts with `id` moved next to `targetId`: before it, or `after` it. The same list
+// when nothing would change.
+export function moveAccount(accounts, id, targetId, after = false) {
+  const account = accounts.find((candidate) => candidate.id === id)
+  const target = accounts.find((candidate) => candidate.id === targetId)
+  if (!account || !target || account === target) return accounts
+
+  const moved = accounts.filter((candidate) => candidate !== account)
+  moved.splice(moved.indexOf(target) + (after ? 1 : 0), 0, account)
+  return moved.every((candidate, index) => candidate === accounts[index]) ? accounts : moved
+}
+
 const toCents = (amount) => Math.round(amount * 100)
 
 // How the accounts add up in `currency` ('ARS' or 'USD') at `rate` (pesos per dollar; null

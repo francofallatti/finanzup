@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react'
-import { LayoutGrid, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import ColorPicker from '../ColorPicker.jsx'
 import CategoryIcon from './CategoryIcon.jsx'
+import IconField from './IconField.jsx'
 import IconPickerModal from './IconPickerModal.jsx'
-import { CATEGORY_ICON_COMPONENTS } from './categoryIcons.js'
 import { useCloseOnEscape } from '../../hooks/useCloseOnEscape.js'
-import { ICON_GROUPS, MAIN_ICONS, KIND_LABELS, isNameTaken, subcategoriesOf } from '../../utils/categories.js'
+import { MAIN_ICONS, KIND_LABELS, isNameTaken, subcategoriesOf } from '../../utils/categories.js'
 import { pickColor } from '../../utils/colors.js'
 
 // Adds a category of `kind`, or edits `editing` (its kind stays). `categories` are all the
@@ -80,9 +80,6 @@ export default function CategoryModal({ editing = null, kind, parentId, categori
     )
   }
 
-  // The main icon of each group, plus the chosen one when it came from the whole list.
-  const shownIcons = MAIN_ICONS.includes(form.icon) ? MAIN_ICONS : [form.icon, ...MAIN_ICONS]
-
   return (
     <div
       className="modal-backdrop"
@@ -130,38 +127,12 @@ export default function CategoryModal({ editing = null, kind, parentId, categori
             </label>
           )}
 
-          <div className="field">
-            Ícono
-            <div className="icon-picker" role="group" aria-label="Íconos">
-              {shownIcons.map((icon) => {
-                const Icon = CATEGORY_ICON_COMPONENTS[icon]
-                const group = ICON_GROUPS.find((candidate) => candidate.icons[0] === icon)
-                return (
-                  <button
-                    key={icon}
-                    type="button"
-                    className="icon-picker__option"
-                    title={group?.label ?? icon}
-                    aria-label={group?.label ?? icon}
-                    aria-pressed={icon === form.icon}
-                    onClick={() => setForm((prev) => ({ ...prev, icon }))}
-                  >
-                    <Icon size={18} />
-                  </button>
-                )
-              })}
-              <button
-                type="button"
-                className="icon-picker__option icon-picker__more"
-                title="Más íconos"
-                aria-label="Más íconos"
-                onClick={() => setPickingIcon(true)}
-              >
-                <LayoutGrid size={16} />
-                Más
-              </button>
-            </div>
-          </div>
+          <IconField
+            value={form.icon}
+            icons={MAIN_ICONS}
+            onChange={(icon) => setForm((prev) => ({ ...prev, icon }))}
+            onMore={() => setPickingIcon(true)}
+          />
 
           <div className="field">
             Color

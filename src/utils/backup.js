@@ -38,7 +38,7 @@ const TRANSACTION_FIELDS = [
 const CARD_FIELDS = ['id', 'name', 'limit', 'color', 'last4', 'closingDay', 'dueDay', 'statements', 'payments', 'dollar']
 const EXPENSE_FIELDS = ['id', 'cardId', 'date', 'description', 'amount', 'installments', 'currency', 'categoryId']
 const CATEGORY_FIELDS = ['id', 'name', 'color', 'icon', 'kind', 'parentId']
-const ACCOUNT_FIELDS = ['id', 'name', 'color', 'currency', 'balance', 'reserved']
+const ACCOUNT_FIELDS = ['id', 'name', 'color', 'currency', 'balance', 'reserved', 'icon']
 // Each kind of backup: its records (`key` is where their items go in the backup and `id` the
 // field that tells them apart) and the columns of its file. A file without one of the `optional` columns (one exported before
 // the field existed) is still read.
@@ -68,6 +68,7 @@ const KINDS = {
   accounts: {
     records: { account: { key: 'accounts', id: 'id', fields: ACCOUNT_FIELDS } },
     columns: ['record', ...ACCOUNT_FIELDS],
+    optional: ['icon'],
     file: 'accounts-backup',
   },
 }

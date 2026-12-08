@@ -259,7 +259,8 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
       validate: isValidAccount,
       uniqueKey: 'id',
       idKey: 'id',
-      editable: { key: 'id', fields: ['name', 'color', 'currency', 'balance', 'reserved'] },
+      sortable: true,
+      editable: { key: 'id', fields: ['name', 'color', 'icon', 'currency', 'balance', 'reserved'] },
     },
     '/api/movements': {
       file: dataFile('movements.json'),

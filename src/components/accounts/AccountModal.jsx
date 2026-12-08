@@ -1,24 +1,35 @@
 import { useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import ColorPicker from '../ColorPicker.jsx'
+import CategoryIcon from '../categories/CategoryIcon.jsx'
+import IconField from '../categories/IconField.jsx'
+import IconPickerModal from '../categories/IconPickerModal.jsx'
 import { useCloseOnEscape } from '../../hooks/useCloseOnEscape.js'
+import { DEFAULT_ACCOUNT_ICON } from '../../utils/accounts.js'
+import { ICON_GROUPS } from '../../utils/categories.js'
 import { pickColor } from '../../utils/colors.js'
 
-// Adds an account, or edits `editing`: its name, the currency it is in, how much it has and
-// whether it is money set aside. `accounts` are all of them (a name can't repeat). `onSubmit`
+// The icons at hand in the form: the ones about money. The rest are in "Más".
+const ACCOUNT_ICONS = ICON_GROUPS[0].icons.slice(0, 11)
+
+// Adds an account, or edits `editing`: its name, the currency it is in, how much it has, its
+// icon and color, and whether it is money set aside. `accounts` are all of them (a name can't repeat). `onSubmit`
 // gets the whole account and throws with the reason when it can't be saved.
 export default function AccountModal({ editing = null, accounts, onSubmit, onClose }) {
   const [form, setForm] = useState(() => ({
     name: editing?.name ?? '',
     currency: editing?.currency ?? 'ARS',
     balance: editing ? String(editing.balance) : '',
+    icon: editing?.icon ?? DEFAULT_ACCOUNT_ICON,
     color: editing?.color ?? pickColor(`account-${accounts.length}`, accounts.map((account) => account.color)),
     reserved: editing?.reserved ?? false,
   }))
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [pickingIcon, setPickingIcon] = useState(false)
   const pressedBackdrop = useRef(false)
-  useCloseOnEscape(onClose)
+  // While the whole list of icons is open it takes the form's place; Escape only goes back to the form.
+  useCloseOnEscape(pickingIcon ? () => setPickingIcon(false) : onClose)
 
   const update = (field) => (event) => setForm((prev) => ({ ...prev, [field]: event.target.value }))
 
@@ -39,6 +50,7 @@ export default function AccountModal({ editing = null, accounts, onSubmit, onClo
         id: editing?.id ?? crypto.randomUUID(),
         name,
         color: form.color,
+        icon: form.icon,
         currency: form.currency,
         // Cents at most.
         balance: Math.round(balance * 100) / 100,
@@ -48,6 +60,19 @@ export default function AccountModal({ editing = null, accounts, onSubmit, onClo
       setError(saveError.message)
       setSaving(false)
     }
+  }
+
+  if (pickingIcon) {
+    return (
+      <IconPickerModal
+        selected={form.icon}
+        onSelect={(icon) => {
+          setForm((prev) => ({ ...prev, icon }))
+          setPickingIcon(false)
+        }}
+        onClose={() => setPickingIcon(false)}
+      />
+    )
   }
 
   return (
@@ -92,9 +117,21 @@ export default function AccountModal({ editing = null, accounts, onSubmit, onClo
             </label>
           </div>
 
+          <IconField
+            value={form.icon}
+            icons={ACCOUNT_ICONS}
+            onChange={(icon) => setForm((prev) => ({ ...prev, icon }))}
+            onMore={() => setPickingIcon(true)}
+          />
+
           <div className="field">
             Color
             <ColorPicker inline value={form.color} onChange={(color) => setForm((prev) => ({ ...prev, color }))} />
+          </div>
+
+          <div className="category-preview">
+            <CategoryIcon icon={form.icon} color={form.color} />
+            <span>{form.name.trim() || 'Vista previa'}</span>
           </div>
 
           <label className="account-reserved">
