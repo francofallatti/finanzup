@@ -73,7 +73,7 @@ export const reorderItems = (route, ids) => request(route, 'PUT', { ids })
 export const updateItem = (route, id, changes) => request(route, 'PATCH', { id, changes })
 
 // Replaces the data of one kind with a backup of it: `{ assets, transactions }`,
-// `{ cards, expenses }` or `{ categories }`.
+// `{ cards, expenses }`, `{ categories }` or `{ accounts }`.
 export const restoreBackup = (backup) => request('/api/backup', 'PUT', backup)
 
 export const saveSettings = (settings) => request('/api/settings', 'PUT', settings)

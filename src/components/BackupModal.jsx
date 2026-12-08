@@ -39,7 +39,7 @@ const listed = (parts) => (parts.length === 1 ? parts[0] : `${parts.slice(0, -1)
 const FEMININE = { fresh: ['nueva', 'nuevas'], different: ['distinta', 'distintas'] }
 const MASCULINE = { fresh: ['nuevo', 'nuevos'], different: ['distinto', 'distintos'] }
 
-// What changes between the backups of the portfolio, the credit cards and the categories:
+// What changes between the backups of the portfolio, the credit cards, the categories and the accounts:
 // the lists each one holds (`key` in the backup) and how the texts name them. `lost` is the
 // list whose items missing from the backup get a warning, and `foreign` what is said when
 // its file is chosen on another screen.
@@ -74,15 +74,30 @@ const KINDS = {
     replaces: 'las categorías',
     foreign: 'Es un backup de las categorías: se restaura desde la pantalla de categorías.',
   },
+  accounts: {
+    title: 'Backup de las cuentas',
+    lists: [{ key: 'accounts', name: ['cuenta', 'cuentas'], label: 'Cuentas', words: FEMININE }],
+    lost: 'accounts',
+    holds: 'cada una con su saldo',
+    replaces: 'las cuentas',
+    foreign: 'Es un backup de las cuentas: se restaura desde la pantalla de cuentas.',
+  },
 }
 
 // Exports the data of a screen to a CSV and restores it from one: the catalog and the
 // transactions on the portfolio (`assets`, `transactions`), the credit cards and their
 // expenses on the cards screen (`cards`, `expenses`) and the categories on theirs
 // (`categories`, which also passes the `expenses` that use them, only to warn about the
-// ones a restore leaves without a category). Each screen has its own backup.
-export default function BackupModal({ assets, transactions, cards, expenses, categories, onRestore, onClose }) {
-  const current = cards ? { cards, expenses } : categories ? { categories } : { assets, transactions }
+// ones a restore leaves without a category) and the accounts on theirs (`accounts`). Each
+// screen has its own backup.
+export default function BackupModal({ assets, transactions, cards, expenses, categories, accounts, onRestore, onClose }) {
+  const current = cards
+    ? { cards, expenses }
+    : categories
+      ? { categories }
+      : accounts
+        ? { accounts }
+        : { assets, transactions }
   const kind = backupKind(current)
   const { title, lists, lost, holds, replaces } = KINDS[kind]
   // The file chosen to restore: `{ name, backup, summary }`.

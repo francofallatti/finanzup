@@ -8,7 +8,6 @@ Es la base del gestor de gastos (`roadmap-expenses.md`) y del presupuesto (`road
 
 ### 1. Primera versión
 
-- [ ] **Sumarlo al backup.** Hoy `accounts.json` no entra en ninguno.
 - [ ] **Elegir el dólar** con el que se suma el total (MEP, CCL, blue…). Hoy es siempre el oficial.
 - [ ] **Ordenar las cuentas** arrastrando, como las categorías.
 - [ ] **Ícono por cuenta**, además del color.
@@ -40,3 +39,4 @@ Es la base del gestor de gastos (`roadmap-expenses.md`) y del presupuesto (`road
 - [x] **Los cálculos** (`utils/accounts.js`, con tests): el total, lo reservado, lo disponible y el peso de cada cuenta.
 - [x] **La pantalla**: el total de todas las cuentas en pesos o en dólares (selector "USD | ARS", como en el portfolio; arranca en pesos), al dólar oficial, lo disponible y lo reservado, y una tarjeta por cuenta con su saldo y su peso en el total. Con agregar, editar y quitar.
 - [x] **Cuentas reservadas** (un fondo de emergencia): suman en el total, pero no en lo disponible.
+- [x] **Backup propio** (`accounts-backup-YYYY-MM-DD.csv`), con el botón "Backup" de la pantalla: exporta las cuentas y las restaura, igual que los de las otras pantallas. También lo aceptan `npm run restore` y el ejecutable.

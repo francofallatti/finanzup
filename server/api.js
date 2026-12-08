@@ -358,7 +358,8 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
 
     // PUT replaces the catalog and the transactions with a backup of the portfolio
     // (`{ assets, transactions }`), the credit cards and their expenses with one of the
-    // cards (`{ cards, expenses }`) or the categories with one of theirs (`{ categories }`),
+    // cards (`{ cards, expenses }`), the categories with one of theirs (`{ categories }`) or
+    // the accounts with one of theirs (`{ accounts }`),
     // after keeping the files it replaces in `safetyDir`.
     if (route === '/api/backup' && method === 'PUT') {
       restoreData(await readBody(req), { dataDir, safetyDir })

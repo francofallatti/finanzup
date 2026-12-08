@@ -326,6 +326,20 @@ describe('standalone server', () => {
     expect(fs.existsSync(path.join(root, 'backups', keptIn, 'categories.json'))).toBe(true)
   })
 
+  it('restores a backup of the accounts without touching the rest', async () => {
+    const account = { id: 'a1', name: 'Banco', color: '#60a5fa', currency: 'ARS', balance: 1000, reserved: true }
+
+    expect((await send('/api/backup', 'PUT', { accounts: [{ ...account, balance: '1000' }] })).status).toBe(400)
+    expect((await send('/api/backup', 'PUT', { accounts: [account], categories: [] })).status).toBe(400)
+    expect(await get('/api/accounts')).toEqual([])
+
+    expect((await send('/api/backup', 'PUT', { accounts: [account] })).status).toBe(200)
+    expect(await get('/api/accounts')).toEqual([account])
+    expect(await get('/api/categories')).toEqual(STARTER_CATEGORIES)
+    const [keptIn] = fs.readdirSync(path.join(root, 'backups'))
+    expect(fs.existsSync(path.join(root, 'backups', keptIn, 'accounts.json'))).toBe(true)
+  })
+
   it('keeps credit cards and their expenses, but does not delete a card that has expenses', async () => {
     const card = { id: 'c1', name: 'Visa', limit: 1000, color: '#60a5fa' }
     const expense = { id: 'e1', cardId: 'c1', date: '2026-01-06', description: 'Super', amount: 300, installments: 3 }

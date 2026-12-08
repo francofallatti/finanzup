@@ -1,11 +1,12 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Lock, Pencil, Plus, Trash2 } from 'lucide-react'
 import AppMenu, { MenuButton, useAppMenu } from './components/AppMenu.jsx'
+import BackupModal from './components/BackupModal.jsx'
 import ConfirmButton from './components/ConfirmButton.jsx'
 import CurrencyToggle from './components/CurrencyToggle.jsx'
 import AccountModal from './components/accounts/AccountModal.jsx'
 import { useDollarRates } from './hooks/useMoney.js'
-import { deleteItems, saveItem, updateItem } from './services/dataStore.js'
+import { deleteItems, restoreBackup, saveItem, updateItem } from './services/dataStore.js'
 import { accountsSummary } from './utils/accounts.js'
 import { formatARS, formatPesosAndDollars, formatUSD } from './utils/format.js'
 
@@ -33,6 +34,8 @@ export default function AccountsApp({ initial }) {
   const [error, setError] = useState('')
   const menu = useAppMenu()
   const closeModal = useCallback(() => setModal(null), [])
+  const [backupOpen, setBackupOpen] = useState(false)
+  const closeBackup = useCallback(() => setBackupOpen(false), [])
 
   // The rate only matters once there are pesos to turn into dollars, or dollars into pesos.
   const { rates, failed } = useDollarRates(accounts.length > 0)
@@ -69,6 +72,12 @@ export default function AccountsApp({ initial }) {
     } catch (deleteError) {
       setError(deleteError.message)
     }
+  }
+
+  // Replaces every account with the ones in a backup.
+  const restore = async (backup) => {
+    await restoreBackup(backup)
+    setAccounts(backup.accounts)
   }
 
   const connections = [
@@ -138,9 +147,14 @@ export default function AccountsApp({ initial }) {
       <section className="budget">
         <div className="assets__toolbar">
           <h3>Cuentas</h3>
-          <button type="button" className="add-button add-button--small" onClick={() => setModal({ account: null })}>
-            <Plus size={14} /> Agregar cuenta
-          </button>
+          <div className="assets__actions">
+            <button type="button" className="ghost-button" onClick={() => setBackupOpen(true)}>
+              Backup
+            </button>
+            <button type="button" className="add-button" onClick={() => setModal({ account: null })}>
+              <Plus size={16} /> Agregar cuenta
+            </button>
+          </div>
         </div>
 
         {accounts.length === 0 && (
@@ -202,6 +216,7 @@ export default function AccountsApp({ initial }) {
         </div>
       </section>
 
+      {backupOpen && <BackupModal accounts={accounts} onRestore={restore} onClose={closeBackup} />}
       {modal && <AccountModal editing={modal.account} accounts={accounts} onSubmit={saveAccount} onClose={closeModal} />}
     </div>
   )

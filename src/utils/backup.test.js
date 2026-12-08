@@ -147,6 +147,47 @@ describe('the backup of the categories', () => {
   })
 })
 
+const accounts = [
+  { id: 'a1', name: 'Banco', color: '#60a5fa', currency: 'ARS', balance: 300000.5 },
+  { id: 'a2', name: 'Fondo, "el intocable"', color: '#f87171', currency: 'USD', balance: 0, reserved: true },
+]
+
+describe('the backup of the accounts', () => {
+  it('rebuilds exactly the accounts, in a file of its own', () => {
+    const csv = toBackupCsv({ accounts })
+    expect(csv.split('\r\n')[0]).toBe('record,id,name,color,currency,balance,reserved')
+    expect(parseBackupCsv(csv)).toEqual({ accounts })
+    expect(parseBackupCsv(toBackupCsv({ accounts: [] }))).toEqual({ accounts: [] })
+    expect(backupKind({ accounts })).toBe('accounts')
+    expect(backupFileName(new Date(2026, 10, 5), 'accounts')).toBe('accounts-backup-2026-11-05.csv')
+    // The other files are still told apart from it.
+    expect(backupKind(parseBackupCsv(toBackupCsv(cardData)))).toBe('cards')
+    expect(backupKind(parseBackupCsv(toBackupCsv({ categories })))).toBe('categories')
+    expect(backupKind(parseBackupCsv(toBackupCsv(data)))).toBe('portfolio')
+  })
+
+  it('only writes and reads `reserved` as true', () => {
+    expect(() => toBackupCsv({ accounts: [{ ...accounts[0], reserved: false }] })).toThrow(/reserved/)
+    const edited = toBackupCsv({ accounts }).replace(',true', ',yes')
+    expect(() => parseBackupCsv(edited)).toThrow(/Línea 3.*reserved/)
+  })
+
+  it('accepts valid accounts and rejects the ones that are not', () => {
+    expect(findBackupError({ accounts }, TODAY)).toBeNull()
+    expect(findBackupError({ accounts: [] }, TODAY)).toBeNull()
+    expect(findBackupError({ accounts: [{ ...accounts[0], currency: 'EUR' }] }, TODAY)).toMatch(/Banco/)
+    expect(findBackupError({ accounts: [accounts[0], accounts[0]] }, TODAY)).toMatch(/repetida/)
+    expect(findBackupError({ accounts, categories }, TODAY)).toMatch(/mezcla/)
+  })
+
+  it('compares the accounts with the ones there are', () => {
+    const current = { accounts: [{ ...accounts[0], balance: 100 }, { ...accounts[1], id: 'a9' }] }
+    expect(summarizeRestore(current, { accounts })).toEqual({
+      accounts: { total: 2, added: 1, changed: 1, removed: 1 },
+    })
+  })
+})
+
 describe('toBackupCsv / parseBackupCsv', () => {
   it('rebuilds exactly what was exported', () => {
     expect(parseBackupCsv(toBackupCsv(data))).toEqual(data)
