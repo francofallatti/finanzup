@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  accountLedger,
   accountsSummary,
   currentBalance,
   findTransferError,
@@ -112,5 +113,35 @@ describe('transfers', () => {
   it('are listed the newest first, and the last one saved first within a day', () => {
     const sameDay = { ...saved, id: 't3' }
     expect(sortTransfers([bought, saved, sameDay]).map((transfer) => transfer.id)).toEqual(['t3', 't2', 't1'])
+  })
+})
+
+describe('accountLedger', () => {
+  const bought = { id: 't1', date: '2026-11-03', fromId: 'a1', toId: 'a2', amount: 150000, received: 100 }
+  const saved = { id: 't2', date: '2026-11-05', fromId: 'a2', toId: 'a3', amount: 250.5 }
+  // Saved last, but dated before the others.
+  const earlier = { id: 't3', date: '2026-11-01', fromId: 'a3', toId: 'a2', amount: 50 }
+  const transfers = [bought, saved, earlier]
+
+  it('lists what came into the account and what left, in order, with the balance each left', () => {
+    const ledger = accountLedger(dollars, transfers)
+
+    expect(ledger.movements).toEqual([
+      { transfer: earlier, amount: 50, balanceAfter: 550 },
+      { transfer: bought, amount: 100, balanceAfter: 650 },
+      { transfer: saved, amount: -250.5, balanceAfter: 399.5 },
+    ])
+    expect(ledger).toMatchObject({ entered: 150, left: 250.5, balance: 399.5 })
+    expect(ledger.balance).toBe(currentBalance(dollars, transfers))
+  })
+
+  it('counts what left in the currency of the account, and leaves out the transfers of the others', () => {
+    expect(accountLedger(bank, transfers)).toEqual({
+      movements: [{ transfer: bought, amount: -150000, balanceAfter: 150000 }],
+      entered: 0,
+      left: 150000,
+      balance: 150000,
+    })
+    expect(accountLedger(bank, [saved])).toEqual({ movements: [], entered: 0, left: 0, balance: 300000 })
   })
 })

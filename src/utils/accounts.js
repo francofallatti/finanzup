@@ -40,6 +40,28 @@ export const transfersNet = (transfers, id) =>
 export const currentBalance = (account, transfers) =>
   (toCents(account.balance) + toCents(transfersNet(transfers, account.id))) / 100
 
+// The movements of an account, the oldest first (the ones of a day, in the order they were
+// saved): each transfer it is part of, with what it added to it (`amount`, negative when it
+// left) and the balance it left (`balanceAfter`), starting from the balance loaded by hand.
+// `entered` and `left` are what came in and what went out in all, and `balance` what it has.
+export function accountLedger(account, transfers) {
+  let cents = toCents(account.balance)
+  let entered = 0
+  let left = 0
+  const movements = transfers
+    .filter((transfer) => transfer.fromId === account.id || transfer.toId === account.id)
+    .map((transfer, index) => ({ transfer, index }))
+    .sort((a, b) => a.transfer.date.localeCompare(b.transfer.date) || a.index - b.index)
+    .map(({ transfer }) => {
+      const change = transfer.toId === account.id ? toCents(transferReceived(transfer)) : -toCents(transfer.amount)
+      if (change > 0) entered += change
+      else left -= change
+      cents += change
+      return { transfer, amount: change / 100, balanceAfter: cents / 100 }
+    })
+  return { movements, entered: entered / 100, left: left / 100, balance: cents / 100 }
+}
+
 // Why `transfer` can't be saved among `accounts`, or null: both accounts exist, and what
 // arrives is told apart (`received`) only when they are in different currencies.
 export function findTransferError(transfer, accounts) {

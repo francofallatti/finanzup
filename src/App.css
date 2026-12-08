@@ -2444,6 +2444,29 @@ tbody tr:hover {
   border-radius: 999px;
 }
 
+/* A card opens the movements of its account. */
+.account-card:not(.is-sortable) {
+  cursor: pointer;
+}
+
+.account-card:not(.is-sortable):hover {
+  border-color: var(--muted);
+}
+
+.account-card__name {
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
 /* The accounts being put in order: each card is dragged to its place. */
 .account-card.is-sortable {
   cursor: grab;

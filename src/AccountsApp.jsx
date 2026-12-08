@@ -4,6 +4,7 @@ import AppMenu, { MenuButton, useAppMenu } from './components/AppMenu.jsx'
 import BackupModal from './components/BackupModal.jsx'
 import ConfirmButton from './components/ConfirmButton.jsx'
 import CurrencyToggle from './components/CurrencyToggle.jsx'
+import AccountDetail from './components/accounts/AccountDetail.jsx'
 import AccountModal from './components/accounts/AccountModal.jsx'
 import TransferModal from './components/accounts/TransferModal.jsx'
 import CategoryIcon from './components/categories/CategoryIcon.jsx'
@@ -48,9 +49,12 @@ function AccountName({ account }) {
 export default function AccountsApp({ initial }) {
   const [accounts, setAccounts] = useState(initial.accounts)
   const [transfers, setTransfers] = useState(initial.transfers)
-  // null when closed; `transfer` is the one being edited.
+  // null when closed; `transfer` is the one being edited and `fromId` the account a new one leaves.
   const [transferModal, setTransferModal] = useState(null)
   const closeTransferModal = useCallback(() => setTransferModal(null), [])
+  // The id of the account whose movements are open in the side panel.
+  const [detailId, setDetailId] = useState(null)
+  const closeDetail = useCallback(() => setDetailId(null), [])
   const [currency, setCurrency] = useState(readCurrency)
   // null when closed; `account` is the one being edited.
   const [modal, setModal] = useState(null)
@@ -72,6 +76,7 @@ export default function AccountsApp({ initial }) {
     [accounts, rate, currency, transfers],
   )
   const money = moneyIn(currency)
+  const detail = accounts.find((account) => account.id === detailId)
 
   const changeCurrency = (next) => {
     setCurrency(next)
@@ -116,11 +121,16 @@ export default function AccountsApp({ initial }) {
     setTransferModal(null)
   }
 
+  // Throws with the reason when it can't be deleted: the side panel shows it itself.
+  const deleteTransferOrThrow = async (id) => {
+    await deleteItems('/api/transfers', [id])
+    setTransfers((prev) => prev.filter((transfer) => transfer.id !== id))
+  }
+
   const deleteTransfer = async (id) => {
     setError('')
     try {
-      await deleteItems('/api/transfers', [id])
-      setTransfers((prev) => prev.filter((transfer) => transfer.id !== id))
+      await deleteTransferOrThrow(id)
     } catch (deleteError) {
       setError(deleteError.message)
     }
@@ -281,6 +291,8 @@ export default function AccountsApp({ initial }) {
                 className={`budget-group account-card${sorting ? ' is-sortable' : ''}${
                   drag?.id === account.id ? ' is-dragging' : ''
                 }${landing}`}
+                // The card opens its movements; while they are being put in order, it is dragged.
+                onClick={sorting ? undefined : () => setDetailId(account.id)}
                 draggable={sorting}
                 onDragStart={(event) => {
                   // Firefox only starts a drag that carries something.
@@ -295,14 +307,23 @@ export default function AccountsApp({ initial }) {
                 <div className="budget-group__header">
                   {sorting && <GripHorizontal size={16} className="categories__grip" aria-hidden="true" />}
                   <CategoryIcon icon={account.icon ?? DEFAULT_ACCOUNT_ICON} color={account.color} />
-                  <h4>{account.name}</h4>
+                  <h4>
+                    {sorting ? (
+                      account.name
+                    ) : (
+                      // The card takes the click; this is the way in from the keyboard.
+                      <button type="button" className="account-card__name" title="Ver movimientos">
+                        {account.name}
+                      </button>
+                    )}
+                  </h4>
                   {account.reserved && (
                     <span className="account-badge" title="Suma en el total, pero no en lo disponible">
                       <Lock size={11} /> Reservada
                     </span>
                   )}
                   {!sorting && (
-                    <>
+                    <span className="order__actions" onClick={(event) => event.stopPropagation()}>
                       <button
                         type="button"
                         className="order__delete order__edit"
@@ -319,7 +340,7 @@ export default function AccountsApp({ initial }) {
                       >
                         <Trash2 size={16} />
                       </ConfirmButton>
-                    </>
+                    </span>
                   )}
                 </div>
 
@@ -393,6 +414,19 @@ export default function AccountsApp({ initial }) {
         </section>
       )}
 
+      {/* It hides while a form is open over it and comes back when the form closes. */}
+      {detail && !transferModal && (
+        <AccountDetail
+          account={detail}
+          accounts={accounts}
+          transfers={transfers}
+          onClose={closeDetail}
+          onTransfer={() => setTransferModal({ transfer: null, fromId: detail.id })}
+          onEditTransfer={(transfer) => setTransferModal({ transfer })}
+          onDeleteTransfer={deleteTransferOrThrow}
+        />
+      )}
+
       {backupOpen && (
         <BackupModal accounts={accounts} transfers={transfers} onRestore={restore} onClose={closeBackup} />
       )}
@@ -408,6 +442,7 @@ export default function AccountsApp({ initial }) {
       {transferModal && (
         <TransferModal
           editing={transferModal.transfer}
+          fromId={transferModal.fromId}
           accounts={accounts}
           transfers={transfers}
           rate={rate}

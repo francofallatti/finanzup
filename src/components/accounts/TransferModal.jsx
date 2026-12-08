@@ -12,11 +12,12 @@ const round = (value) => Math.round(value * 100) / 100
 // `transfers` the ones saved, to know what the account it leaves has. Between accounts in
 // different currencies it also asks what arrived (pesos that bought dollars); `rate` (pesos
 // per dollar, or null) only suggests it. `onSubmit` gets the whole transfer and throws with
-// the reason when it can't be saved.
-export default function TransferModal({ editing = null, accounts, transfers, rate, onSubmit, onClose }) {
+// the reason when it can't be saved. A new one starts leaving `fromId`, or the first account.
+export default function TransferModal({ editing = null, fromId, accounts, transfers, rate, onSubmit, onClose }) {
+  const startsFrom = editing?.fromId ?? fromId ?? accounts[0].id
   const [form, setForm] = useState(() => ({
-    fromId: editing?.fromId ?? accounts[0].id,
-    toId: editing?.toId ?? accounts[1].id,
+    fromId: startsFrom,
+    toId: editing?.toId ?? accounts.find((account) => account.id !== startsFrom).id,
     amount: editing ? String(editing.amount) : '',
     received: editing?.received === undefined ? '' : String(editing.received),
     date: editing?.date ?? localDay(),

@@ -1,0 +1,142 @@
+import { useMemo, useState } from 'react'
+import { ArrowLeftRight, Lock, Pencil, Trash2, X } from 'lucide-react'
+import ConfirmButton from '../ConfirmButton.jsx'
+import CategoryIcon from '../categories/CategoryIcon.jsx'
+import { useCloseOnEscape } from '../../hooks/useCloseOnEscape.js'
+import { DEFAULT_ACCOUNT_ICON, accountLedger } from '../../utils/accounts.js'
+import { formatARS, formatIsoDate, formatUSD, trendClass } from '../../utils/format.js'
+
+// Side panel for an account: what it has, and every movement that changed it (today, its
+// transfers), the newest first, each with the balance it left. `accounts` are all of them, to
+// name the other side of each transfer; with fewer than two there is nothing to transfer.
+export default function AccountDetail({ account, accounts, transfers, onClose, onTransfer, onEditTransfer, onDeleteTransfer }) {
+  const [error, setError] = useState('')
+  const ledger = useMemo(() => accountLedger(account, transfers), [account, transfers])
+  const movements = useMemo(() => [...ledger.movements].reverse(), [ledger])
+  useCloseOnEscape(onClose)
+
+  const money = (value) => (account.currency === 'USD' ? `US${formatUSD(value)}` : formatARS(value))
+  const signed = (value) => `${value < 0 ? '−' : '+'}${money(Math.abs(value))}`
+  const nameOf = (id) => accounts.find((candidate) => candidate.id === id)?.name ?? 'una cuenta borrada'
+
+  const remove = async (id) => {
+    setError('')
+    try {
+      await onDeleteTransfer(id)
+    } catch (deleteError) {
+      setError(deleteError.message)
+    }
+  }
+
+  return (
+    <div className="drawer-backdrop" onClick={onClose}>
+      <aside
+        className="drawer"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="drawer-title"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="drawer__header">
+          <div className="asset-name">
+            <CategoryIcon icon={account.icon ?? DEFAULT_ACCOUNT_ICON} color={account.color} />
+            <h3 id="drawer-title">{account.name}</h3>
+            {account.reserved && (
+              <span className="account-badge" title="Suma en el total, pero no en lo disponible">
+                <Lock size={11} /> Reservada
+              </span>
+            )}
+          </div>
+          <button type="button" className="icon-button" onClick={onClose} aria-label="Cerrar">
+            <X size={20} />
+          </button>
+        </div>
+
+        <div className="drawer__price">
+          <strong>{money(ledger.balance)}</strong>
+          <span className="label">en la cuenta</span>
+        </div>
+
+        <dl className="stats">
+          <div>
+            <dt>Entró</dt>
+            <dd>{money(ledger.entered)}</dd>
+          </div>
+          <div>
+            <dt>Salió</dt>
+            <dd>{money(ledger.left)}</dd>
+          </div>
+          <div>
+            <dt title="Lo que tendría la cuenta sin ninguno de sus movimientos: el saldo que se le cargó a mano">
+              Saldo cargado
+            </dt>
+            <dd>{money(account.balance)}</dd>
+          </div>
+        </dl>
+
+        {accounts.length > 1 && (
+          <div className="drawer__actions">
+            <button type="button" className="add-button add-button--small" onClick={onTransfer}>
+              <ArrowLeftRight size={14} /> Transferir
+            </button>
+          </div>
+        )}
+
+        <section className="drawer__section">
+          <div className="drawer__section-header">
+            <h4>Movimientos ({movements.length})</h4>
+          </div>
+
+          {error && <p className="modal__error">{error}</p>}
+
+          {movements.length === 0 && <p className="modal__hint">Todavía no entró ni salió nada de esta cuenta.</p>}
+
+          <ul className="orders">
+            {movements.map(({ transfer, amount, balanceAfter }) => {
+              const incoming = amount > 0
+              return (
+                <li key={transfer.id} className="order">
+                  <span className={`order__type order__type--${incoming ? 'deposit' : 'withdrawal'}`}>
+                    {incoming ? 'Entró' : 'Salió'}
+                  </span>
+                  <div className="order__main">
+                    <strong>{incoming ? `Desde ${nameOf(transfer.fromId)}` : `Hacia ${nameOf(transfer.toId)}`}</strong>
+                    <span className="order__meta">
+                      {formatIsoDate(transfer.date)} · Saldo {money(balanceAfter)}
+                    </span>
+                  </div>
+                  <span className={`order__result ${trendClass(amount)}`}>{signed(amount)}</span>
+                  <div className="order__actions">
+                    <button
+                      type="button"
+                      className="order__edit"
+                      aria-label="Editar transferencia"
+                      onClick={() => onEditTransfer(transfer)}
+                    >
+                      <Pencil size={16} />
+                    </button>
+                    <ConfirmButton
+                      className="order__delete"
+                      ariaLabel="Borrar transferencia"
+                      confirmLabel="¿Borrar?"
+                      onConfirm={() => remove(transfer.id)}
+                    >
+                      <Trash2 size={16} />
+                    </ConfirmButton>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+
+        <div className="drawer__footer">
+          <p className="modal__hint">
+            Por ahora acá solo aparecen las transferencias con otras cuentas. Los ingresos y los gastos del gestor de
+            gastos se van a sumar cuando cada uno tenga su cuenta.
+          </p>
+        </div>
+      </aside>
+    </div>
+  )
+}
