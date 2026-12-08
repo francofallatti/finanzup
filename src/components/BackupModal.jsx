@@ -76,10 +76,13 @@ const KINDS = {
   },
   accounts: {
     title: 'Backup de las cuentas',
-    lists: [{ key: 'accounts', name: ['cuenta', 'cuentas'], label: 'Cuentas', words: FEMININE }],
+    lists: [
+      { key: 'accounts', name: ['cuenta', 'cuentas'], label: 'Cuentas', words: FEMININE },
+      { key: 'transfers', name: ['transferencia', 'transferencias'], label: 'Transferencias', words: FEMININE },
+    ],
     lost: 'accounts',
-    holds: 'cada una con su saldo',
-    replaces: 'las cuentas',
+    holds: 'todo lo necesario para reconstruir los saldos',
+    replaces: 'las cuentas y sus transferencias',
     foreign: 'Es un backup de las cuentas: se restaura desde la pantalla de cuentas.',
   },
 }
@@ -88,15 +91,26 @@ const KINDS = {
 // transactions on the portfolio (`assets`, `transactions`), the credit cards and their
 // expenses on the cards screen (`cards`, `expenses`) and the categories on theirs
 // (`categories`, which also passes the `expenses` that use them, only to warn about the
-// ones a restore leaves without a category) and the accounts on theirs (`accounts`). Each
+// ones a restore leaves without a category) and the accounts and their transfers on theirs
+// (`accounts`, `transfers`). Each
 // screen has its own backup.
-export default function BackupModal({ assets, transactions, cards, expenses, categories, accounts, onRestore, onClose }) {
+export default function BackupModal({
+  assets,
+  transactions,
+  cards,
+  expenses,
+  categories,
+  accounts,
+  transfers,
+  onRestore,
+  onClose,
+}) {
   const current = cards
     ? { cards, expenses }
     : categories
       ? { categories }
       : accounts
-        ? { accounts }
+        ? { accounts, transfers }
         : { assets, transactions }
   const kind = backupKind(current)
   const { title, lists, lost, holds, replaces } = KINDS[kind]

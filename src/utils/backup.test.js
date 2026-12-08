@@ -152,13 +152,23 @@ const accounts = [
   { id: 'a2', name: 'Fondo, "el intocable"', color: '#f87171', currency: 'USD', balance: 0, reserved: true },
 ]
 
+// Pesos that bought dollars, and a transfer between two accounts in the same currency.
+const transfers = [
+  { id: 't1', date: '2026-11-03', fromId: 'a1', toId: 'a2', amount: 150000, received: 100.5 },
+  { id: 't2', date: '2026-11-05', fromId: 'a2', toId: 'a3', amount: 40 },
+]
+const accountData = {
+  accounts: [...accounts, { id: 'a3', name: 'Cripto', color: '#34d399', currency: 'USD', balance: -10 }],
+  transfers,
+}
+
 describe('the backup of the accounts', () => {
-  it('rebuilds exactly the accounts, in a file of its own', () => {
-    const csv = toBackupCsv({ accounts })
-    expect(csv.split('\r\n')[0]).toBe('record,id,name,color,currency,balance,reserved,icon')
-    expect(parseBackupCsv(csv)).toEqual({ accounts })
-    expect(parseBackupCsv(toBackupCsv({ accounts: [] }))).toEqual({ accounts: [] })
-    expect(backupKind({ accounts })).toBe('accounts')
+  it('rebuilds exactly the accounts and their transfers, in a file of its own', () => {
+    const csv = toBackupCsv(accountData)
+    expect(csv.split('\r\n')[0]).toBe('record,id,name,color,currency,balance,reserved,icon,date,fromId,toId,amount,received')
+    expect(parseBackupCsv(csv)).toEqual(accountData)
+    expect(parseBackupCsv(toBackupCsv({ accounts: [], transfers: [] }))).toEqual({ accounts: [], transfers: [] })
+    expect(backupKind(accountData)).toBe('accounts')
     expect(backupFileName(new Date(2026, 10, 5), 'accounts')).toBe('accounts-backup-2026-11-05.csv')
     // The other files are still told apart from it.
     expect(backupKind(parseBackupCsv(toBackupCsv(cardData)))).toBe('cards')
@@ -166,31 +176,46 @@ describe('the backup of the accounts', () => {
     expect(backupKind(parseBackupCsv(toBackupCsv(data)))).toBe('portfolio')
   })
 
-  it('reads a file exported before the accounts had an icon', () => {
+  it('reads a file exported before the accounts had an icon or transfers', () => {
     const old = 'record,id,name,color,currency,balance,reserved\r\naccount,a1,Banco,#60a5fa,ARS,1500,\r\nend,1,,,,,\r\n'
     expect(parseBackupCsv(old)).toEqual({
       accounts: [{ id: 'a1', name: 'Banco', color: '#60a5fa', currency: 'ARS', balance: 1500 }],
+      transfers: [],
     })
   })
 
   it('only writes and reads `reserved` as true', () => {
-    expect(() => toBackupCsv({ accounts: [{ ...accounts[0], reserved: false }] })).toThrow(/reserved/)
-    const edited = toBackupCsv({ accounts }).replace(',true', ',yes')
+    expect(() => toBackupCsv({ accounts: [{ ...accounts[0], reserved: false }], transfers: [] })).toThrow(/reserved/)
+    const edited = toBackupCsv(accountData).replace(',true', ',yes')
     expect(() => parseBackupCsv(edited)).toThrow(/Línea 3.*reserved/)
   })
 
   it('accepts valid accounts and rejects the ones that are not', () => {
-    expect(findBackupError({ accounts }, TODAY)).toBeNull()
-    expect(findBackupError({ accounts: [] }, TODAY)).toBeNull()
-    expect(findBackupError({ accounts: [{ ...accounts[0], currency: 'EUR' }] }, TODAY)).toMatch(/Banco/)
-    expect(findBackupError({ accounts: [accounts[0], accounts[0]] }, TODAY)).toMatch(/repetida/)
-    expect(findBackupError({ accounts, categories }, TODAY)).toMatch(/mezcla/)
+    expect(findBackupError(accountData, TODAY)).toBeNull()
+    expect(findBackupError({ accounts: [], transfers: [] }, TODAY)).toBeNull()
+    expect(findBackupError({ accounts }, TODAY)).toMatch(/transferencias/)
+    expect(findBackupError({ accounts: [{ ...accounts[0], currency: 'EUR' }], transfers: [] }, TODAY)).toMatch(/Banco/)
+    expect(findBackupError({ accounts: [accounts[0], accounts[0]], transfers: [] }, TODAY)).toMatch(/repetida/)
+    expect(findBackupError({ ...accountData, categories }, TODAY)).toMatch(/mezcla/)
+  })
+
+  it('rejects transfers that are wrong, repeated or of an account that is not in the backup', () => {
+    const withTransfers = (list) => findBackupError({ ...accountData, transfers: list }, TODAY)
+
+    expect(withTransfers([{ ...transfers[0], amount: 0 }])).toMatch(/inválidos/)
+    expect(withTransfers([{ ...transfers[0], date: '2026-11-13' }])).toMatch(/inválidos/)
+    expect(withTransfers([transfers[0], transfers[0]])).toMatch(/repetida/)
+    expect(withTransfers([{ ...transfers[0], toId: 'a9' }])).toMatch(/no existe/)
+    // Pesos into dollars need what arrived; dollars into dollars can't have it.
+    expect(withTransfers([{ ...transfers[0], received: undefined }])).toMatch(/otra moneda/)
+    expect(withTransfers([{ ...transfers[1], received: 40 }])).toMatch(/misma moneda/)
   })
 
   it('compares the accounts with the ones there are', () => {
-    const current = { accounts: [{ ...accounts[0], balance: 100 }, { ...accounts[1], id: 'a9' }] }
-    expect(summarizeRestore(current, { accounts })).toEqual({
-      accounts: { total: 2, added: 1, changed: 1, removed: 1 },
+    const current = { accounts: [{ ...accounts[0], balance: 100 }, { ...accounts[1], id: 'a9' }], transfers: [transfers[1]] }
+    expect(summarizeRestore(current, accountData)).toEqual({
+      accounts: { total: 3, added: 2, changed: 1, removed: 1 },
+      transfers: { total: 2, added: 1, changed: 0, removed: 0 },
     })
   })
 })

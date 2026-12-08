@@ -47,9 +47,10 @@ export async function loadBudgetData() {
   return { budget, categories, cards, expenses }
 }
 
-// What the accounts page starts with: its one document.
+// What the accounts page starts with: the accounts and the transfers between them.
 export async function loadAccountData() {
-  return { accounts: await read('/api/accounts') }
+  const [accounts, transfers] = await Promise.all(['/api/accounts', '/api/transfers'].map(read))
+  return { accounts, transfers }
 }
 
 // What the expense manager starts with: its movements and the categories they are filed under.
@@ -73,7 +74,7 @@ export const reorderItems = (route, ids) => request(route, 'PUT', { ids })
 export const updateItem = (route, id, changes) => request(route, 'PATCH', { id, changes })
 
 // Replaces the data of one kind with a backup of it: `{ assets, transactions }`,
-// `{ cards, expenses }`, `{ categories }` or `{ accounts }`.
+// `{ cards, expenses }`, `{ categories }` or `{ accounts, transfers }`.
 export const restoreBackup = (backup) => request('/api/backup', 'PUT', backup)
 
 export const saveSettings = (settings) => request('/api/settings', 'PUT', settings)

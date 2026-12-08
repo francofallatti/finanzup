@@ -218,7 +218,7 @@ describe('standalone server', () => {
     expect((await send('/api/accounts', 'POST', account)).status).toBe(201)
     expect((await send('/api/accounts', 'POST', account)).status).toBe(409)
 
-    expect((await patch({ balance: -5 })).status).toBe(400)
+    expect((await patch({ balance: 'mucho' })).status).toBe(400)
     // null takes it out of the ones set aside.
     expect((await patch({ balance: 2500, currency: 'USD', reserved: null })).status).toBe(200)
     expect(await get('/api/accounts')).toEqual([{ id: 'a1', name: 'Banco', color: '#60a5fa', currency: 'USD', balance: 2500 }])
@@ -237,6 +237,39 @@ describe('standalone server', () => {
 
     expect((await send('/api/accounts', 'DELETE', { ids: ['a1', 'a2'] })).status).toBe(200)
     expect(await get('/api/accounts')).toEqual([])
+  })
+
+  it('keeps the transfers between accounts, which hold them in place', async () => {
+    const pesos = { id: 'a1', name: 'Banco', color: '#60a5fa', currency: 'ARS', balance: 500000 }
+    const usd = { id: 'a2', name: 'Dólares', color: '#34d399', currency: 'USD', balance: 0 }
+    const saving = { id: 'a3', name: 'Ahorro', color: '#f87171', currency: 'ARS', balance: 0 }
+    const transfer = { id: 't1', date: '2026-01-05', fromId: 'a1', toId: 'a3', amount: 100000 }
+    const patch = (changes) => send('/api/transfers', 'PATCH', { id: 't1', changes })
+    for (const account of [pesos, usd, saving]) await send('/api/accounts', 'POST', account)
+
+    expect(await get('/api/transfers')).toEqual([])
+    expect((await send('/api/transfers', 'POST', { ...transfer, toId: 'nope' })).status).toBe(400)
+    expect((await send('/api/transfers', 'POST', { ...transfer, toId: 'a1' })).status).toBe(400)
+    expect((await send('/api/transfers', 'POST', { ...transfer, amount: '100000' })).status).toBe(400)
+    // Between currencies it has to say what arrived; within one, it can't.
+    expect((await send('/api/transfers', 'POST', { ...transfer, toId: 'a2' })).status).toBe(400)
+    expect((await send('/api/transfers', 'POST', { ...transfer, received: 100000 })).status).toBe(400)
+    expect((await send('/api/transfers', 'POST', transfer)).status).toBe(201)
+    expect((await send('/api/transfers', 'POST', transfer)).status).toBe(409)
+
+    expect((await patch({ toId: 'a2' })).status).toBe(400)
+    expect((await patch({ toId: 'a2', received: 70 })).status).toBe(200)
+    expect((await patch({ toId: 'a3', received: null, amount: 80000 })).status).toBe(200)
+    expect(await get('/api/transfers')).toEqual([{ ...transfer, amount: 80000 }])
+
+    // An account with transfers is not deleted and keeps its currency; the rest can change.
+    expect((await send('/api/accounts', 'DELETE', { ids: ['a3'] })).status).toBe(409)
+    expect((await send('/api/accounts', 'PATCH', { id: 'a3', changes: { currency: 'USD' } })).status).toBe(400)
+    expect((await send('/api/accounts', 'PATCH', { id: 'a3', changes: { balance: -20000 } })).status).toBe(200)
+    expect((await send('/api/accounts', 'PATCH', { id: 'a2', changes: { currency: 'ARS' } })).status).toBe(200)
+
+    expect((await send('/api/transfers', 'DELETE', { ids: ['t1'] })).status).toBe(200)
+    expect((await send('/api/accounts', 'DELETE', { ids: ['a3'] })).status).toBe(200)
   })
 
   it('saves, edits and deletes the movements of the expense manager', async () => {
@@ -338,15 +371,22 @@ describe('standalone server', () => {
     expect(fs.existsSync(path.join(root, 'backups', keptIn, 'categories.json'))).toBe(true)
   })
 
-  it('restores a backup of the accounts without touching the rest', async () => {
+  it('restores a backup of the accounts and their transfers without touching the rest', async () => {
     const account = { id: 'a1', name: 'Banco', color: '#60a5fa', currency: 'ARS', balance: 1000, reserved: true }
+    const other = { id: 'a2', name: 'Ahorro', color: '#34d399', currency: 'ARS', balance: 0 }
+    const transfer = { id: 't1', date: '2026-01-05', fromId: 'a1', toId: 'a2', amount: 400 }
+    const backup = { accounts: [account, other], transfers: [transfer] }
 
-    expect((await send('/api/backup', 'PUT', { accounts: [{ ...account, balance: '1000' }] })).status).toBe(400)
-    expect((await send('/api/backup', 'PUT', { accounts: [account], categories: [] })).status).toBe(400)
+    expect((await send('/api/backup', 'PUT', { accounts: [{ ...account, balance: '1000' }], transfers: [] })).status).toBe(400)
+    expect((await send('/api/backup', 'PUT', { ...backup, categories: [] })).status).toBe(400)
+    expect((await send('/api/backup', 'PUT', { accounts: [account] })).status).toBe(400)
+    // A transfer of an account the backup doesn't bring.
+    expect((await send('/api/backup', 'PUT', { accounts: [account], transfers: [transfer] })).status).toBe(400)
     expect(await get('/api/accounts')).toEqual([])
 
-    expect((await send('/api/backup', 'PUT', { accounts: [account] })).status).toBe(200)
-    expect(await get('/api/accounts')).toEqual([account])
+    expect((await send('/api/backup', 'PUT', backup)).status).toBe(200)
+    expect(await get('/api/accounts')).toEqual([account, other])
+    expect(await get('/api/transfers')).toEqual([transfer])
     expect(await get('/api/categories')).toEqual(STARTER_CATEGORIES)
     const [keptIn] = fs.readdirSync(path.join(root, 'backups'))
     expect(fs.existsSync(path.join(root, 'backups', keptIn, 'accounts.json'))).toBe(true)

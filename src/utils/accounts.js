@@ -1,6 +1,8 @@
 // The accounts (accounts.json): where the money is ("Banco", "Dólares", "Fondo de
-// emergencia"), each with its balance in pesos or in dollars. Nothing derived is saved: the
-// total of them all, in pesos or in dollars, comes from the balances and a dollar rate.
+// emergencia"), each with its balance in pesos or in dollars, and the transfers between them
+// (transfers.json). Nothing derived is saved: what an account has is the balance loaded by
+// hand plus what its transfers moved, and the total of them all, in pesos or in dollars,
+// comes from that and a dollar rate.
 
 export const ACCOUNT_CURRENCIES = ['ARS', 'USD']
 
@@ -22,13 +24,51 @@ export function moveAccount(accounts, id, targetId, after = false) {
 
 const toCents = (amount) => Math.round(amount * 100)
 
+// What reaches the account a transfer goes into: `received` when the two accounts are in
+// different currencies, and the same `amount` that left the other one when they are not.
+export const transferReceived = (transfer) => transfer.received ?? transfer.amount
+
+// What the transfers leave in an account: what came in minus what went out, in its currency.
+export const transfersNet = (transfers, id) =>
+  transfers.reduce((cents, transfer) => {
+    if (transfer.toId === id) cents += toCents(transferReceived(transfer))
+    if (transfer.fromId === id) cents -= toCents(transfer.amount)
+    return cents
+  }, 0) / 100
+
+// What an account has: the balance loaded by hand plus what its transfers moved.
+export const currentBalance = (account, transfers) =>
+  (toCents(account.balance) + toCents(transfersNet(transfers, account.id))) / 100
+
+// Why `transfer` can't be saved among `accounts`, or null: both accounts exist, and what
+// arrives is told apart (`received`) only when they are in different currencies.
+export function findTransferError(transfer, accounts) {
+  const from = accounts.find((account) => account.id === transfer.fromId)
+  const to = accounts.find((account) => account.id === transfer.toId)
+  if (!from || !to) return 'hay una transferencia de una cuenta que no existe'
+  if (from.currency === to.currency) {
+    return transfer.received === undefined ? null : 'entre cuentas de la misma moneda llega lo mismo que sale'
+  }
+  return transfer.received === undefined ? 'a una transferencia le falta cuánto llegó en la otra moneda' : null
+}
+
+// The transfers, the newest first; the ones of the same day, the last one saved first.
+export const sortTransfers = (transfers) =>
+  transfers
+    .map((transfer, index) => ({ transfer, index }))
+    .sort((a, b) => b.transfer.date.localeCompare(a.transfer.date) || b.index - a.index)
+    .map(({ transfer }) => transfer)
+
 // How the accounts add up in `currency` ('ARS' or 'USD') at `rate` (pesos per dollar; null
-// when there is none). `pesos` and `usd` are the balances of each currency, as they are.
+// when there is none), counting what the `transfers` moved between them. `pesos` and `usd`
+// are the balances of each currency, as they are.
 // With a rate, everything also counts in `currency`: `total`, the part of it in accounts set
 // aside (`reserved`, the money that is there but is not to be spent), `available` (the rest)
-// and, for each account in `items`, its `value` and its `share` of the total, from 0 to 100.
+// and, for each account in `items`, its `balance` (what it has, in its currency), its `value`
+// and its `share` of the total, from 0 to 100.
 // Without a rate those are null, unless every account is already in `currency`.
-export function accountsSummary(accounts, rate, currency = 'USD') {
+export function accountsSummary(saved, rate, currency = 'USD', transfers = []) {
+  const accounts = saved.map((account) => ({ ...account, balance: currentBalance(account, transfers) }))
   const sum = (list) => list.reduce((cents, account) => cents + toCents(account.balance), 0) / 100
   const pesos = sum(accounts.filter((account) => account.currency === 'ARS'))
   const usd = sum(accounts.filter((account) => account.currency === 'USD'))
@@ -48,9 +88,9 @@ export function accountsSummary(accounts, rate, currency = 'USD') {
     total,
     reserved,
     available: known ? toCents(total - reserved) / 100 : null,
-    items: accounts.map((account) => {
+    items: accounts.map((account, index) => {
       const value = known ? valueOf(account) : null
-      return { account, value, share: total ? (value / total) * 100 : known ? 0 : null }
+      return { account: saved[index], balance: account.balance, value, share: total ? (value / total) * 100 : known ? 0 : null }
     }),
   }
 }

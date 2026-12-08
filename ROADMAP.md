@@ -11,6 +11,7 @@ FinanzUp junta en un solo lugar las finanzas de una persona: los gastos de todos
 | Cuentas | `/accounts` | Primera versión | `roadmap-accounts.md` |
 | Gestor de gastos | `/expenses` | Primera versión | `roadmap-expenses.md` |
 | Categorías | `/categories` | Sin implementar | `roadmap-categories.md` |
+| Configuración | `/settings` | Sin implementar | `roadmap-settings.md` |
 
 ## Pendiente
 

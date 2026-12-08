@@ -12,8 +12,7 @@ Es la base del gestor de gastos (`roadmap-expenses.md`) y del presupuesto (`road
 
 ### 2. Movimientos
 
-- [ ] **Cuenta en cada movimiento** del gestor de gastos (`accountId`): un gasto baja el saldo de su cuenta y un ingreso lo sube. El saldo deja de cargarse a mano: pasa a ser el saldo inicial más sus movimientos.
-- [ ] **Transferencias entre cuentas**, que no son ni ingreso ni gasto (pasar plata al fondo de emergencia, comprar dólares).
+- [ ] **Cuenta en cada movimiento** del gestor de gastos (`accountId`): un gasto baja el saldo de su cuenta y un ingreso lo sube. El saldo deja de cargarse a mano: pasa a ser el saldo inicial más sus movimientos (ya es así con las transferencias, `currentBalance`).
 - [ ] **Movimientos de una cuenta**: al tocarla, lo que entró y lo que salió.
 - [ ] **El pago de un resumen de tarjeta** sale de una cuenta.
 
@@ -40,3 +39,7 @@ Es la base del gestor de gastos (`roadmap-expenses.md`) y del presupuesto (`road
 - [x] **Backup propio** (`accounts-backup-YYYY-MM-DD.csv`), con el botón "Backup" de la pantalla: exporta las cuentas y las restaura, igual que los de las otras pantallas. También lo aceptan `npm run restore` y el ejecutable.
 - [x] **Ordenar las cuentas** arrastrando, como las categorías: "Ordenar" en la barra de la lista, y cada tarjeta se arrastra hasta su lugar. El orden se guarda (`PUT /api/accounts`).
 - [x] **Ícono por cuenta**, además del color: `icon` (opcional) en `accounts.json`, uno de los íconos de las categorías. Se elige en el formulario y va en el backup.
+
+### 2. Movimientos
+
+- [x] **Transferencias entre cuentas**, que no son ni ingreso ni gasto (pasar plata al fondo de emergencia, comprar dólares): documento `transfers.json` (`{ id, date, fromId, toId, amount, received? }`), con su validador, su endpoint (`/api/transfers`) y sus tests. "Transferir" en la pantalla, con lo que sale y lo que llega cuando las cuentas son de monedas distintas, y la lista de transferencias con editar y borrar. Lo que tiene cada cuenta pasa a ser el saldo cargado más sus transferencias. Van en el backup de las cuentas.

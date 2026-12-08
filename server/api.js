@@ -3,6 +3,7 @@
 // (vite.config.js) and inside the standalone server of the executable (server/standalone.js).
 import fs from 'node:fs'
 import path from 'node:path'
+import { findTransferError } from '../src/utils/accounts.js'
 import { findParentError } from '../src/utils/categories.js'
 import { SNAPSHOT_INTERVAL } from '../src/utils/history.js'
 import { usedSymbols } from '../src/utils/portfolio.js'
@@ -17,6 +18,7 @@ import {
   isValidSettings,
   isValidSnapshot,
   isValidTransaction,
+  isValidTransfer,
 } from '../src/utils/validation.js'
 import { restoreData } from '../scripts/restoreData.js'
 import { STARTER_ASSETS } from './starterAssets.js'
@@ -44,6 +46,7 @@ const EMPTY_DOCUMENTS = {
   'movements.json': [],
   // The accounts (/accounts): where the money is.
   'accounts.json': [],
+  'transfers.json': [],
   // The budget (/budget): one object, not a list.
   [BUDGET_FILE]: { income: 0, groups: [] },
 }
@@ -180,6 +183,9 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
   const dataFile = (name) => path.join(dataDir, name)
   const settingsFile = dataFile(SETTINGS_FILE)
   const readSettings = () => (fs.existsSync(settingsFile) ? readJson(settingsFile) : {})
+  // The ids of the accounts some transfer goes out of or into.
+  const transferredAccounts = () =>
+    new Set(readJson(dataFile('transfers.json')).flatMap((transfer) => [transfer.fromId, transfer.toId]))
 
   // GET returns the whole array and POST appends the request body to it.
   // `uniqueKey` rejects items whose value for that field already exists.
@@ -256,11 +262,30 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
     },
     '/api/accounts': {
       file: dataFile('accounts.json'),
-      validate: isValidAccount,
+      // The currency stays once the account has transfers: their amounts are in it.
+      validate: (account) => {
+        if (!isValidAccount(account)) return false
+        const saved = readJson(dataFile('accounts.json')).find((candidate) => candidate.id === account.id)
+        return !saved || saved.currency === account.currency || !transferredAccounts().has(account.id)
+      },
       uniqueKey: 'id',
       idKey: 'id',
       sortable: true,
+      // An account with transfers stays: they would be left pointing at nothing.
+      findDeleteError: (ids) =>
+        ids.some((id) => transferredAccounts().has(id))
+          ? 'No se puede borrar una cuenta que tiene transferencias: primero quitalas'
+          : null,
       editable: { key: 'id', fields: ['name', 'color', 'icon', 'currency', 'balance', 'reserved'] },
+    },
+    '/api/transfers': {
+      file: dataFile('transfers.json'),
+      // Both accounts have to exist, and what arrives is told apart only between currencies.
+      validate: (transfer) =>
+        isValidTransfer(transfer) && !findTransferError(transfer, readJson(dataFile('accounts.json'))),
+      uniqueKey: 'id',
+      idKey: 'id',
+      editable: { key: 'id', fields: ['date', 'fromId', 'toId', 'amount', 'received'] },
     },
     '/api/movements': {
       file: dataFile('movements.json'),
@@ -360,7 +385,7 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
     // PUT replaces the catalog and the transactions with a backup of the portfolio
     // (`{ assets, transactions }`), the credit cards and their expenses with one of the
     // cards (`{ cards, expenses }`), the categories with one of theirs (`{ categories }`) or
-    // the accounts with one of theirs (`{ accounts }`),
+    // the accounts and their transfers with one of theirs (`{ accounts, transfers }`),
     // after keeping the files it replaces in `safetyDir`.
     if (route === '/api/backup' && method === 'PUT') {
       restoreData(await readBody(req), { dataDir, safetyDir })

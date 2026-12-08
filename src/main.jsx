@@ -9,6 +9,13 @@ const root = createRoot(document.getElementById('root'))
 
 // The app has no router: the address picks one of SCREENS. Each is loaded on its own,
 // with its own documents, so none carries the others.
+// A screen that is listed but not built yet.
+const comingSoon = (path, description) => async () => {
+  const { default: ComingSoonApp } = await import('./ComingSoonApp.jsx')
+  const { label } = SCREENS.find((screen) => screen.path === path)
+  return <ComingSoonApp path={path} title={label} description={description} />
+}
+
 const LOADERS = {
   '/credit-card': async () => {
     const [{ default: CreditCardsApp }, data] = await Promise.all([import('./CreditCardsApp.jsx'), loadCardData()])
@@ -35,6 +42,7 @@ const LOADERS = {
     const [{ default: CategoriesApp }, data] = await Promise.all([import('./CategoriesApp.jsx'), loadCategoryData()])
     return <CategoriesApp initial={data} />
   },
+  '/settings': comingSoon('/settings', 'Acá vas a tener, en un solo lugar, la configuración de toda la app.'),
 }
 // Any other address shows the portfolio.
 const address = window.location.pathname.replace(/\/+$/, '') || '/'

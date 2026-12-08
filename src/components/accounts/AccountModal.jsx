@@ -5,7 +5,7 @@ import CategoryIcon from '../categories/CategoryIcon.jsx'
 import IconField from '../categories/IconField.jsx'
 import IconPickerModal from '../categories/IconPickerModal.jsx'
 import { useCloseOnEscape } from '../../hooks/useCloseOnEscape.js'
-import { DEFAULT_ACCOUNT_ICON } from '../../utils/accounts.js'
+import { DEFAULT_ACCOUNT_ICON, transfersNet } from '../../utils/accounts.js'
 import { ICON_GROUPS } from '../../utils/categories.js'
 import { pickColor } from '../../utils/colors.js'
 
@@ -13,13 +13,20 @@ import { pickColor } from '../../utils/colors.js'
 const ACCOUNT_ICONS = ICON_GROUPS[0].icons.slice(0, 11)
 
 // Adds an account, or edits `editing`: its name, the currency it is in, how much it has, its
-// icon and color, and whether it is money set aside. `accounts` are all of them (a name can't repeat). `onSubmit`
-// gets the whole account and throws with the reason when it can't be saved.
-export default function AccountModal({ editing = null, accounts, onSubmit, onClose }) {
+// icon and color, and whether it is money set aside. `accounts` are all of them (a name can't
+// repeat) and `transfers` the ones between them: the balance it shows and asks for is what the
+// account has, and what it saves is that without what its transfers moved. `onSubmit` gets
+// the whole account and throws with the reason when it can't be saved.
+export default function AccountModal({ editing = null, accounts, transfers, onSubmit, onClose }) {
+  // What the transfers of the account add to the balance loaded by hand.
+  const moved = editing ? transfersNet(transfers, editing.id) : 0
+  // Their amounts are in its currency, so it stays.
+  const hasTransfers =
+    editing !== null && transfers.some((transfer) => transfer.fromId === editing.id || transfer.toId === editing.id)
   const [form, setForm] = useState(() => ({
     name: editing?.name ?? '',
     currency: editing?.currency ?? 'ARS',
-    balance: editing ? String(editing.balance) : '',
+    balance: editing ? String(Math.round((editing.balance + moved) * 100) / 100) : '',
     icon: editing?.icon ?? DEFAULT_ACCOUNT_ICON,
     color: editing?.color ?? pickColor(`account-${accounts.length}`, accounts.map((account) => account.color)),
     reserved: editing?.reserved ?? false,
@@ -53,7 +60,7 @@ export default function AccountModal({ editing = null, accounts, onSubmit, onClo
         icon: form.icon,
         currency: form.currency,
         // Cents at most.
-        balance: Math.round(balance * 100) / 100,
+        balance: Math.round((balance - moved) * 100) / 100,
         ...(form.reserved && { reserved: true }),
       })
     } catch (saveError) {
@@ -106,7 +113,12 @@ export default function AccountModal({ editing = null, accounts, onSubmit, onClo
           <div className="modal__row">
             <label>
               Moneda
-              <select value={form.currency} onChange={update('currency')}>
+              <select
+                value={form.currency}
+                onChange={update('currency')}
+                disabled={hasTransfers}
+                title={hasTransfers ? 'No se puede cambiar: la cuenta tiene transferencias en esta moneda' : undefined}
+              >
                 <option value="ARS">Pesos</option>
                 <option value="USD">Dólares</option>
               </select>

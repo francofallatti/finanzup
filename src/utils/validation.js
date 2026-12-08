@@ -8,6 +8,7 @@ const TRANSACTION_DATE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/
 const HEX_COLOR = /^#[0-9a-f]{6}$/i
 
 // Real numbers only: '5' > 0 is true in JavaScript, but a quantity saved as text breaks the sums.
+const isNumber = (value) => typeof value === 'number' && Number.isFinite(value)
 const isAmount = (value) => typeof value === 'number' && Number.isFinite(value) && value >= 0
 const isPositive = (value) => isAmount(value) && value > 0
 const isText = (value) => typeof value === 'string' && value.length > 0
@@ -227,17 +228,34 @@ export const isValidMovement = (movement, today = localDay()) =>
   isText(movement.description) &&
   isOptional(movement.categoryId, isText)
 
-// An account (accounts.json): where money is, with how much it has (`balance`, 0 or more)
-// in its `currency`. `reserved` marks money set aside: it is there, but not to be spent.
+// An account (accounts.json): where money is, in its `currency`. `balance` is what was loaded
+// by hand, without its transfers: what it has is that plus what they moved, so it can be
+// below 0 (an account that got money from another and then had its balance corrected down).
+// `reserved` marks money set aside: it is there, but not to be spent.
 // `icon`, when it has one, is one of CATEGORY_ICONS.
 export const isValidAccount = (account) =>
   isText(account.id) &&
   isText(account.name) &&
   HEX_COLOR.test(account.color) &&
   ACCOUNT_CURRENCIES.includes(account.currency) &&
-  isAmount(account.balance) &&
+  isNumber(account.balance) &&
   isOptional(account.reserved, (reserved) => reserved === true) &&
   isOptional(account.icon, (icon) => CATEGORY_ICONS.includes(icon))
+
+// A transfer between two accounts (transfers.json): `amount` left `fromId`, in its currency,
+// and went into `toId`. `received` is what got there when the two are in different
+// currencies (pesos that bought dollars); the API checks that it is there only then, and
+// that both accounts exist. Dated by day, never in the future.
+export const isValidTransfer = (transfer, today = localDay()) =>
+  isText(transfer.id) &&
+  typeof transfer.date === 'string' &&
+  transfer.date.length === 10 &&
+  isValidDate(transfer.date, today) &&
+  isText(transfer.fromId) &&
+  isText(transfer.toId) &&
+  transfer.fromId !== transfer.toId &&
+  isPositive(transfer.amount) &&
+  isOptional(transfer.received, isPositive)
 
 // A category (categories.json): `kind` says whether it is for expenses or for income, and
 // `icon` is one of CATEGORY_ICONS. A subcategory has `parentId`; the API checks that it fits.

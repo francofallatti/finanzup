@@ -1,15 +1,22 @@
 import { useCallback, useMemo, useState } from 'react'
-import { GripHorizontal, Lock, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ArrowLeftRight, ArrowRight, GripHorizontal, Lock, Pencil, Plus, Trash2 } from 'lucide-react'
 import AppMenu, { MenuButton, useAppMenu } from './components/AppMenu.jsx'
 import BackupModal from './components/BackupModal.jsx'
 import ConfirmButton from './components/ConfirmButton.jsx'
 import CurrencyToggle from './components/CurrencyToggle.jsx'
 import AccountModal from './components/accounts/AccountModal.jsx'
+import TransferModal from './components/accounts/TransferModal.jsx'
 import CategoryIcon from './components/categories/CategoryIcon.jsx'
 import { useDollarRates } from './hooks/useMoney.js'
 import { deleteItems, reorderItems, restoreBackup, saveItem, updateItem } from './services/dataStore.js'
-import { DEFAULT_ACCOUNT_ICON, accountsSummary, moveAccount } from './utils/accounts.js'
-import { formatARS, formatPesosAndDollars, formatUSD } from './utils/format.js'
+import {
+  DEFAULT_ACCOUNT_ICON,
+  accountsSummary,
+  moveAccount,
+  sortTransfers,
+  transferReceived,
+} from './utils/accounts.js'
+import { formatARS, formatIsoDate, formatPesosAndDollars, formatUSD } from './utils/format.js'
 
 // The currency the totals show in, remembered per browser. It starts in pesos.
 const CURRENCY_KEY = 'accounts-currency'
@@ -24,11 +31,26 @@ const readCurrency = () => {
 const dollars = (value) => `US${formatUSD(value)}`
 const moneyIn = (currency) => (currency === 'USD' ? dollars : formatARS)
 
+// An account in the list of transfers: its icon and its name.
+function AccountName({ account }) {
+  return (
+    <>
+      <CategoryIcon icon={account?.icon ?? DEFAULT_ACCOUNT_ICON} color={account?.color ?? '#6b7280'} small />
+      <span className="movements__description">{account?.name ?? 'Cuenta borrada'}</span>
+    </>
+  )
+}
+
 // The accounts screen (/accounts): where the money is, account by account, and the total of
 // them all in pesos or in dollars ("USD | ARS", as in the portfolio), at the official
-// dollar. It keeps its own document (accounts.json).
+// dollar, and the transfers between them. It keeps its own documents (accounts.json and
+// transfers.json).
 export default function AccountsApp({ initial }) {
   const [accounts, setAccounts] = useState(initial.accounts)
+  const [transfers, setTransfers] = useState(initial.transfers)
+  // null when closed; `transfer` is the one being edited.
+  const [transferModal, setTransferModal] = useState(null)
+  const closeTransferModal = useCallback(() => setTransferModal(null), [])
   const [currency, setCurrency] = useState(readCurrency)
   // null when closed; `account` is the one being edited.
   const [modal, setModal] = useState(null)
@@ -45,7 +67,10 @@ export default function AccountsApp({ initial }) {
   // The rate only matters once there are pesos to turn into dollars, or dollars into pesos.
   const { rates, failed } = useDollarRates(accounts.length > 0)
   const rate = rates?.official ?? null
-  const summary = useMemo(() => accountsSummary(accounts, rate, currency), [accounts, rate, currency])
+  const summary = useMemo(
+    () => accountsSummary(accounts, rate, currency, transfers),
+    [accounts, rate, currency, transfers],
+  )
   const money = moneyIn(currency)
 
   const changeCurrency = (next) => {
@@ -74,6 +99,28 @@ export default function AccountsApp({ initial }) {
     try {
       await deleteItems('/api/accounts', [id])
       setAccounts((prev) => prev.filter((account) => account.id !== id))
+    } catch (deleteError) {
+      setError(deleteError.message)
+    }
+  }
+
+  const saveTransfer = async (transfer) => {
+    if (transferModal.transfer) {
+      const { id, ...fields } = transfer
+      await updateItem('/api/transfers', id, { ...fields, received: fields.received ?? null })
+      setTransfers((prev) => prev.map((item) => (item.id === id ? transfer : item)))
+    } else {
+      await saveItem('/api/transfers', transfer)
+      setTransfers((prev) => [...prev, transfer])
+    }
+    setTransferModal(null)
+  }
+
+  const deleteTransfer = async (id) => {
+    setError('')
+    try {
+      await deleteItems('/api/transfers', [id])
+      setTransfers((prev) => prev.filter((transfer) => transfer.id !== id))
     } catch (deleteError) {
       setError(deleteError.message)
     }
@@ -115,10 +162,11 @@ export default function AccountsApp({ initial }) {
     }
   }
 
-  // Replaces every account with the ones in a backup.
+  // Replaces every account and every transfer with the ones in a backup.
   const restore = async (backup) => {
     await restoreBackup(backup)
     setAccounts(backup.accounts)
+    setTransfers(backup.transfers)
   }
 
   const connections = [
@@ -205,6 +253,11 @@ export default function AccountsApp({ initial }) {
             <button type="button" className="ghost-button" onClick={() => setBackupOpen(true)}>
               Backup
             </button>
+            {accounts.length > 1 && (
+              <button type="button" className="ghost-button" onClick={() => setTransferModal({ transfer: null })}>
+                <ArrowLeftRight size={16} /> Transferir
+              </button>
+            )}
             <button type="button" className="add-button" onClick={() => setModal({ account: null })}>
               <Plus size={16} /> Agregar cuenta
             </button>
@@ -219,7 +272,7 @@ export default function AccountsApp({ initial }) {
         )}
 
         <div className="budget__groups">
-          {summary.items.map(({ account, value, share }) => {
+          {summary.items.map(({ account, balance, value, share }) => {
             const inDollars = account.currency === 'USD'
             const landing = drag?.over === account.id ? (drag.after ? ' is-drop-after' : ' is-drop-before') : ''
             return (
@@ -271,7 +324,7 @@ export default function AccountsApp({ initial }) {
                 </div>
 
                 <p className="budget-group__amounts">
-                  <strong>{inDollars ? dollars(account.balance) : formatARS(account.balance)}</strong>
+                  <strong>{inDollars ? dollars(balance) : formatARS(balance)}</strong>
                 </p>
                 {/* What it counts as in the total, when that is in the other currency. */}
                 {account.currency !== currency && value !== null && (
@@ -291,8 +344,77 @@ export default function AccountsApp({ initial }) {
         </div>
       </section>
 
-      {backupOpen && <BackupModal accounts={accounts} onRestore={restore} onClose={closeBackup} />}
-      {modal && <AccountModal editing={modal.account} accounts={accounts} onSubmit={saveAccount} onClose={closeModal} />}
+      {transfers.length > 0 && (
+        <section className="assets">
+          <div className="assets__toolbar">
+            <h3>Transferencias</h3>
+          </div>
+          <ul className="movements__list movements__day transfers">
+            {sortTransfers(transfers).map((transfer) => {
+              const from = accounts.find((account) => account.id === transfer.fromId)
+              const to = accounts.find((account) => account.id === transfer.toId)
+              const label = `${from?.name ?? '?'} a ${to?.name ?? '?'}`
+              return (
+                <li key={transfer.id} className="movements__item">
+                  <div className="movements__main">
+                    <span className="transfer__accounts">
+                      <AccountName account={from} />
+                      <ArrowRight size={14} className="muted" aria-label="a" />
+                      <AccountName account={to} />
+                    </span>
+                    <span className="muted">{formatIsoDate(transfer.date)}</span>
+                  </div>
+                  <strong>
+                    {moneyIn(from?.currency)(transfer.amount)}
+                    {transfer.received !== undefined && ` → ${moneyIn(to?.currency)(transferReceived(transfer))}`}
+                  </strong>
+                  <div className="order__actions">
+                    <button
+                      type="button"
+                      className="order__edit"
+                      aria-label={`Editar la transferencia de ${label}`}
+                      onClick={() => setTransferModal({ transfer })}
+                    >
+                      <Pencil size={14} />
+                    </button>
+                    <ConfirmButton
+                      className="order__delete"
+                      ariaLabel={`Borrar la transferencia de ${label}`}
+                      confirmLabel="¿Borrar?"
+                      onConfirm={() => deleteTransfer(transfer.id)}
+                    >
+                      <Trash2 size={14} />
+                    </ConfirmButton>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
+
+      {backupOpen && (
+        <BackupModal accounts={accounts} transfers={transfers} onRestore={restore} onClose={closeBackup} />
+      )}
+      {modal && (
+        <AccountModal
+          editing={modal.account}
+          accounts={accounts}
+          transfers={transfers}
+          onSubmit={saveAccount}
+          onClose={closeModal}
+        />
+      )}
+      {transferModal && (
+        <TransferModal
+          editing={transferModal.transfer}
+          accounts={accounts}
+          transfers={transfers}
+          rate={rate}
+          onSubmit={saveTransfer}
+          onClose={closeTransferModal}
+        />
+      )}
     </div>
   )
 }

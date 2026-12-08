@@ -1,0 +1,47 @@
+# Roadmap: configuración
+
+Qué va a tener la pantalla de configuración (`/settings`) y en qué orden. La idea: un solo lugar para lo que hoy está repartido por la app (la key de Finnhub en el menú, un botón "Backup" en cada pantalla, las preferencias que cada pantalla recuerda por su lado) y para lo que vale para toda la app. Hoy está en el menú pero sin implementar: muestra el aviso "Todavía no está implementada". Arriba va lo pendiente y al final lo hecho.
+
+Lo de abajo son sugerencias para ir eligiendo: nada está decidido.
+
+## Pendiente
+
+### 1. Lo que ya existe, en un solo lugar
+
+- [ ] **La key de Finnhub**: cargarla, cambiarla o quitarla desde acá. Hoy se hace desde "Conexiones" en el menú del portfolio (`FinnhubKeyModal`); el menú puede quedar solo con el estado y un enlace.
+- [ ] **Los backups juntos**: exportar y restaurar el de cada pantalla (portfolio, tarjetas, categorías, cuentas) desde una sola lista, con la fecha del último que se descargó. Los botones "Backup" de cada pantalla pueden quedar o irse.
+- [ ] **Un backup de toda la app** (está en `ROADMAP.md`): un solo archivo con todo, y sumar lo que hoy no entra en ninguno (movimientos y presupuesto).
+- [ ] **Lo que reemplazó cada restauración** (`backups/`): ver la lista y volver a una.
+- [ ] **Estado de las conexiones** (Binance, Finnhub, dolarapi, argentinadatos, Yahoo): todas juntas, no solo las de la pantalla abierta.
+
+### 2. Monedas y dólar
+
+- [ ] **Elegir el dólar** con el que se suma el total de las cuentas (oficial, MEP, CCL, blue…). Está pendiente en `roadmap-accounts.md`.
+- [ ] **La moneda de arranque** de cada pantalla (USD o ARS). Hoy cada una recuerda la última elegida en el navegador (`localStorage`), y en uno nuevo vuelve a la de fábrica.
+- [ ] **Una sola moneda para ver todo** (está en `ROADMAP.md`): que el selector USD | ARS valga para toda la app.
+- [ ] **El dólar de arranque de una tarjeta nueva** (tarjeta u oficial).
+
+### 3. Preferencias de la app
+
+- [ ] **Las preferencias con los datos, no con el navegador**: la moneda, el menú abierto o cerrado, el orden de la tabla, "Top 5 | Todos" y el último color viven en `localStorage`, así que no viajan a otra compu ni entran en un backup. Pasarlas a `settings.json`.
+- [ ] **Pantalla de inicio**: cuál se abre en `/` (hoy el portfolio; el plan es que sea el gestor de gastos).
+- [ ] **Qué pantallas se ven en el menú** y en qué orden, para esconder las que no se usan.
+- [ ] **Volver a los valores de fábrica**: borrar lo recordado en el navegador.
+- [ ] **Tema**: hoy solo hay tema oscuro.
+
+### 4. Datos
+
+- [ ] **Dónde están los datos**: la carpeta (`src/data/` o `data/` al lado del ejecutable) y cuánto hay en cada documento.
+- [ ] **Empezar de cero**: vaciar una pantalla o toda la app, guardando antes una copia como hace la restauración.
+- [ ] **Categorías de arranque**: volver a crear las que vienen de fábrica si se borraron.
+
+### 5. Acerca de
+
+- [ ] **Versión de la app** y enlace a la última publicada, para saber si hay un ejecutable más nuevo.
+- [ ] **Enlaces a los roadmaps** o a un resumen de lo que viene.
+
+## Hecho
+
+### 1. Lo que ya existe, en un solo lugar
+
+- [x] **La pantalla en el menú** ("Configuración", `/settings`), con el aviso de que todavía no está implementada.

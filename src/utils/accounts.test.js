@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { accountsSummary, moveAccount } from './accounts.js'
+import {
+  accountsSummary,
+  currentBalance,
+  findTransferError,
+  moveAccount,
+  sortTransfers,
+  transfersNet,
+} from './accounts.js'
 
 const bank = { id: 'a1', name: 'Banco', color: '#60a5fa', currency: 'ARS', balance: 300000 }
 const dollars = { id: 'a2', name: 'Dólares', color: '#34d399', currency: 'USD', balance: 500 }
@@ -24,7 +31,7 @@ describe('accountsSummary', () => {
     const summary = accountsSummary([bank, dollars], null)
 
     expect(summary).toMatchObject({ pesos: 300000, usd: 500, total: null, reserved: null, available: null })
-    expect(summary.items[0]).toEqual({ account: bank, value: null, share: null })
+    expect(summary.items[0]).toEqual({ account: bank, balance: 300000, value: null, share: null })
   })
 
   it('adds everything in pesos when asked to', () => {
@@ -65,5 +72,45 @@ describe('moveAccount', () => {
     expect(moveAccount(accounts, 'a2', 'a1', true)).toBe(accounts)
     expect(moveAccount(accounts, 'a1', 'a1')).toBe(accounts)
     expect(moveAccount(accounts, 'a1', 'nope')).toBe(accounts)
+  })
+})
+
+describe('transfers', () => {
+  // Pesos that bought dollars, and dollars put aside.
+  const bought = { id: 't1', date: '2026-11-03', fromId: 'a1', toId: 'a2', amount: 150000, received: 100 }
+  const saved = { id: 't2', date: '2026-11-05', fromId: 'a2', toId: 'a3', amount: 250.5 }
+  const transfers = [bought, saved]
+
+  it('take from one account what they put in the other, each in its currency', () => {
+    expect(transfersNet(transfers, 'a1')).toBe(-150000)
+    expect(transfersNet(transfers, 'a2')).toBe(-150.5)
+    expect(transfersNet(transfers, 'a3')).toBe(250.5)
+    expect(currentBalance(bank, transfers)).toBe(150000)
+    expect(currentBalance(dollars, transfers)).toBe(349.5)
+    expect(currentBalance(emergency, [])).toBe(200)
+  })
+
+  it('move money between the accounts without changing what there is in each currency by more than that', () => {
+    const summary = accountsSummary([bank, dollars, emergency], 1500, 'USD', transfers)
+
+    expect(summary).toMatchObject({ pesos: 150000, usd: 800, total: 900, reserved: 450.5, available: 449.5 })
+    expect(summary.items.map((item) => item.balance)).toEqual([150000, 349.5, 450.5])
+    // The saved account comes back as it is, with the balance loaded by hand.
+    expect(summary.items[0].account).toBe(bank)
+  })
+
+  it('need both accounts, and what arrives only between currencies', () => {
+    const accounts = [bank, dollars, emergency]
+
+    expect(findTransferError(bought, accounts)).toBeNull()
+    expect(findTransferError(saved, accounts)).toBeNull()
+    expect(findTransferError({ ...bought, toId: 'nope' }, accounts)).toMatch(/no existe/)
+    expect(findTransferError({ ...bought, received: undefined }, accounts)).toMatch(/otra moneda/)
+    expect(findTransferError({ ...saved, received: 250 }, accounts)).toMatch(/misma moneda/)
+  })
+
+  it('are listed the newest first, and the last one saved first within a day', () => {
+    const sameDay = { ...saved, id: 't3' }
+    expect(sortTransfers([bought, saved, sameDay]).map((transfer) => transfer.id)).toEqual(['t3', 't2', 't1'])
   })
 })

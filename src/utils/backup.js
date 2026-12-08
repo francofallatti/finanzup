@@ -1,7 +1,8 @@
 // The backups: a CSV the app can read back, so a broken JSON or a dead disk has a restore
 // point. There are four kinds, each with its own file, exported and restored from its own
 // screen: the portfolio's (the catalog and every transaction), the credit cards' (the
-// cards and their expenses), the categories' and the accounts'.
+// cards and their expenses), the categories' and the accounts' (the accounts and their transfers).
+import { findTransferError } from './accounts.js'
 import { findParentError } from './categories.js'
 import { findLedgerError } from './portfolio.js'
 import {
@@ -11,6 +12,7 @@ import {
   isValidCardExpense,
   isValidCategory,
   isValidTransaction,
+  isValidTransfer,
   localDay,
 } from './validation.js'
 
@@ -39,6 +41,7 @@ const CARD_FIELDS = ['id', 'name', 'limit', 'color', 'last4', 'closingDay', 'due
 const EXPENSE_FIELDS = ['id', 'cardId', 'date', 'description', 'amount', 'installments', 'currency', 'categoryId']
 const CATEGORY_FIELDS = ['id', 'name', 'color', 'icon', 'kind', 'parentId']
 const ACCOUNT_FIELDS = ['id', 'name', 'color', 'currency', 'balance', 'reserved', 'icon']
+const TRANSFER_FIELDS = ['id', 'date', 'fromId', 'toId', 'amount', 'received']
 // Each kind of backup: its records (`key` is where their items go in the backup and `id` the
 // field that tells them apart) and the columns of its file. A file without one of the `optional` columns (one exported before
 // the field existed) is still read.
@@ -66,9 +69,13 @@ const KINDS = {
     file: 'categories-backup',
   },
   accounts: {
-    records: { account: { key: 'accounts', id: 'id', fields: ACCOUNT_FIELDS } },
-    columns: ['record', ...ACCOUNT_FIELDS],
-    optional: ['icon'],
+    records: {
+      account: { key: 'accounts', id: 'id', fields: ACCOUNT_FIELDS },
+      transfer: { key: 'transfers', id: 'id', fields: TRANSFER_FIELDS },
+    },
+    columns: ['record', ...new Set([...ACCOUNT_FIELDS, ...TRANSFER_FIELDS])],
+    // A file from before the icons, or from before the transfers.
+    optional: ['icon', ...TRANSFER_FIELDS.filter((field) => field !== 'id')],
     file: 'accounts-backup',
   },
 }
@@ -78,7 +85,7 @@ const kindsIn = (backup) =>
   Object.keys(KINDS).filter((kind) => Object.values(KINDS[kind].records).some(({ key }) => backup[key] !== undefined))
 
 // Which kind a backup is, by the lists it holds: `cards` or `expenses` is the cards',
-// `categories` the categories' and `accounts` the accounts'.
+// `categories` the categories' and `accounts` or `transfers` the accounts'.
 export const backupKind = (backup) => kindsIn(backup)[0] ?? 'portfolio'
 
 const NUMERIC = new Set([
@@ -95,6 +102,7 @@ const NUMERIC = new Set([
   'closingDay',
   'dueDay',
   'balance',
+  'received',
 ])
 // Fields that are either `true` or missing: they go as `true` in their cell.
 const FLAGS = new Set(['reserved'])
@@ -132,7 +140,7 @@ function toRow(record, item, { records, columns }) {
 }
 
 // `{ assets, transactions }` gives the portfolio's file, `{ cards, expenses }` the cards',
-// `{ categories }` the categories' and `{ accounts }` the accounts'.
+// `{ categories }` the categories' and `{ accounts, transfers }` the accounts'.
 export function toBackupCsv(backup) {
   const kind = KINDS[backupKind(backup)]
   const items = Object.entries(kind.records).flatMap(([record, { key }]) =>
@@ -202,7 +210,7 @@ function fromCell({ text, quoted }, field, line) {
 
 // Reads a backup back: `{ assets, transactions }` from a file of the portfolio,
 // `{ cards, expenses }` from one of the cards, `{ categories }` from one of the categories
-// and `{ accounts }` from one of the accounts (its columns say which it is). Throws with the line that is wrong.
+// and `{ accounts, transfers }` from one of the accounts (its columns say which it is). Throws with the line that is wrong.
 // It only rebuilds what the file says: `findBackupError` decides whether it can be restored.
 export function parseBackupCsv(text) {
   const [header, ...rows] = readCells(text.charCodeAt(0) === BOM ? text.slice(1) : text)
@@ -274,11 +282,14 @@ function findCategoriesError({ categories }) {
   return misplaced ? `la categoría ${misplaced.name} no puede ser subcategoría: ${findParentError(misplaced, categories)}` : null
 }
 
-function findAccountsError({ accounts }) {
-  if (!Array.isArray(accounts)) return 'el backup no tiene las cuentas'
+function findAccountsError({ accounts, transfers }, today) {
+  if (!Array.isArray(accounts) || !Array.isArray(transfers)) return 'el backup no tiene las cuentas con sus transferencias'
   const bad = accounts.find((account) => !isValidAccount(account))
   if (bad) return `la cuenta ${bad.name ?? '(sin nombre)'} tiene datos inválidos`
-  return firstRepeated(accounts.map((account) => account.id)) ? 'hay una cuenta repetida' : null
+  if (firstRepeated(accounts.map((account) => account.id))) return 'hay una cuenta repetida'
+  if (transfers.some((transfer) => !isValidTransfer(transfer, today))) return 'hay una transferencia con datos inválidos'
+  if (firstRepeated(transfers.map((transfer) => transfer.id))) return 'hay una transferencia repetida'
+  return transfers.map((transfer) => findTransferError(transfer, accounts)).find(Boolean) ?? null
 }
 
 // Why this backup can't replace the data, or null. The same rules the write endpoints apply
@@ -289,7 +300,7 @@ export function findBackupError(backup, today = localDay()) {
   const kind = backupKind(backup)
   if (kind === 'cards') return findCardsError(backup, today)
   if (kind === 'categories') return findCategoriesError(backup)
-  if (kind === 'accounts') return findAccountsError(backup)
+  if (kind === 'accounts') return findAccountsError(backup, today)
 
   const { assets, transactions } = backup
   if (!Array.isArray(assets) || !Array.isArray(transactions)) return 'el backup no tiene activos y transacciones'

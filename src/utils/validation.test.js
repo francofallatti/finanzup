@@ -10,6 +10,7 @@ import {
   isValidSettings,
   isValidSnapshot,
   isValidTransaction,
+  isValidTransfer,
   localDay,
 } from './validation.js'
 
@@ -265,11 +266,15 @@ describe('isValidAccount', () => {
     expect(isValidAccount({ ...account, currency: 'USD', balance: 0, reserved: true })).toBe(true)
   })
 
-  it('rejects another currency, a balance that is not a number of 0 or more, and a bad color', () => {
+  it('takes a balance below 0: it is what was loaded by hand, without the transfers', () => {
+    expect(isValidAccount({ ...account, balance: -50 })).toBe(true)
+  })
+
+  it('rejects another currency, a balance that is not a number, and a bad color', () => {
     expect(isValidAccount({ ...account, currency: 'EUR' })).toBe(false)
     expect(isValidAccount({ ...account, currency: undefined })).toBe(false)
     expect(isValidAccount({ ...account, balance: '1500' })).toBe(false)
-    expect(isValidAccount({ ...account, balance: -1 })).toBe(false)
+    expect(isValidAccount({ ...account, balance: Infinity })).toBe(false)
     expect(isValidAccount({ ...account, color: 'azul' })).toBe(false)
     expect(isValidAccount({ ...account, name: '' })).toBe(false)
   })
@@ -283,6 +288,26 @@ describe('isValidAccount', () => {
   it('only takes `reserved` as true: without it, the account is not set aside', () => {
     expect(isValidAccount({ ...account, reserved: false })).toBe(false)
     expect(isValidAccount({ ...account, reserved: 'yes' })).toBe(false)
+  })
+})
+
+describe('isValidTransfer', () => {
+  const transfer = { id: 't1', date: '2026-11-10', fromId: 'a1', toId: 'a2', amount: 150000 }
+
+  it('accepts a transfer between two accounts, with what arrived when it is told apart', () => {
+    expect(isValidTransfer(transfer, TODAY)).toBe(true)
+    expect(isValidTransfer({ ...transfer, received: 100.5 }, TODAY)).toBe(true)
+    expect(isValidTransfer({ ...transfer, date: TODAY }, TODAY)).toBe(true)
+  })
+
+  it('rejects one to the same account, without an amount, or dated in the future', () => {
+    expect(isValidTransfer({ ...transfer, toId: 'a1' }, TODAY)).toBe(false)
+    expect(isValidTransfer({ ...transfer, toId: undefined }, TODAY)).toBe(false)
+    expect(isValidTransfer({ ...transfer, amount: 0 }, TODAY)).toBe(false)
+    expect(isValidTransfer({ ...transfer, amount: '150000' }, TODAY)).toBe(false)
+    expect(isValidTransfer({ ...transfer, received: 0 }, TODAY)).toBe(false)
+    expect(isValidTransfer({ ...transfer, date: '2026-11-13' }, TODAY)).toBe(false)
+    expect(isValidTransfer({ ...transfer, date: '2026-11-10T10:00' }, TODAY)).toBe(false)
   })
 })
 

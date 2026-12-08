@@ -10,4 +10,5 @@ export const SCREENS = [
   { path: '/expenses', label: 'Gestor de gastos' },
   { path: '/budget', label: 'Presupuesto' },
   { path: '/categories', label: 'Categorías' },
+  { path: '/settings', label: 'Configuración' },
 ]

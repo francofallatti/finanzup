@@ -2283,6 +2283,28 @@ tbody tr:hover {
   font-size: 12px;
 }
 
+/* A screen that is in the menu but not built yet (ComingSoonApp). */
+
+.coming-soon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 96px 20px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.coming-soon h1 {
+  margin: 8px 0 0;
+  font-size: 20px;
+  color: var(--text);
+}
+
+.coming-soon p {
+  margin: 0;
+}
+
 /* Expense manager (/expenses) */
 
 .budget-month .icon-button:disabled {
@@ -2438,6 +2460,22 @@ tbody tr:hover {
 
 .account-card.is-drop-after {
   box-shadow: inset -3px 0 0 var(--accent);
+}
+
+/* A transfer in its list: the account it left and the one it went into. */
+.transfers .movements__item:first-child {
+  border-top: none;
+}
+
+.transfer__accounts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.transfer__accounts svg {
+  flex-shrink: 0;
 }
 
 .modal__form .account-reserved {
