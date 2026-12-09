@@ -2444,6 +2444,57 @@ tbody tr:hover {
   border-radius: 999px;
 }
 
+/* How the total of the accounts is split: one stretch per account, and who is who below. */
+.accounts-split {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.accounts-split__bar {
+  display: flex;
+  gap: 2px;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+.accounts-split__bar span {
+  flex-basis: 0;
+  min-width: 2px;
+}
+
+.accounts-split__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+  list-style: none;
+}
+
+.accounts-split__legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.accounts-split__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+/* The balance, and beside it what it counts as in the currency of the total. */
+.account-card__amounts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
 /* A card opens the movements of its account. */
 .account-card:not(.is-sortable) {
   cursor: pointer;

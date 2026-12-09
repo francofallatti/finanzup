@@ -91,6 +91,8 @@ export default function AccountsApp({ initial }) {
     () => accountsSummary(accounts, rate, currency, transfers, entries),
     [accounts, rate, currency, transfers, entries],
   )
+  // The accounts that take a stretch of the bar of the total: the ones with something in them.
+  const distribution = summary.items.filter((item) => item.share > 0)
   // Whether an account has movements: its currency stays, since their amounts are in it.
   const inUse = (id) =>
     transfers.some((transfer) => transfer.fromId === id || transfer.toId === id) ||
@@ -239,31 +241,49 @@ export default function AccountsApp({ initial }) {
           )}
         </div>
 
-        <div className="gain-card gain-card--neutral">
-          <span className="label">Disponible</span>
-          <strong>{summary.available === null ? '—' : money(summary.available)}</strong>
-          <dl className="gain-card__breakdown">
-            <div>
-              <dt title="Lo que hay en las cuentas marcadas como reservadas: suma en el total, pero no es para gastar">
-                Reservado
-              </dt>
-              <dd>{summary.reserved === null ? '—' : money(summary.reserved)}</dd>
-            </div>
-            <div>
-              <dt>En pesos</dt>
-              <dd>{formatARS(summary.pesos)}</dd>
-            </div>
-            <div>
-              <dt>En dólares</dt>
-              <dd>{dollars(summary.usd)}</dd>
-            </div>
-          </dl>
-        </div>
+        {/* Only with money set aside: without it, what is available is the total. */}
+        {accounts.some((account) => account.reserved) && (
+          <div className="gain-card gain-card--neutral">
+            <span className="label">Disponible</span>
+            <strong>{summary.available === null ? '—' : money(summary.available)}</strong>
+            <dl className="gain-card__breakdown">
+              <div>
+                <dt title="Lo que hay en las cuentas marcadas como reservadas: suma en el total, pero no es para gastar">
+                  Reservado
+                </dt>
+                <dd>{summary.reserved === null ? '—' : money(summary.reserved)}</dd>
+              </div>
+            </dl>
+          </div>
+        )}
       </header>
 
       {error && <p className="modal__error">{error}</p>}
 
       <section className="budget">
+        {/* How the total is split: one stretch per account, in its color. */}
+        {distribution.length > 0 && (
+          <div className="accounts-split">
+            <div className="accounts-split__bar">
+              {distribution.map(({ account, value, share }) => (
+                <span
+                  key={account.id}
+                  style={{ flexGrow: share, background: account.color }}
+                  title={`${account.name}: ${money(value)} · ${share.toFixed(1)}%`}
+                />
+              ))}
+            </div>
+            <ul className="accounts-split__legend">
+              {distribution.map(({ account, share }) => (
+                <li key={account.id}>
+                  <span className="accounts-split__dot" style={{ background: account.color }} />
+                  {account.name} <span className="muted">{share.toFixed(1)}%</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         <div className="assets__toolbar">
           <h3>Cuentas</h3>
           <div className="assets__actions">
@@ -302,7 +322,7 @@ export default function AccountsApp({ initial }) {
         )}
 
         <div className="budget__groups">
-          {summary.items.map(({ account, balance, value, share }) => {
+          {summary.items.map(({ account, balance, value }) => {
             const inDollars = account.currency === 'USD'
             const landing = drag?.over === account.id ? (drag.after ? ' is-drop-after' : ' is-drop-before') : ''
             return (
@@ -364,21 +384,15 @@ export default function AccountsApp({ initial }) {
                   )}
                 </div>
 
-                <p className="budget-group__amounts">
+                <p className="budget-group__amounts account-card__amounts">
                   <strong>{inDollars ? dollars(balance) : formatARS(balance)}</strong>
+                  {/* What it counts as in the total, when that is in the other currency. */}
+                  {account.currency !== currency && value !== null && (
+                    <span className="muted" title="Al dólar oficial de hoy">
+                      ≈ {money(value)}
+                    </span>
+                  )}
                 </p>
-                {/* What it counts as in the total, when that is in the other currency. */}
-                {account.currency !== currency && value !== null && (
-                  <p className="budget-group__left">{money(value)} al dólar oficial</p>
-                )}
-                {share !== null && (
-                  <>
-                    <div className="budget-group__bar">
-                      <span style={{ width: `${share}%`, background: account.color }} />
-                    </div>
-                    <p className="budget-group__left">{share.toFixed(1)}% del total</p>
-                  </>
-                )}
               </article>
             )
           })}
