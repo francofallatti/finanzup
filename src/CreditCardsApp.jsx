@@ -101,7 +101,8 @@ export default function CreditCardsApp({ initial }) {
   const payingCard = paymentModal && cards.find((card) => card.id === paymentModal.cardId)
   // A statement is paid in pesos, so only from an account in pesos.
   const pesoAccounts = useMemo(
-    () => initial.accounts.filter((account) => account.currency === 'ARS'),
+    // Not one tied to the portfolio: it takes its balance from there, a payment wouldn't change it.
+    () => initial.accounts.filter((account) => account.currency === 'ARS' && !account.portfolio),
     [initial.accounts],
   )
 

@@ -281,7 +281,7 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
         ids.some((id) => usedAccounts().has(id))
           ? 'No se puede borrar una cuenta que tiene transferencias, pagos de tarjeta o movimientos: primero quitalos'
           : null,
-      editable: { key: 'id', fields: ['name', 'color', 'icon', 'currency', 'balance', 'reserved'] },
+      editable: { key: 'id', fields: ['name', 'color', 'icon', 'currency', 'balance', 'reserved', 'portfolio', 'dollar'] },
     },
     '/api/transfers': {
       file: dataFile('transfers.json'),

@@ -305,6 +305,18 @@ describe('isValidAccount', () => {
     expect(isValidAccount({ ...account, reserved: false })).toBe(false)
     expect(isValidAccount({ ...account, reserved: 'yes' })).toBe(false)
   })
+
+  it('ties an account to a part of the portfolio, in pesos only with the dollar it counts at', () => {
+    expect(isValidAccount({ ...account, currency: 'USD', portfolio: 'stock' })).toBe(true)
+    expect(isValidAccount({ ...account, currency: 'USD', portfolio: 'crypto' })).toBe(true)
+    expect(isValidAccount({ ...account, portfolio: 'crypto', dollar: 'ccl' })).toBe(true)
+    expect(isValidAccount({ ...account, portfolio: 'crypto' })).toBe(false)
+    expect(isValidAccount({ ...account, portfolio: 'crypto', dollar: 'card' })).toBe(false)
+    expect(isValidAccount({ ...account, currency: 'USD', portfolio: 'crypto', dollar: 'ccl' })).toBe(false)
+    expect(isValidAccount({ ...account, dollar: 'ccl' })).toBe(false)
+    expect(isValidAccount({ ...account, currency: 'USD', portfolio: 'all' })).toBe(false)
+    expect(isValidAccount({ ...account, currency: 'USD', portfolio: true })).toBe(false)
+  })
 })
 
 describe('isValidTransfer', () => {

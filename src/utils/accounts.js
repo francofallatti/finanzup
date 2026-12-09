@@ -6,8 +6,40 @@
 // movements of the expense manager), as `{ id, date, accountId, amount }`, with `amount` below
 // 0 when it left. The total of them all, in pesos or in dollars, comes from that and a dollar
 // rate.
+// An account tied to the portfolio (`portfolio`) is the exception: what it has is what that
+// part of the portfolio is worth now (`linked`, in dollars), whatever was loaded by hand and
+// whatever its movements say. In pesos, that is at the dollar the account names (`dollar`).
 
 export const ACCOUNT_CURRENCIES = ['ARS', 'USD']
+
+// The parts of the portfolio an account can take its balance from (`portfolio` in the
+// account): the keys are the groups of the portfolio (ASSET_GROUPS in utils/portfolio.js), so
+// the cash goes with the stocks. The portfolio is in dollars: an account in pesos tied to
+// it says at which dollar it counts (`dollar`, one of PORTFOLIO_DOLLARS).
+export const PORTFOLIO_LINKS = [
+  { key: 'stock', label: 'Acciones y efectivo' },
+  { key: 'crypto', label: 'Cripto' },
+]
+
+// The dollars an account in pesos tied to the portfolio can count at: the keys are the ones
+// of today's rates (fetchDollarRates). The first is the one it starts with: the CCL, the one
+// the portfolio shows its pesos at.
+export const PORTFOLIO_DOLLARS = [
+  { key: 'ccl', label: 'CCL' },
+  { key: 'mep', label: 'MEP' },
+  { key: 'official', label: 'Oficial' },
+  { key: 'blue', label: 'Blue' },
+]
+
+// What an account tied to the portfolio has: what its part is worth (`linked`: dollars by key
+// of PORTFOLIO_LINKS, 0 for a part that is missing), in pesos at its dollar of `linked.rates`
+// (today's rates) when it is in pesos: null while that rate is missing.
+function linkedBalance(account, linked) {
+  const usd = linked[account.portfolio] ?? 0
+  if (account.currency === 'USD') return toCents(usd) / 100
+  const rate = linked.rates?.[account.dollar]
+  return rate ? toCents(usd * rate) / 100 : null
+}
 
 // The icon of an account that has none (one saved before accounts had icons), and the one a
 // new account starts with. One of CATEGORY_ICONS, as every account icon.
@@ -68,9 +100,12 @@ export const entriesNet = (entries, id) =>
   entries.reduce((cents, entry) => (entry.accountId === id ? cents + toCents(entry.amount) : cents), 0) / 100
 
 // What an account has: the balance loaded by hand plus what its transfers and its entries
-// moved.
-export const currentBalance = (account, transfers, entries = []) =>
-  (toCents(account.balance) + toCents(transfersNet(transfers, account.id)) + toCents(entriesNet(entries, account.id))) / 100
+// moved. One tied to the portfolio has what its part of it is worth (`linked`, see
+// linkedBalance): null when it is in pesos and its dollar has no rate.
+export const currentBalance = (account, transfers, entries = [], linked = {}) =>
+  account.portfolio
+    ? linkedBalance(account, linked)
+    : (toCents(account.balance) + toCents(transfersNet(transfers, account.id)) + toCents(entriesNet(entries, account.id))) / 100
 
 // The movements of an account, the oldest first (the ones of a day, in the order they were
 // saved, the transfers before the entries): each transfer it is part of (`transfer`) and
@@ -125,20 +160,24 @@ export const sortTransfers = (transfers) =>
 
 // How the accounts add up in `currency` ('ARS' or 'USD') at `rate` (pesos per dollar; null
 // when there is none), counting what the `transfers` moved between them and what their
-// `entries` added or took. `pesos` and `usd`
-// are the balances of each currency, as they are.
+// `entries` added or took, and the accounts tied to the portfolio at what their part of it is
+// worth (`linked`). `pesos` and `usd` are the balances of each currency, as they are.
 // With a rate, everything also counts in `currency`: `total`, the part of it in accounts set
 // aside (`reserved`, the money that is there but is not to be spent), `available` (the rest)
 // and, for each account in `items`, its `balance` (what it has, in its currency), its `value`
 // and its `share` of the total, from 0 to 100.
-// Without a rate those are null, unless every account is already in `currency`.
-export function accountsSummary(saved, rate, currency = 'USD', transfers = [], entries = []) {
-  const accounts = saved.map((account) => ({ ...account, balance: currentBalance(account, transfers, entries) }))
+// Without a rate those are null, unless every account is already in `currency`. They are
+// also null, and so is the `balance` of that account, while an account in pesos tied to the
+// portfolio has no rate for its dollar.
+export function accountsSummary(saved, rate, currency = 'USD', transfers = [], entries = [], linked = {}) {
+  const accounts = saved.map((account) => ({ ...account, balance: currentBalance(account, transfers, entries, linked) }))
   const sum = (list) => list.reduce((cents, account) => cents + toCents(account.balance), 0) / 100
   const pesos = sum(accounts.filter((account) => account.currency === 'ARS'))
   const usd = sum(accounts.filter((account) => account.currency === 'USD'))
 
-  const known = Boolean(rate) || accounts.every((account) => account.currency === currency)
+  const known =
+    (Boolean(rate) || accounts.every((account) => account.currency === currency)) &&
+    accounts.every((account) => account.balance !== null)
   const valueOf = (account) => {
     if (account.currency === currency) return account.balance
     return currency === 'USD' ? account.balance / rate : account.balance * rate

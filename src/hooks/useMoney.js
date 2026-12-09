@@ -10,7 +10,7 @@ export const MoneyContext = createContext(moneyFormatters(null))
 
 export const useMoney = () => useContext(MoneyContext)
 
-// Today's dollars (`{ ccl, card, official, updatedAt }`, fetchDollarRates), or null until
+// Today's dollars (`{ ccl, card, official, mep, blue, updatedAt }`, fetchDollarRates), or null until
 // it loads or if it fails. Fetched only while `enabled`, and refreshed every 10 minutes.
 export function useDollarRates(enabled) {
   const [rates, setRates] = useState(null)

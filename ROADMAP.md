@@ -2,7 +2,7 @@
 
 Qué falta en la app entera y en qué orden: lo que no es de una sola pantalla. Arriba va lo pendiente y al final lo hecho, los dos con las mismas secciones numeradas. Al terminar algo, marcalo con `[x]`, pasalo a su sección dentro de "Hecho" y actualizá `CLAUDE.md` si cambió la arquitectura.
 
-FinanzUp junta en un solo lugar las finanzas de una persona: los gastos de todos los días, sus categorías, las tarjetas de crédito y el portfolio de inversiones. Empezó como Portfolio Tracker, con el portfolio solo. Cada pantalla tiene su roadmap:
+FinanzUp junta en un solo lugar las finanzas de una persona: los gastos de todos los días, sus categorías, el presupuesto, las cuentas, las tarjetas de crédito y el portfolio de inversiones. Empezó como Portfolio Tracker, con el portfolio solo. Cada pantalla tiene su roadmap:
 
 | Pantalla | Dirección | Estado | Roadmap |
 | --- | --- | --- | --- |
@@ -10,7 +10,8 @@ FinanzUp junta en un solo lugar las finanzas de una persona: los gastos de todos
 | Tarjetas de crédito | `/credit-card` | En uso | `roadmap-creditcard.md` |
 | Cuentas | `/accounts` | Primera versión | `roadmap-accounts.md` |
 | Gestor de gastos | `/expenses` | Primera versión | `roadmap-expenses.md` |
-| Categorías | `/categories` | Sin implementar | `roadmap-categories.md` |
+| Presupuesto | `/budget` | Primera versión | `roadmap-budget.md` |
+| Categorías | `/categories` | En uso | `roadmap-categories.md` |
 | Configuración | `/settings` | Sin implementar | `roadmap-settings.md` |
 
 ## Pendiente
@@ -18,15 +19,14 @@ FinanzUp junta en un solo lugar las finanzas de una persona: los gastos de todos
 ### 1. Nombre y estructura
 
 - [ ] **El gestor de gastos como inicio.** Cuando esté listo, `/` pasa a ser el gestor de gastos y el portfolio se muda a `/portfolio`. Cualquier dirección que no existe muestra el inicio.
-- [ ] **Reescribir el `README.md`** para la app entera cuando salgan las pantallas nuevas: hoy presenta el portfolio y nombra las tarjetas.
-- [ ] **Cambiar de pantalla sin recargar.** Hoy cada enlace del menú recarga la página. Con cuatro pantallas conviene un router chico (o uno propio sobre `history`), manteniendo que cada pantalla cargue solo su código.
+- [ ] **Reescribir el `README.md`** para la app entera cuando salgan las pantallas nuevas: hoy presenta el portfolio y nombra las tarjetas y el presupuesto; las cuentas, el gestor de gastos y las categorías solo aparecen en la parte de backups.
+- [ ] **Cambiar de pantalla sin recargar.** Hoy cada enlace del menú recarga la página. Con siete pantallas conviene un router chico (o uno propio sobre `history`), manteniendo que cada pantalla cargue solo su código.
 - [ ] **Partir `App.css` por pantalla.** Un solo archivo para todas las pantallas va a crecer con cada una: dejar los tokens y lo común en uno y lo propio de cada pantalla aparte.
 
 ### 2. Datos compartidos entre pantallas
 
-- [ ] **Categorías compartidas.** Las categorías son un solo documento que usan el gestor de gastos y los gastos de las tarjetas (ver `roadmap-categories.md`).
 - [ ] **Las tarjetas dentro del gestor de gastos.** El pago de un resumen es un gasto del mes: definir cómo aparece sin contar dos veces lo que ya está cargado en la tarjeta.
-- [ ] **Un backup de toda la app**, además del de cada pantalla, y sumar al formato los documentos nuevos (categorías, movimientos).
+- [ ] **Un backup de toda la app**, además del de cada pantalla, y sumar al formato el único documento que hoy no entra en ninguno, el presupuesto (`budget.json`).
 - [ ] **Una sola moneda para ver todo.** El portfolio guarda en dólares y las tarjetas en pesos: definir cómo se elige la moneda en las pantallas que mezclan las dos.
 
 ### 3. Resumen general
@@ -46,7 +46,7 @@ FinanzUp junta en un solo lugar las finanzas de una persona: los gastos de todos
 
 ### 6. Conexiones y configuración
 
-- [ ] **Panel de conectores.** Una pantalla de configuración con todas las conexiones de la app: ver su estado, cargar sus keys y sumar nuevas (otras APIs de precios, una conexión con IA). Hoy el menú lateral solo muestra el estado de las que usa cada pantalla, y la única key que se carga es la de Finnhub.
+- [ ] **Conexiones nuevas**: otras APIs de precios o una conexión con IA, cada una con su key. Hoy la única key que se carga es la de Finnhub. El panel con el estado de todas las conexiones va en la pantalla de configuración (ver `roadmap-settings.md`).
 
 ## Hecho
 
@@ -59,6 +59,10 @@ FinanzUp junta en un solo lugar las finanzas de una persona: los gastos de todos
 - [x] **Repos renombrados**: el público es `finanzup` y el privado `finanzup-private`. GitHub redirige los enlaces viejos.
 - [x] **Un roadmap por pantalla** y este, el general. El que había pasó a ser el del portfolio.
 - [x] **Menú lateral.** Un botón en el encabezado despliega la barra con las pantallas (Portfolio, Tarjetas de crédito) y, abajo, las conexiones con su estado (Binance, Finnhub y su key, dólar). Es el lugar donde se suman las pantallas nuevas.
+
+### 2. Datos compartidos entre pantallas
+
+- [x] **Categorías compartidas.** Las categorías son un solo documento (`categories.json`) que usan los movimientos del gestor de gastos y los gastos de las tarjetas (ver `roadmap-categories.md`).
 
 ### 4. Usarla fuera de esta compu
 

@@ -12,9 +12,9 @@ Lo que es de toda la app está en `ROADMAP.md`.
 
 ### 2. Lo que quedó afuera de la imagen de referencia
 
-- [ ] **Ingresos y gastos totales del mes**, con la variación contra el mes anterior. Los ingresos no existen todavía en la app: habría que cargarlos.
+- [ ] **Ingresos y gastos totales del mes**, con la variación contra el mes anterior. Los ingresos ya se cargan en el gestor de gastos (`roadmap-expenses.md`): falta traerlos acá, o mostrar esto allá.
 - [ ] **Límite de gasto mensual** (un presupuesto propio, distinto del límite de la tarjeta), con su anillo de avance.
-- [ ] **Análisis de gastos por categoría** (supermercado, servicios, otros). Necesita que cada gasto tenga categoría (ver `roadmap-categories.md`).
+- [ ] **Análisis de gastos por categoría** (supermercado, servicios, otros). Cada gasto ya puede tener su categoría; falta el gráfico.
 - [ ] **Descargar un reporte** del gráfico de gastos.
 
 ### 3. Uso diario
@@ -24,7 +24,6 @@ Lo que es de toda la app está en `ROADMAP.md`.
 - [ ] **Importar el resumen** del banco (PDF o CSV) en vez de cargar gasto por gasto.
 - [ ] **Pagar los dólares de un resumen desde una cuenta en dólares.** Hoy el pago sale entero de una cuenta en pesos, con los dólares a su cotización.
 - [ ] **Aviso al pasar el límite** al cargar un gasto. Hoy se puede cargar igual y la barra queda en rojo.
-- [ ] **Documentar la pantalla en el `README.md`** cuando salga en una release.
 
 ### 4. Calidad técnica
 
@@ -60,3 +59,4 @@ Lo que es de toda la app está en `ROADMAP.md`.
 - [x] **Backup de las tarjetas.** El botón "Backup" de la tabla de gastos descarga un CSV con las tarjetas y sus gastos, y restaura desde uno. Es aparte del backup del portfolio: cada pantalla tiene el suyo y ninguno toca los datos del otro.
 - [x] **Un enlace entre las dos pantallas.** El menú lateral, igual en las dos, lleva de una a otra.
 - [x] **Datos aparte**: `cards.json` y `card-expenses.json`, sin tocar los del portfolio.
+- [x] **La pantalla en el `README.md`**: qué hace y su backup.

@@ -5,9 +5,10 @@ import CategoryIcon from '../categories/CategoryIcon.jsx'
 import IconField from '../categories/IconField.jsx'
 import IconPickerModal from '../categories/IconPickerModal.jsx'
 import { useCloseOnEscape } from '../../hooks/useCloseOnEscape.js'
-import { DEFAULT_ACCOUNT_ICON } from '../../utils/accounts.js'
+import { DEFAULT_ACCOUNT_ICON, PORTFOLIO_DOLLARS, PORTFOLIO_LINKS } from '../../utils/accounts.js'
 import { ICON_GROUPS } from '../../utils/categories.js'
 import { pickColor } from '../../utils/colors.js'
+import { formatARS, formatUSD } from '../../utils/format.js'
 
 // The icons at hand in the form: the ones about money. The rest are in "Más".
 const ACCOUNT_ICONS = ICON_GROUPS[0].icons.slice(0, 11)
@@ -17,9 +18,13 @@ const ACCOUNT_ICONS = ICON_GROUPS[0].icons.slice(0, 11)
 // repeat). `moved` is what the movements of the account (its transfers, the payments made
 // from it, its income and expenses) add to the balance loaded by hand: the balance it shows and asks for is what the
 // account has, and what it saves is that without `moved`. With `inUse` (it has movements,
-// whose amounts are in its currency) the currency stays. `onSubmit` gets the whole account
-// and throws with the reason when it can't be saved.
-export default function AccountModal({ editing = null, accounts, moved = 0, inUse = false, onSubmit, onClose }) {
+// whose amounts are in its currency) the currency stays. Instead of a balance loaded by
+// hand, the account can take it from a part of the portfolio ("De dónde sale el saldo"):
+// `linked` is what each part is worth now, in dollars, with today's rates (`linked.rates`).
+// In pesos it also asks at which dollar it counts. Each part goes in one account only, and
+// the balance it had by hand is kept for when it is untied.
+// `onSubmit` gets the whole account and throws with the reason when it can't be saved.
+export default function AccountModal({ editing = null, accounts, moved = 0, inUse = false, linked = {}, onSubmit, onClose }) {
   const [form, setForm] = useState(() => ({
     name: editing?.name ?? '',
     currency: editing?.currency ?? 'ARS',
@@ -27,6 +32,8 @@ export default function AccountModal({ editing = null, accounts, moved = 0, inUs
     icon: editing?.icon ?? DEFAULT_ACCOUNT_ICON,
     color: editing?.color ?? pickColor(`account-${accounts.length}`, accounts.map((account) => account.color)),
     reserved: editing?.reserved ?? false,
+    portfolio: editing?.portfolio ?? '',
+    dollar: editing?.dollar ?? PORTFOLIO_DOLLARS[0].key,
   }))
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -36,6 +43,14 @@ export default function AccountModal({ editing = null, accounts, moved = 0, inUs
   useCloseOnEscape(pickingIcon ? () => setPickingIcon(false) : onClose)
 
   const update = (field) => (event) => setForm((prev) => ({ ...prev, [field]: event.target.value }))
+  // The account each part of the portfolio is already in, if it is another one.
+  const holderOf = (key) => accounts.find((account) => account.id !== editing?.id && account.portfolio === key)
+  // What the part of the portfolio it is tied to is worth, in the currency of the account:
+  // null in pesos while its dollar has no rate.
+  const inPesos = form.currency === 'ARS'
+  const dollarRate = linked.rates?.[form.dollar]
+  const linkedUsd = linked[form.portfolio] ?? 0
+  const linkedValue = inPesos ? (dollarRate ? formatARS(linkedUsd * dollarRate) : '—') : `US${formatUSD(linkedUsd)}`
 
   const submit = async (event) => {
     event.preventDefault()
@@ -45,7 +60,9 @@ export default function AccountModal({ editing = null, accounts, moved = 0, inUs
     if (accounts.some((account) => account.id !== editing?.id && account.name.trim().toLowerCase() === name.toLowerCase())) {
       return setError('Ya hay una cuenta con ese nombre.')
     }
-    if (!Number.isFinite(balance) || balance < 0) return setError('El saldo tiene que ser un número, 0 o más.')
+    if (!form.portfolio && (!Number.isFinite(balance) || balance < 0)) {
+      return setError('El saldo tiene que ser un número, 0 o más.')
+    }
 
     setError('')
     setSaving(true)
@@ -56,9 +73,11 @@ export default function AccountModal({ editing = null, accounts, moved = 0, inUs
         color: form.color,
         icon: form.icon,
         currency: form.currency,
-        // Cents at most.
-        balance: Math.round((balance - moved) * 100) / 100,
+        // Cents at most. Tied to the portfolio, it keeps the one it had by hand.
+        balance: form.portfolio ? (editing?.balance ?? 0) : Math.round((balance - moved) * 100) / 100,
         ...(form.reserved && { reserved: true }),
+        ...(form.portfolio && { portfolio: form.portfolio }),
+        ...(form.portfolio && inPesos && { dollar: form.dollar }),
       })
     } catch (saveError) {
       setError(saveError.message)
@@ -107,6 +126,22 @@ export default function AccountModal({ editing = null, accounts, moved = 0, inUs
             />
           </label>
 
+          <label>
+            De dónde sale el saldo
+            <select value={form.portfolio} onChange={update('portfolio')}>
+              <option value="">Lo cargo a mano</option>
+              {PORTFOLIO_LINKS.map(({ key, label }) => {
+                const holder = holderOf(key)
+                return (
+                  <option key={key} value={key} disabled={Boolean(holder)}>
+                    Del portfolio: {label.toLowerCase()}
+                    {holder && ` (ya está en ${holder.name})`}
+                  </option>
+                )
+              })}
+            </select>
+          </label>
+
           <div className="modal__row">
             <label>
               Moneda
@@ -122,9 +157,34 @@ export default function AccountModal({ editing = null, accounts, moved = 0, inUs
             </label>
             <label>
               Saldo ({form.currency})
-              <input type="number" step="any" min="0" placeholder="0" value={form.balance} onChange={update('balance')} />
+              {form.portfolio ? (
+                <input type="text" value={linkedValue} disabled />
+              ) : (
+                <input type="number" step="any" min="0" placeholder="0" value={form.balance} onChange={update('balance')} />
+              )}
             </label>
           </div>
+          {form.portfolio && inPesos && (
+            <label>
+              A qué dólar se pasa a pesos
+              <select value={form.dollar} onChange={update('dollar')}>
+                {PORTFOLIO_DOLLARS.map(({ key, label }) => (
+                  <option key={key} value={key}>
+                    {label}
+                    {key === 'ccl' && ' (el del portfolio)'}
+                    {linked.rates?.[key] ? ` · ${formatARS(linked.rates[key])}` : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {form.portfolio && (
+            <p className="modal__hint">
+              El saldo es lo que vale hoy esa parte del portfolio{inPesos && ', al dólar elegido de hoy,'} y se actualiza
+              solo con las cotizaciones.
+              {inPesos && !dollarRate && ' Todavía no hay cotización de ese dólar.'}
+            </p>
+          )}
 
           <IconField
             value={form.icon}

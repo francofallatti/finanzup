@@ -3,7 +3,8 @@ const RATES_URL = 'https://dolarapi.com/v1/dolares'
 
 // The CCL dollar ("contadoconliqui"), in pesos per dollar at its selling price, and when
 // it was updated. `card` is the card dollar ("tarjeta": the official one plus the taxes on
-// a purchase in dollars paid in pesos) and `official` the official one, or null if missing.
+// a purchase in dollars paid in pesos), `official` the official one, `mep` the MEP ("bolsa")
+// and `blue` the informal one, or null if missing.
 export async function fetchDollarRates() {
   const response = await fetch(RATES_URL)
   if (!response.ok) throw new Error(`DolarApi ${response.status}`)
@@ -14,10 +15,14 @@ export async function fetchDollarRates() {
 
   const card = quotes.find((quote) => quote.casa === 'tarjeta')
   const official = quotes.find((quote) => quote.casa === 'oficial')
+  const mep = quotes.find((quote) => quote.casa === 'bolsa')
+  const blue = quotes.find((quote) => quote.casa === 'blue')
   return {
     ccl: ccl.venta,
     card: card?.venta ?? null,
     official: official?.venta ?? null,
+    mep: mep?.venta ?? null,
+    blue: blue?.venta ?? null,
     updatedAt: Date.parse(ccl.fechaActualizacion),
   }
 }

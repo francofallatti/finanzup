@@ -1,6 +1,6 @@
 # Roadmap: categorías
 
-Qué va a tener la pantalla de categorías (`/categories`) y en qué orden. Hoy tiene la primera versión completa: la lista de categorías con agregar, editar y quitar, y su backup. Arriba va lo pendiente y al final lo hecho. Es una propuesta de arranque: se ajusta cuando se empiece.
+Qué va a tener la pantalla de categorías (`/categories`) y en qué orden. Hoy tiene la primera versión completa: la lista de categorías con agregar, editar y quitar, y su backup. Arriba va lo pendiente y al final lo hecho.
 
 Las categorías son de toda la app: las usa el gestor de gastos (`roadmap-expenses.md`) y los gastos de las tarjetas (`roadmap-creditcard.md`).
 
@@ -8,15 +8,14 @@ Las categorías son de toda la app: las usa el gestor de gastos (`roadmap-expens
 
 ### 2. Usarlas en el resto de la app
 
-- [ ] **Categoría en los movimientos del gestor de gastos**, que nace con ella.
 - [ ] **Cuánto se gastó por categoría**: en esta pantalla, el total del mes de cada una y su variación contra el mes anterior.
 
 ### 3. Más adelante
 
-- [ ] **Presupuesto por categoría**: pasó a su propia pantalla, ver `roadmap-budget.md` (las categorías se agrupan en partes del ingreso; el tope por categoría quedó ahí, para más adelante).
 - [ ] **Reglas para categorizar solo**: si la descripción dice "YPF", va a Transporte. Sirve sobre todo al importar un resumen.
 - [ ] **Unir dos categorías** en una.
 - [ ] **Archivar** una categoría que ya no se usa, sin perder su historia.
+- [ ] **Buscar un ícono** por nombre en la lista completa.
 
 ## Hecho
 
@@ -25,13 +24,18 @@ Las categorías son de toda la app: las usa el gestor de gastos (`roadmap-expens
 - [x] **Documento `categories.json`**: `{ id, name, color, icon, kind }`, con `kind` en `expense` o `income`, su validador (`isValidCategory`), su endpoint (`/api/categories`) y sus tests.
 - [x] **La pantalla**: la lista de categorías, separadas en gastos e ingresos, con agregar, editar (nombre, color e ícono; el tipo queda fijo) y quitar (dos clics). No deja repetir un nombre dentro del mismo tipo.
 - [x] **Categoría en los gastos de las tarjetas** (`categoryId` en `card-expenses.json`), opcional, elegida en el formulario del gasto y visible en la tabla. La API rechaza una categoría que no existe y bloquea borrar una que tiene gastos.
-- [x] **Más íconos, por tema.** 244 íconos (Lucide actualizado a 1.x) en 14 grupos (`ICON_GROUPS`); el formulario muestra el principal de cada uno y "Más íconos" abre la lista completa. Idea pendiente: un buscador.
+- [x] **Más íconos, por tema.** 244 íconos (Lucide actualizado a 1.x) en 14 grupos (`ICON_GROUPS`); el formulario muestra el principal de cada uno y "Más íconos" abre la lista completa.
 - [x] **Categorías de arranque** en una app vacía y en la release (`server/starterCategories.js`): 11 de gastos (supermercado, comida y salidas, servicios, hogar, transporte, salud…) y 3 de ingresos (sueldo, inversiones, otros). Se pueden cambiar o borrar.
 - [x] **Quitar una categoría en uso**: el tacho pregunta a qué categoría del mismo tipo pasan sus gastos, o los deja "Sin categoría". Cada fila dice cuántos gastos tiene.
 - [x] **Ordenar las categorías y las subcategorías**: "Ordenar" en cada lista deja arrastrar cada una hasta su lugar; el orden se guarda y lo siguen el selector de categoría y el presupuesto.
 - [x] **Backup propio** (`categories-backup-YYYY-MM-DD.csv`), con el botón "Backup" del encabezado. Al restaurar avisa cuántos gastos quedan sin categoría.
 - [x] **La dirección `/categories`**, en el menú lateral, que primero avisaba que no estaba implementada.
 
+### 2. Usarlas en el resto de la app
+
+- [x] **Categoría en los movimientos del gestor de gastos** (`categoryId` en `movements.json`), del tipo del movimiento. Borrar una categoría en uso también mueve sus movimientos.
+
 ### 3. Más adelante
 
+- [x] **Presupuesto por categoría**: pasó a su propia pantalla (`/budget`, ver `roadmap-budget.md`), donde las categorías se agrupan en partes del ingreso. El tope por categoría quedó pendiente ahí.
 - [x] **Subcategorías** (Servicios → Luz, Gas, Internet): un nivel, con su nombre, ícono y color. Se agregan con el "+" de la categoría, se mueven con "Dentro de" y un gasto se puede cargar en la categoría o en una de sus subcategorías.

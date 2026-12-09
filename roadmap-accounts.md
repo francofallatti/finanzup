@@ -2,13 +2,12 @@
 
 Qué va a tener la pantalla de cuentas (`/accounts`) y en qué orden. La idea: una cuenta por cada lugar donde hay plata (el banco, los dólares, las inversiones, la cripto, un fondo de emergencia), cada una con su saldo, y arriba el total de todas, en pesos o en dólares, al dólar oficial. Hoy tiene la primera versión. Arriba va lo pendiente y al final lo hecho.
 
-Es la base del gestor de gastos (`roadmap-expenses.md`) y del presupuesto (`roadmap-budget.md`): cada movimiento va a salir de una cuenta o entrar a una.
+Es la base del gestor de gastos (`roadmap-expenses.md`) y del presupuesto (`roadmap-budget.md`): cada movimiento del gestor de gastos ya sale de una cuenta o entra a una; el presupuesto todavía no las mira.
 
 ## Pendiente
 
 ### 3. Con el resto de la app
 
-- [ ] **Cuentas atadas al portfolio**: que la cuenta de inversiones y la de cripto tomen su saldo del valor del portfolio (acciones y efectivo, cripto) en vez de cargarlo a mano.
 - [ ] **El presupuesto sobre lo disponible**: que el presupuesto no cuente la plata reservada.
 - [ ] **El total en el inicio**, cuando el gestor de gastos pase a ser el inicio.
 
@@ -17,7 +16,7 @@ Es la base del gestor de gastos (`roadmap-expenses.md`) y del presupuesto (`road
 - [ ] **Historia del total**: cómo fue cambiando, cuenta por cuenta.
 - [ ] **Objetivo por cuenta** (llegar a tanto en el fondo de emergencia), con su barra.
 - [ ] **Otras monedas** además de pesos y dólares.
-- [ ] **Detalle** pulir detalle de una cuenta.
+- [ ] **Pulir el detalle de una cuenta** (el panel lateral). Falta anotar qué.
 
 ## Hecho
 
@@ -38,3 +37,7 @@ Es la base del gestor de gastos (`roadmap-expenses.md`) y del presupuesto (`road
 - [x] **Movimientos de una cuenta**: al tocarla, un panel con lo que tiene, lo que entró y lo que salió, y cada movimiento con el saldo que dejó. Hoy son sus transferencias; los ingresos y gastos se suman con "Cuenta en cada movimiento".
 - [x] **El pago de un resumen de tarjeta** sale de una cuenta: el formulario de pago pregunta de cuál (en pesos, opcional), la cuenta baja por lo pagado (los dólares, a la cotización del pago) y el pago aparece entre sus movimientos.
 - [x] **Cuenta en cada movimiento** del gestor de gastos (`accountId`, opcional, en pesos): un gasto baja lo que tiene su cuenta y un ingreso lo sube, y los dos aparecen entre sus movimientos. El saldo cargado a mano queda como saldo inicial.
+
+### 3. Con el resto de la app
+
+- [x] **Cuentas atadas al portfolio**: una cuenta puede tomar su saldo de una parte del portfolio (`portfolio` en `accounts.json`: acciones y efectivo, o cripto) en vez de cargarlo a mano. Se elige en el formulario ("De dónde sale el saldo"), cada parte va en una sola cuenta y el saldo sigue las cotizaciones en vivo. En pesos, se elige a qué dólar de hoy se pasa (`dollar`: CCL, MEP, oficial o blue; arranca en el CCL, el del portfolio). Sus transferencias se listan pero no lo cambian, y ni el gestor de gastos ni el pago de un resumen la ofrecen.

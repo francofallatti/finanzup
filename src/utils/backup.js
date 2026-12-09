@@ -42,7 +42,7 @@ const TRANSACTION_FIELDS = [
 const CARD_FIELDS = ['id', 'name', 'limit', 'color', 'last4', 'closingDay', 'dueDay', 'statements', 'payments', 'dollar']
 const EXPENSE_FIELDS = ['id', 'cardId', 'date', 'description', 'amount', 'installments', 'currency', 'categoryId']
 const CATEGORY_FIELDS = ['id', 'name', 'color', 'icon', 'kind', 'parentId']
-const ACCOUNT_FIELDS = ['id', 'name', 'color', 'currency', 'balance', 'reserved', 'icon']
+const ACCOUNT_FIELDS = ['id', 'name', 'color', 'currency', 'balance', 'reserved', 'icon', 'portfolio', 'dollar']
 const TRANSFER_FIELDS = ['id', 'date', 'fromId', 'toId', 'amount', 'received']
 const MOVEMENT_FIELDS = ['id', 'date', 'type', 'amount', 'description', 'categoryId', 'accountId', 'currency']
 // Each kind of backup: its records (`key` is where their items go in the backup and `id` the
@@ -78,7 +78,7 @@ const KINDS = {
     },
     columns: ['record', ...new Set([...ACCOUNT_FIELDS, ...TRANSFER_FIELDS])],
     // A file from before the icons, or from before the transfers.
-    optional: ['icon', ...TRANSFER_FIELDS.filter((field) => field !== 'id')],
+    optional: ['icon', 'portfolio', 'dollar', ...TRANSFER_FIELDS.filter((field) => field !== 'id')],
     file: 'accounts-backup',
   },
   movements: {

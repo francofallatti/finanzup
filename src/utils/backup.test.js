@@ -148,7 +148,7 @@ describe('the backup of the categories', () => {
 })
 
 const accounts = [
-  { id: 'a1', name: 'Banco', color: '#60a5fa', currency: 'ARS', balance: 300000.5, icon: 'landmark' },
+  { id: 'a1', name: 'Banco', color: '#60a5fa', currency: 'ARS', balance: 300000.5, icon: 'landmark', portfolio: 'stock', dollar: 'ccl' },
   { id: 'a2', name: 'Fondo, "el intocable"', color: '#f87171', currency: 'USD', balance: 0, reserved: true },
 ]
 
@@ -158,7 +158,7 @@ const transfers = [
   { id: 't2', date: '2026-11-05', fromId: 'a2', toId: 'a3', amount: 40 },
 ]
 const accountData = {
-  accounts: [...accounts, { id: 'a3', name: 'Cripto', color: '#34d399', currency: 'USD', balance: -10 }],
+  accounts: [...accounts, { id: 'a3', name: 'Cripto', color: '#34d399', currency: 'USD', balance: -10, portfolio: 'crypto' }],
   transfers,
 }
 
@@ -195,7 +195,7 @@ describe('the backup of the expense manager', () => {
 describe('the backup of the accounts', () => {
   it('rebuilds exactly the accounts and their transfers, in a file of its own', () => {
     const csv = toBackupCsv(accountData)
-    expect(csv.split('\r\n')[0]).toBe('record,id,name,color,currency,balance,reserved,icon,date,fromId,toId,amount,received')
+    expect(csv.split('\r\n')[0]).toBe('record,id,name,color,currency,balance,reserved,icon,portfolio,dollar,date,fromId,toId,amount,received')
     expect(parseBackupCsv(csv)).toEqual(accountData)
     expect(parseBackupCsv(toBackupCsv({ accounts: [], transfers: [] }))).toEqual({ accounts: [], transfers: [] })
     expect(backupKind(accountData)).toBe('accounts')

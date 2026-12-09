@@ -189,3 +189,42 @@ describe('what goes through an account besides its transfers', () => {
     })
   })
 })
+
+describe('an account tied to the portfolio', () => {
+  const crypto = { id: 'a4', name: 'Cripto', color: '#fbbf24', currency: 'USD', balance: 50, portfolio: 'crypto' }
+  const transfer = { id: 't1', date: '2026-11-03', fromId: 'a2', toId: 'a4', amount: 100 }
+  const linked = { stock: 1000, crypto: 250.456 }
+
+  it('has what its part of the portfolio is worth, whatever was loaded and whatever moved', () => {
+    expect(currentBalance(crypto, [transfer], [], linked)).toBe(250.46)
+    expect(currentBalance({ ...crypto, portfolio: 'stock' }, [], [], linked)).toBe(1000)
+    // The account the money left does go down.
+    expect(currentBalance(dollars, [transfer], [], linked)).toBe(400)
+  })
+
+  it('has 0 while the value of the portfolio is not known', () => {
+    expect(currentBalance(crypto, [transfer])).toBe(0)
+  })
+
+  it('in pesos, has that value at the dollar it names, and nothing known without its rate', () => {
+    const pesos = { ...crypto, currency: 'ARS', dollar: 'ccl' }
+    const rates = { ccl: 1200, official: 1000, mep: null }
+    expect(currentBalance(pesos, [], [], { ...linked, rates })).toBe(300547.2)
+    expect(currentBalance({ ...pesos, dollar: 'official' }, [], [], { ...linked, rates })).toBe(250456)
+    expect(currentBalance({ ...pesos, dollar: 'mep' }, [], [], { ...linked, rates })).toBe(null)
+    expect(currentBalance(pesos, [], [], linked)).toBe(null)
+
+    // The total turns its pesos into dollars at the rate of the total, as any account in pesos.
+    const summary = accountsSummary([dollars, pesos], 1000, 'USD', [], [], { ...linked, rates })
+    expect(summary).toMatchObject({ pesos: 300547.2, usd: 500, total: 800.55 })
+    const unknown = accountsSummary([dollars, pesos], 1000, 'USD', [], [], linked)
+    expect(unknown).toMatchObject({ pesos: 0, usd: 500, total: null, available: null })
+    expect(unknown.items[1]).toMatchObject({ balance: null, value: null, share: null })
+  })
+
+  it('counts in the total with that value', () => {
+    const summary = accountsSummary([dollars, crypto], null, 'USD', [transfer], [], linked)
+    expect(summary).toMatchObject({ usd: 650.46, total: 650.46 })
+    expect(summary.items[1]).toMatchObject({ account: crypto, balance: 250.46, value: 250.46 })
+  })
+})

@@ -229,6 +229,16 @@ describe('standalone server', () => {
     expect((await get('/api/accounts'))[0].icon).toBe('vault')
     expect((await patch({ icon: null })).status).toBe(200)
 
+    // Tied to a part of the portfolio; in pesos, with the dollar it counts at. null unties it.
+    expect((await patch({ portfolio: 'all' })).status).toBe(400)
+    expect((await patch({ portfolio: 'crypto' })).status).toBe(200)
+    expect((await patch({ currency: 'ARS' })).status).toBe(400)
+    expect((await patch({ currency: 'ARS', dollar: 'ccl' })).status).toBe(200)
+    expect((await patch({ currency: 'USD', dollar: null })).status).toBe(200)
+    expect((await get('/api/accounts'))[0].portfolio).toBe('crypto')
+    expect((await patch({ portfolio: null })).status).toBe(200)
+    expect((await get('/api/accounts'))[0].portfolio).toBeUndefined()
+
     // PUT saves them in the order given, and only with every one of them.
     expect((await send('/api/accounts', 'POST', { ...account, id: 'a2', name: 'Dólares' })).status).toBe(201)
     expect((await send('/api/accounts', 'PUT', { ids: ['a2'] })).status).toBe(400)

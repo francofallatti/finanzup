@@ -18,10 +18,8 @@ Lo que es de toda la app (el ejecutable, el menú, las herramientas) está en `R
 
 Mantenimiento:
 
-- [ ] **Decidir qué hacer con los snapshots**: ya son el respaldo de un respaldo y arrastran bastante código (`useSnapshots`, `/api/history`, `getGroupHistory`, el tramo sombreado). Si quedan, podar los de más de 30 días: `history.json` crece siempre y entra al bundle.
+- [ ] **Decidir qué hacer con los snapshots**: ya son el respaldo de un respaldo y arrastran bastante código (`useSnapshots`, `/api/history`, `getGroupHistory`, el tramo sombreado). Si quedan, podar los de más de 30 días: `history.json` crece siempre y la app lo pide entero al arrancar.
 - [ ] **Colores fijos en los componentes** (por ejemplo `HistoryChart.jsx`) que duplican los tokens de `App.css`.
-- [ ] **Limpieza chica:**
-  - "Sin API key (datos de ejemplo)" en el estado de las cotizaciones ya no es cierto: son datos reales con precios guardados.
 
 ### 6. Ideas extra
 
@@ -66,6 +64,7 @@ Mantenimiento:
 
 ### 5. Calidad técnica
 
+- [x] **"Sin API key (datos de ejemplo)" ya no aparece** en el estado de las cotizaciones: sin key, el menú dice "Sin key" y se usan los precios guardados.
 - [x] **`TransactionModal.jsx` partido por tipo de operación** (de 680 líneas a 410): los campos de compra y venta (en dólares y en pesos), renta, split y efectivo están en `components/transaction/`, y los textos de ayuda y los campos atados en `utils/transactionForm.js`, con tests. La validación sigue en el formulario.
 - [x] **Un solo snapshot por hora, aunque haya dos pestañas abiertas.** Antes cada pestaña guardaba el suyo. Ahora el servidor no agrega un punto a menos de una hora del último y le devuelve ese a la pestaña que llegó segunda.
 - [x] **El dólar ya no depende del MEP.** `fetchDollarRates` pide solo el CCL, que es el único que se usa (antes fallaba si dolarapi no traía el MEP), y los comentarios que lo nombraban quedaron al día.

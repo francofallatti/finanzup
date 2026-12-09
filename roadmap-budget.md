@@ -2,7 +2,7 @@
 
 Qué va a tener la pantalla de presupuesto (`/budget`) y en qué orden. La idea: partir el ingreso del mes en partes (gastos fijos, ocio, ahorro…), decir qué categorías entran en cada una y ver cómo se va llenando cada parte con los gastos. Hoy tiene la primera versión. Arriba va lo pendiente y al final lo hecho.
 
-Depende de las categorías (`roadmap-categories.md`) y, hasta que exista el gestor de gastos (`roadmap-expenses.md`), solo mira los gastos de las tarjetas.
+Depende de las categorías (`roadmap-categories.md`) y, por ahora, solo mira los gastos de las tarjetas: todavía no lee los movimientos del gestor de gastos (`roadmap-expenses.md`).
 
 ## Pendiente
 
@@ -14,7 +14,7 @@ Depende de las categorías (`roadmap-categories.md`) y, hasta que exista el gest
 
 ### 2. Más datos
 
-- [ ] **Gastos e ingresos del gestor de gastos**, cuando exista: el ingreso del mes deja de cargarse a mano y los gastos que no pasan por una tarjeta también llenan las partes.
+- [ ] **Gastos e ingresos del gestor de gastos** (`movements.json`), que ya existe: el ingreso del mes deja de cargarse a mano y los gastos que no pasan por una tarjeta también llenan las partes.
 - [ ] **Ver los gastos de una categoría** del mes, al tocarla.
 - [ ] **Asignar categoría desde acá** a los gastos que caen en "Sin asignar".
 

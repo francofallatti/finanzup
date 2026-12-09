@@ -1,5 +1,5 @@
 // What the write endpoints (server/api.js) accept in each JSON document.
-import { ACCOUNT_CURRENCIES } from './accounts.js'
+import { ACCOUNT_CURRENCIES, PORTFOLIO_DOLLARS, PORTFOLIO_LINKS } from './accounts.js'
 import { CATEGORY_ICONS, CATEGORY_KINDS } from './categories.js'
 
 // Local date, with the time of day when it's known.
@@ -240,6 +240,9 @@ export const isValidMovement = (movement, today = localDay()) =>
 // below 0 (an account that got money from another and then had its balance corrected down).
 // `reserved` marks money set aside: it is there, but not to be spent.
 // `icon`, when it has one, is one of CATEGORY_ICONS.
+// `portfolio` ties it to a part of the portfolio (a key of PORTFOLIO_LINKS), which is where its
+// balance comes from then. The portfolio is in dollars: an account in pesos tied to it also
+// has `dollar`, the one it counts at (a key of PORTFOLIO_DOLLARS).
 export const isValidAccount = (account) =>
   isText(account.id) &&
   isText(account.name) &&
@@ -247,7 +250,12 @@ export const isValidAccount = (account) =>
   ACCOUNT_CURRENCIES.includes(account.currency) &&
   isNumber(account.balance) &&
   isOptional(account.reserved, (reserved) => reserved === true) &&
-  isOptional(account.icon, (icon) => CATEGORY_ICONS.includes(icon))
+  isOptional(account.icon, (icon) => CATEGORY_ICONS.includes(icon)) &&
+  isOptional(account.portfolio, (portfolio) => PORTFOLIO_LINKS.some((link) => link.key === portfolio)) &&
+  // The dollar goes with an account in pesos tied to the portfolio, and only with it.
+  (account.portfolio !== undefined && account.currency === 'ARS'
+    ? PORTFOLIO_DOLLARS.some((dollar) => dollar.key === account.dollar)
+    : account.dollar === undefined)
 
 // A transfer between two accounts (transfers.json): `amount` left `fromId`, in its currency,
 // and went into `toId`. `received` is what got there when the two are in different

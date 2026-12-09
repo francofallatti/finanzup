@@ -9,8 +9,8 @@ Lo de abajo son sugerencias para ir eligiendo: nada está decidido.
 ### 1. Lo que ya existe, en un solo lugar
 
 - [ ] **La key de Finnhub**: cargarla, cambiarla o quitarla desde acá. Hoy se hace desde "Conexiones" en el menú del portfolio (`FinnhubKeyModal`); el menú puede quedar solo con el estado y un enlace.
-- [ ] **Los backups juntos**: exportar y restaurar el de cada pantalla (portfolio, tarjetas, categorías, cuentas) desde una sola lista, con la fecha del último que se descargó. Los botones "Backup" de cada pantalla pueden quedar o irse.
-- [ ] **Un backup de toda la app** (está en `ROADMAP.md`): un solo archivo con todo, y sumar lo que hoy no entra en ninguno (movimientos y presupuesto).
+- [ ] **Los backups juntos**: exportar y restaurar el de cada pantalla (portfolio, tarjetas, categorías, cuentas, gestor de gastos) desde una sola lista, con la fecha del último que se descargó. Los botones "Backup" de cada pantalla pueden quedar o irse.
+- [ ] **Un backup de toda la app** (está en `ROADMAP.md`): un solo archivo con todo, y sumar lo que hoy no entra en ninguno (el presupuesto).
 - [ ] **Lo que reemplazó cada restauración** (`backups/`): ver la lista y volver a una.
 - [ ] **Estado de las conexiones** (Binance, Finnhub, dolarapi, argentinadatos, Yahoo): todas juntas, no solo las de la pantalla abierta.
 

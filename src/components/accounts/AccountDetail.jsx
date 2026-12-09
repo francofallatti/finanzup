@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
-import { ArrowLeftRight, Lock, Pencil, Trash2, X } from 'lucide-react'
+import { ArrowLeftRight, ChartSpline, Lock, Pencil, Trash2, X } from 'lucide-react'
 import ConfirmButton from '../ConfirmButton.jsx'
 import CategoryIcon from '../categories/CategoryIcon.jsx'
 import { useCloseOnEscape } from '../../hooks/useCloseOnEscape.js'
-import { DEFAULT_ACCOUNT_ICON, accountLedger } from '../../utils/accounts.js'
+import { DEFAULT_ACCOUNT_ICON, PORTFOLIO_DOLLARS, PORTFOLIO_LINKS, accountLedger } from '../../utils/accounts.js'
 import { formatARS, formatIsoDate, formatMonth, formatUSD, trendClass } from '../../utils/format.js'
 
 // Side panel for an account: what it has, and every movement that changed it (its transfers
@@ -11,11 +11,14 @@ import { formatARS, formatIsoDate, formatMonth, formatUSD, trendClass } from '..
 // expense manager), the newest first, each with the balance it left. `accounts` are all of
 // them, to name the other side of each transfer; with fewer than two there is nothing to
 // transfer. A payment is changed from its card and a movement from the expense manager.
+// An account tied to the portfolio has `value`, what its part of it is worth now in the
+// currency of the account (null in pesos without the rate of its dollar): that is what it has, and its movements are only listed, without the balance each one left.
 export default function AccountDetail({
   account,
   accounts,
   transfers,
   entries,
+  value,
   onClose,
   onTransfer,
   onEditTransfer,
@@ -25,6 +28,9 @@ export default function AccountDetail({
   const ledger = useMemo(() => accountLedger(account, transfers, entries), [account, transfers, entries])
   const movements = useMemo(() => [...ledger.movements].reverse(), [ledger])
   useCloseOnEscape(onClose)
+  const link = PORTFOLIO_LINKS.find((candidate) => candidate.key === account.portfolio)
+  // " · Saldo …" after the date of a movement; nothing in an account tied to the portfolio.
+  const balanceNote = (balanceAfter) => (link ? '' : ` · Saldo ${money(balanceAfter)}`)
 
   const money = (value) => (account.currency === 'USD' ? `US${formatUSD(value)}` : formatARS(value))
   const signed = (value) => `${value < 0 ? '−' : '+'}${money(Math.abs(value))}`
@@ -64,9 +70,17 @@ export default function AccountDetail({
         </div>
 
         <div className="drawer__price">
-          <strong>{money(ledger.balance)}</strong>
-          <span className="label">en la cuenta</span>
+          <strong>{link ? (value === null ? '—' : money(value)) : money(ledger.balance)}</strong>
+          <span className="label">{link ? 'en el portfolio, ahora' : 'en la cuenta'}</span>
         </div>
+        {link && (
+          <p className="modal__hint">
+            <ChartSpline size={13} /> El saldo es lo que valen hoy {link.key === 'stock' ? 'las acciones y el efectivo' : 'las cripto'}{' '}
+            del <a href="/">portfolio</a>
+            {account.dollar && `, al dólar ${PORTFOLIO_DOLLARS.find((dollar) => dollar.key === account.dollar).label} de hoy`}.
+            {value === null && ' Todavía no hay cotización de ese dólar.'} Las transferencias de abajo no lo cambian.
+          </p>
+        )}
 
         <dl className="stats">
           <div>
@@ -77,12 +91,14 @@ export default function AccountDetail({
             <dt>Salió</dt>
             <dd>{money(ledger.left)}</dd>
           </div>
-          <div>
-            <dt title="Lo que tendría la cuenta sin ninguno de sus movimientos: el saldo que se le cargó a mano">
-              Saldo cargado
-            </dt>
-            <dd>{money(account.balance)}</dd>
-          </div>
+          {!link && (
+            <div>
+              <dt title="Lo que tendría la cuenta sin ninguno de sus movimientos: el saldo que se le cargó a mano">
+                Saldo cargado
+              </dt>
+              <dd>{money(account.balance)}</dd>
+            </div>
+          )}
         </dl>
 
         {accounts.length > 1 && (
@@ -119,7 +135,8 @@ export default function AccountDetail({
                           : movement.description}
                       </strong>
                       <span className="order__meta">
-                        {formatIsoDate(entry.date)} · Saldo {money(balanceAfter)}
+                        {formatIsoDate(entry.date)}
+                        {balanceNote(balanceAfter)}
                       </span>
                     </div>
                     <span className={`order__result ${trendClass(amount)}`}>{signed(amount)}</span>
@@ -135,7 +152,8 @@ export default function AccountDetail({
                   <div className="order__main">
                     <strong>{incoming ? `Desde ${nameOf(transfer.fromId)}` : `Hacia ${nameOf(transfer.toId)}`}</strong>
                     <span className="order__meta">
-                      {formatIsoDate(transfer.date)} · Saldo {money(balanceAfter)}
+                      {formatIsoDate(transfer.date)}
+                      {balanceNote(balanceAfter)}
                     </span>
                   </div>
                   <span className={`order__result ${trendClass(amount)}`}>{signed(amount)}</span>

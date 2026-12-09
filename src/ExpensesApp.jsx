@@ -148,7 +148,8 @@ export default function ExpensesApp({ initial }) {
       {modal && (
         <MovementModal
           categories={categories}
-          accounts={accounts}
+          // One tied to the portfolio takes its balance from there: a movement wouldn't change it.
+          accounts={accounts.filter((account) => !account.portfolio)}
           initialType={modal.type}
           editing={modal.movement}
           today={today}

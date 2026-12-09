@@ -7,14 +7,25 @@ import { localDay } from '../../utils/validation.js'
 
 const money = (value, currency) => (currency === 'USD' ? `US${formatUSD(value)}` : formatARS(value))
 const round = (value) => Math.round(value * 100) / 100
+const currentBalanceOrZero = (...args) => currentBalance(...args) ?? 0
 
 // Moves money from one account to another, or edits `editing`. `accounts` are all of them and
 // `transfers` the ones saved and `entries` what else went through them, to know what the account
-// it leaves has. Between accounts in
+// it leaves has (`linked`: what the ones tied to the portfolio are worth). Between accounts in
 // different currencies it also asks what arrived (pesos that bought dollars); `rate` (pesos
 // per dollar, or null) only suggests it. `onSubmit` gets the whole transfer and throws with
 // the reason when it can't be saved. A new one starts leaving `fromId`, or the first account.
-export default function TransferModal({ editing = null, fromId, accounts, transfers, entries, rate, onSubmit, onClose }) {
+export default function TransferModal({
+  editing = null,
+  fromId,
+  accounts,
+  transfers,
+  entries,
+  linked,
+  rate,
+  onSubmit,
+  onClose,
+}) {
   const startsFrom = editing?.fromId ?? fromId ?? accounts[0].id
   const [form, setForm] = useState(() => ({
     fromId: startsFrom,
@@ -31,11 +42,13 @@ export default function TransferModal({ editing = null, fromId, accounts, transf
   const from = accounts.find((account) => account.id === form.fromId)
   const to = accounts.find((account) => account.id === form.toId)
   const exchanges = from.currency !== to.currency
-  // What the account it leaves has, without this transfer when it is being edited.
-  const available = currentBalance(
+  // What the account it leaves has, without this transfer when it is being edited (0 for one
+  // tied to the portfolio in pesos while its dollar has no rate).
+  const available = currentBalanceOrZero(
     from,
     transfers.filter((transfer) => transfer.id !== editing?.id),
     entries,
+    linked,
   )
   const amount = Number(form.amount)
   const received = Number(form.received)
@@ -152,6 +165,13 @@ export default function TransferModal({ editing = null, fromId, accounts, transf
             {paidRate !== null && ` Queda a ${formatARS(paidRate)} por dólar.`}
             {paidRate === null && suggested !== null && ` Al dólar oficial serían ${money(suggested, to.currency)}.`}
           </p>
+          {(from.portfolio || to.portfolio) && (
+            <p className="modal__hint">
+              {(from.portfolio ? from : to).name} toma su saldo del portfolio: esta transferencia no lo cambia. Cargá
+              también el {from.portfolio ? 'retiro' : 'depósito'} (o la {from.portfolio ? 'venta' : 'compra'}) en el{' '}
+              <a href="/">portfolio</a>.
+            </p>
+          )}
 
           <label>
             Fecha

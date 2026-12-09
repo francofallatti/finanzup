@@ -31,7 +31,12 @@ const LOADERS = {
     return <ExpensesApp initial={data} />
   },
   '/accounts': async () => {
-    const [{ default: AccountsApp }, data] = await Promise.all([import('./AccountsApp.jsx'), loadAccountData()])
+    const [{ default: AccountsApp }, { settings, ...data }] = await Promise.all([
+      import('./AccountsApp.jsx'),
+      loadAccountData(),
+    ])
+    // The accounts tied to the portfolio quote its stocks.
+    setFinnhubKey(settings.finnhubKey)
     return <AccountsApp initial={data} />
   },
   '/budget': async () => {

@@ -49,12 +49,23 @@ export async function loadBudgetData() {
 
 // What the accounts page starts with: the accounts and the transfers between them, and what
 // else goes through them: the cards with their expenses (the payments of their statements)
-// and the movements of the expense manager.
+// and the movements of the expense manager. And the portfolio (its catalog and its
+// transactions, with the settings for the Finnhub key), which is what the accounts tied to it
+// are worth.
 export async function loadAccountData() {
-  const [accounts, transfers, cards, cardExpenses, movements] = await Promise.all(
-    ['/api/accounts', '/api/transfers', '/api/cards', '/api/card-expenses', '/api/movements'].map(read),
+  const [accounts, transfers, cards, cardExpenses, movements, assets, transactions, settings] = await Promise.all(
+    [
+      '/api/accounts',
+      '/api/transfers',
+      '/api/cards',
+      '/api/card-expenses',
+      '/api/movements',
+      '/api/assets',
+      '/api/transactions',
+      '/api/settings',
+    ].map(read),
   )
-  return { accounts, transfers, cards, cardExpenses, movements }
+  return { accounts, transfers, cards, cardExpenses, movements, assets, transactions, settings }
 }
 
 // What the expense manager starts with: its movements and the categories they are filed under.

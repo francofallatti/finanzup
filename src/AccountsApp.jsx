@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { ArrowLeftRight, ArrowRight, GripHorizontal, Lock, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ArrowLeftRight, ArrowRight, ChartSpline, GripHorizontal, Lock, Pencil, Plus, Trash2 } from 'lucide-react'
 import AppMenu, { MenuButton, useAppMenu } from './components/AppMenu.jsx'
 import BackupModal from './components/BackupModal.jsx'
 import ConfirmButton from './components/ConfirmButton.jsx'
@@ -9,10 +9,14 @@ import AccountModal from './components/accounts/AccountModal.jsx'
 import TransferModal from './components/accounts/TransferModal.jsx'
 import CategoryIcon from './components/categories/CategoryIcon.jsx'
 import { useCardDollars } from './hooks/useCardDollars.js'
+import { useLiveQuotes } from './hooks/useLiveQuotes.js'
 import { useDollarRates } from './hooks/useMoney.js'
 import { deleteItems, reorderItems, restoreBackup, saveItem, updateItem } from './services/dataStore.js'
+import { getFinnhubKey } from './services/finnhubQuotes.js'
 import {
   DEFAULT_ACCOUNT_ICON,
+  PORTFOLIO_DOLLARS,
+  PORTFOLIO_LINKS,
   accountEntries,
   accountsSummary,
   currentBalance,
@@ -22,6 +26,15 @@ import {
 } from './utils/accounts.js'
 import { accountPayments } from './utils/cards.js'
 import { formatARS, formatIsoDate, formatPesosAndDollars, formatUSD } from './utils/format.js'
+import {
+  applyQuotes,
+  buildHoldings,
+  filterByGroup,
+  getAssetsWithMetrics,
+  getGroupTypes,
+  quotedAssets,
+  sumValues,
+} from './utils/portfolio.js'
 import { localDay } from './utils/validation.js'
 
 // The currency the totals show in, remembered per browser. It starts in pesos.
@@ -52,7 +65,8 @@ function AccountName({ account }) {
 // dollar, and the transfers between them. It keeps its own documents (accounts.json and
 // transfers.json); the cards with their expenses and the movements of the expense manager
 // (`initial.cards`, `initial.cardExpenses`, `initial.movements`) are only here to know what
-// else went through each account.
+// else went through each account, and the portfolio (`initial.assets`, `initial.transactions`)
+// to know what the accounts tied to it are worth.
 export default function AccountsApp({ initial }) {
   const [accounts, setAccounts] = useState(initial.accounts)
   const [transfers, setTransfers] = useState(initial.transfers)
@@ -89,9 +103,29 @@ export default function AccountsApp({ initial }) {
       (entry) => currencyOf.get(entry.accountId) === (entry.movement?.currency ?? 'ARS'),
     )
   }, [accounts, initial.cards, initial.cardExpenses, initial.movements, cardDollars])
+  // The accounts tied to the portfolio have what their part of it is worth now, so the page
+  // quotes what those parts hold, as the portfolio does: every crypto, and the stocks held.
+  const linkedKeys = PORTFOLIO_LINKS.map((link) => link.key)
+    .filter((key) => accounts.some((account) => account.portfolio === key))
+    .join(',')
+  const quotedCatalog = useMemo(() => {
+    const types = linkedKeys ? linkedKeys.split(',').flatMap(getGroupTypes) : []
+    return quotedAssets(initial.assets, initial.transactions).filter((asset) => types.includes(asset.type))
+  }, [linkedKeys, initial.assets, initial.transactions])
+  const stocksLinked = linkedKeys.split(',').includes('stock')
+  const { quotes, cryptoStatus, stockStatus, failedStocks } = useLiveQuotes(quotedCatalog, stocksLinked ? getFinnhubKey() : '')
+  // What each part of the portfolio is worth, in dollars (the cash goes with the stocks), and
+  // today's rates, for the accounts tied to it in pesos.
+  const linked = useMemo(() => {
+    const assets = getAssetsWithMetrics(buildHoldings(applyQuotes(initial.assets, quotes), initial.transactions))
+    return {
+      ...Object.fromEntries(PORTFOLIO_LINKS.map(({ key }) => [key, sumValues(filterByGroup(assets, key))])),
+      rates,
+    }
+  }, [initial.assets, initial.transactions, quotes, rates])
   const summary = useMemo(
-    () => accountsSummary(accounts, rate, currency, transfers, entries),
-    [accounts, rate, currency, transfers, entries],
+    () => accountsSummary(accounts, rate, currency, transfers, entries, linked),
+    [accounts, rate, currency, transfers, entries, linked],
   )
   // The accounts that take a stretch of the bar of the total: the ones with something in them.
   const distribution = summary.items.filter((item) => item.share > 0)
@@ -114,7 +148,12 @@ export default function AccountsApp({ initial }) {
   const saveAccount = async (account) => {
     if (modal.account) {
       const { id, ...fields } = account
-      await updateItem('/api/accounts', id, { ...fields, reserved: fields.reserved ?? null })
+      await updateItem('/api/accounts', id, {
+        ...fields,
+        reserved: fields.reserved ?? null,
+        portfolio: fields.portfolio ?? null,
+        dollar: fields.dollar ?? null,
+      })
       setAccounts((prev) => prev.map((item) => (item.id === id ? account : item)))
     } else {
       await saveItem('/api/accounts', account)
@@ -211,6 +250,24 @@ export default function AccountsApp({ initial }) {
         ? { status: failed ? 'error' : rates ? 'live' : 'connecting' }
         : { status: 'idle', label: 'En pausa', hint: 'Se pide cuando hay alguna cuenta' }),
     },
+    // The quotes of the portfolio, only for the parts some account is tied to.
+    ...(linkedKeys.split(',').includes('crypto') ? [{ name: 'Cripto', source: 'Binance', status: cryptoStatus }] : []),
+    ...(stocksLinked
+      ? [
+          {
+            name: 'Acciones',
+            source: 'Finnhub',
+            status: stockStatus,
+            detail: failedStocks.length ? `sin ${failedStocks.slice(0, 3).join(', ')}` : null,
+            hint:
+              stockStatus === 'disabled'
+                ? 'Sin key de Finnhub (se carga desde el portfolio): las acciones van a su último precio'
+                : failedStocks.length
+                  ? `No se pudo cotizar: ${failedStocks.join(', ')}. Siguen con su último precio.`
+                  : undefined,
+          },
+        ]
+      : []),
   ]
 
   return (
@@ -238,7 +295,7 @@ export default function AccountsApp({ initial }) {
           </div>
           {summary.total === null && (
             <span className={`label${failed ? ' down' : ''}`}>
-              {failed || rates ? 'Sin cotización del dólar oficial: no se puede sumar todo junto' : 'Cargando el dólar…'}
+              {failed || rates ? 'Falta la cotización de algún dólar: no se puede sumar todo junto' : 'Cargando el dólar…'}
             </span>
           )}
         </div>
@@ -319,7 +376,7 @@ export default function AccountsApp({ initial }) {
         {accounts.length === 0 && (
           <p className="categories__empty">
             Creá una cuenta por cada lugar donde tenés plata (el banco, los dólares, las inversiones, la cripto, un fondo
-            de emergencia) y cargale su saldo. El total las suma todas en dólares.
+            de emergencia) y cargale su saldo, o hacé que lo tome del portfolio. El total las suma todas.
           </p>
         )}
 
@@ -364,6 +421,20 @@ export default function AccountsApp({ initial }) {
                       <Lock size={11} /> Reservada
                     </span>
                   )}
+                  {account.portfolio && (
+                    <span
+                      className="account-badge"
+                      title={`Su saldo es lo que vale ahora esa parte del portfolio: ${PORTFOLIO_LINKS.find(
+                        (link) => link.key === account.portfolio,
+                      ).label.toLowerCase()}${
+                        account.dollar
+                          ? `, al dólar ${PORTFOLIO_DOLLARS.find((dollar) => dollar.key === account.dollar).label} de hoy`
+                          : ''
+                      }`}
+                    >
+                      <ChartSpline size={11} /> Portfolio
+                    </span>
+                  )}
                   {!sorting && (
                     <span className="order__actions" onClick={(event) => event.stopPropagation()}>
                       <button
@@ -387,7 +458,10 @@ export default function AccountsApp({ initial }) {
                 </div>
 
                 <p className="budget-group__amounts account-card__amounts">
-                  <strong>{inDollars ? dollars(balance) : formatARS(balance)}</strong>
+                  {/* Without a balance: tied to the portfolio in pesos, and its dollar has no rate yet. */}
+                  <strong title={balance === null ? 'Sin cotización de su dólar' : undefined}>
+                    {balance === null ? '—' : inDollars ? dollars(balance) : formatARS(balance)}
+                  </strong>
                   {/* What it counts as in the total, when that is in the other currency. */}
                   {account.currency !== currency && value !== null && (
                     <span className="muted" title="Al dólar oficial de hoy">
@@ -457,6 +531,7 @@ export default function AccountsApp({ initial }) {
           accounts={accounts}
           transfers={transfers}
           entries={entries}
+          value={detail.portfolio ? currentBalance(detail, transfers, entries, linked) : undefined}
           onClose={closeDetail}
           onTransfer={() => setTransferModal({ transfer: null, fromId: detail.id })}
           onEditTransfer={(transfer) => setTransferModal({ transfer })}
@@ -471,7 +546,13 @@ export default function AccountsApp({ initial }) {
         <AccountModal
           editing={modal.account}
           accounts={accounts}
-          moved={modal.account ? currentBalance(modal.account, transfers, entries) - modal.account.balance : 0}
+          // What its movements add to the balance by hand, also for one tied to the portfolio.
+          moved={
+            modal.account
+              ? currentBalance({ ...modal.account, portfolio: undefined }, transfers, entries) - modal.account.balance
+              : 0
+          }
+          linked={linked}
           inUse={modal.account ? inUse(modal.account.id) : false}
           onSubmit={saveAccount}
           onClose={closeModal}
@@ -484,6 +565,7 @@ export default function AccountsApp({ initial }) {
           accounts={accounts}
           transfers={transfers}
           entries={entries}
+          linked={linked}
           rate={rate}
           onSubmit={saveTransfer}
           onClose={closeTransferModal}

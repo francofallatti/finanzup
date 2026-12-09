@@ -1,6 +1,6 @@
 # Roadmap: gestor de gastos
 
-Qué va a tener el gestor de gastos (`/expenses`) y en qué orden. Hoy tiene la primera pantalla: los movimientos del mes, con su saldo, dos gráficos y el formulario. Arriba va lo pendiente y al final lo hecho. Es una propuesta de arranque: se ajusta cuando se empiece.
+Qué va a tener el gestor de gastos (`/expenses`) y en qué orden. Hoy tiene la primera pantalla: los movimientos del mes, con su saldo, dos gráficos y el formulario. Arriba va lo pendiente y al final lo hecho.
 
 Va a ser el inicio de la app (ver `ROADMAP.md`): lo que entra y lo que sale todos los días, en un solo lugar.
 
