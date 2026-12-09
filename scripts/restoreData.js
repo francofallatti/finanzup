@@ -1,6 +1,7 @@
 // Replaces the data with a backup: the catalog and the transactions with one of the
 // portfolio, the credit cards and their expenses with one of the cards, the categories
-// with one of theirs, or the accounts and their transfers with one of theirs. A backup only touches the files of its kind. Shared by the local API
+// with one of theirs, the accounts and their transfers with one of theirs, or the movements
+// of the expense manager with one of theirs. A backup only touches the files of its kind. Shared by the local API
 // (`PUT /api/backup`), by `npm run restore` and by the executable, for when the app doesn't open.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -18,11 +19,14 @@ const FILES = {
   categories: 'categories.json',
   accounts: 'accounts.json',
   transfers: 'transfers.json',
+  movements: 'movements.json',
 }
 
 // "3 tarjetas y 12 gastos": what a backup holds, for the commands that restore one.
 export const describeBackup = (backup) =>
-  backup.accounts
+  backup.movements
+    ? `${backup.movements.length} movimientos`
+    : backup.accounts
     ? `${backup.accounts.length} cuentas y ${backup.transfers.length} transferencias`
     : backup.categories
       ? `${backup.categories.length} categorías`

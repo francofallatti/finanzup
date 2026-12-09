@@ -3,8 +3,8 @@ import { Pencil, Plus, Trash2 } from 'lucide-react'
 import ConfirmButton from '../ConfirmButton.jsx'
 import CategoryIcon from '../categories/CategoryIcon.jsx'
 import { categoryLabel } from '../../utils/categories.js'
-import { formatARS, formatLongDay } from '../../utils/format.js'
-import { groupByDay } from '../../utils/movements.js'
+import { formatIn, formatLongDay } from '../../utils/format.js'
+import { MOVEMENT_CURRENCIES, currencyOf, groupByDay } from '../../utils/movements.js'
 
 const FILTERS = [
   { key: 'all', label: 'Todos' },
@@ -12,13 +12,13 @@ const FILTERS = [
   { key: 'income', label: 'Ingresos' },
 ]
 
-const signed = (amount) => `${amount < 0 ? '−' : '+'}${formatARS(Math.abs(amount))}`
+const signed = (amount, currency) => `${amount < 0 ? '−' : '+'}${formatIn(Math.abs(amount), currency)}`
 
 // The movements of the month, by day (groupByDay): the newest day first, each with what it
-// left. The tabs narrow the list to the expenses or the income. `categories` are all of them,
+// left, in each currency it has movements in. The tabs narrow the list to the expenses or the income. `categories` are all of them,
 // and `accounts` the ones a movement can name. One saved without its category or its account
 // (from before they had to be chosen, or left without by deleting them) carries an amber dot.
-export default function MovementsList({ movements, categories, accounts = [], onAdd, onEdit, onDelete }) {
+export default function MovementsList({ movements, categories, accounts = [], onAdd, onEdit, onDelete, onBackup }) {
   const [filter, setFilter] = useState('all')
   const [error, setError] = useState('')
   const shown = filter === 'all' ? movements : movements.filter((movement) => movement.type === filter)
@@ -47,6 +47,9 @@ export default function MovementsList({ movements, categories, accounts = [], on
         </div>
 
         <div className="assets__actions">
+          <button type="button" className="ghost-button" onClick={onBackup}>
+            Backup
+          </button>
           <button type="button" className="add-button" onClick={() => onAdd(filter === 'income' ? 'income' : 'expense')}>
             <Plus size={16} /> Agregar movimiento
           </button>
@@ -67,7 +70,15 @@ export default function MovementsList({ movements, categories, accounts = [], on
         <div key={day.date} className="movements__day">
           <div className="movements__day-header">
             <span>{formatLongDay(day.date)}</span>
-            <span className={day.net < 0 ? undefined : 'up'}>{signed(day.net)}</span>
+            <span className="movements__net">
+              {MOVEMENT_CURRENCIES.filter((currency) => day.movements.some((movement) => currencyOf(movement) === currency)).map(
+                (currency) => (
+                  <span key={currency} className={day.net[currency] < 0 ? undefined : 'up'}>
+                    {signed(day.net[currency], currency)}
+                  </span>
+                ),
+              )}
+            </span>
           </div>
           <ul className="movements__list">
             {day.movements.map((movement) => {
@@ -93,7 +104,7 @@ export default function MovementsList({ movements, categories, accounts = [], on
                     <span className="movements__missing" role="img" aria-label={`Falta ${missing}`} title={`Falta ${missing}: editalo para completarlo`} />
                   )}
                   <strong className={isIncome ? 'up' : undefined}>
-                    {signed(isIncome ? movement.amount : -movement.amount)}
+                    {signed(isIncome ? movement.amount : -movement.amount, currencyOf(movement))}
                   </strong>
                   <div className="order__actions">
                     <button

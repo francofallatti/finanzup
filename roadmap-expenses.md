@@ -6,11 +6,6 @@ Va a ser el inicio de la app (ver `ROADMAP.md`): lo que entra y lo que sale todo
 
 ## Pendiente
 
-### 1. Primera versión
-
-- [ ] **Pesos y dólares**, como en las tarjetas: cada movimiento en su moneda (`currency`) y los totales separados.
-- [ ] **Sumarlo al backup.**
-
 ### 2. Categorías y análisis
 
 - [ ] **Variación de cada categoría** contra el mes anterior.
@@ -39,3 +34,5 @@ Va a ser el inicio de la app (ver `ROADMAP.md`): lo que entra y lo que sale todo
 - [x] **Gastos por categoría** del mes, en una torta, y **gastos por día**, en barras.
 - [x] **Cuenta en cada movimiento** (`accountId`, opcional): el formulario pregunta de qué cuenta en pesos sale el gasto o a cuál entra el ingreso, arranca con la última usada, y la cuenta sube o baja con él. Las transferencias entre cuentas están en la pantalla de cuentas.
 - [x] **Categoría y cuenta obligatorias** al cargar o editar un movimiento. Los que ya estaban sin alguna de las dos se marcan con un punto ámbar en la lista.
+- [x] **Pesos y dólares**, como en las tarjetas: cada movimiento en la moneda de su cuenta (`currency`) y los totales separados ("$ 150.000 y US$25.00"). Los gráficos muestran una moneda, con un selector si el mes tiene las dos.
+- [x] **Backup propio** (`expenses-backup-YYYY-MM-DD.csv`), con el botón "Backup" de la lista. También lo aceptan `npm run restore` y el ejecutable.

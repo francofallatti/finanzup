@@ -78,14 +78,16 @@ export default function AccountsApp({ initial }) {
   // The rate only matters once there are pesos to turn into dollars, or dollars into pesos.
   const { rates, failed } = useDollarRates(accounts.length > 0)
   const rate = rates?.official ?? null
-  // What else went through the accounts: the payments of card statements and the movements
-  // of the expense manager. All of it is in pesos, so one filed under an account in dollars
-  // doesn't count.
+  // What else went through the accounts: the payments of card statements, in pesos, and the
+  // movements of the expense manager, each in its currency. One filed under an account in
+  // another currency doesn't count.
   const { dollars: cardDollars } = useCardDollars(initial.cards, initial.cardExpenses)
   const entries = useMemo(() => {
-    const inPesos = new Set(accounts.filter((account) => account.currency === 'ARS').map((account) => account.id))
+    const currencyOf = new Map(accounts.map((account) => [account.id, account.currency]))
     const payments = accountPayments(initial.cards, initial.cardExpenses, localDay(), cardDollars)
-    return accountEntries(payments, initial.movements).filter((entry) => inPesos.has(entry.accountId))
+    return accountEntries(payments, initial.movements).filter(
+      (entry) => currencyOf.get(entry.accountId) === (entry.movement?.currency ?? 'ARS'),
+    )
   }, [accounts, initial.cards, initial.cardExpenses, initial.movements, cardDollars])
   const summary = useMemo(
     () => accountsSummary(accounts, rate, currency, transfers, entries),

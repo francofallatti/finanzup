@@ -11,8 +11,9 @@ const TYPES = [
 // Adds a movement, or edits `editing`. `onSubmit` gets the whole movement and throws with
 // the reason when it can't be saved. A new one starts as `initialType`, dated `today`.
 // `categories` are all of them: the form offers the ones of the movement's type.
-// `accounts` are the ones in pesos it can leave or go into: a new movement starts with the
-// one the last movement was saved with. Both the category and the account have to be chosen.
+// `accounts` are the ones it can leave or go into: a new movement starts with the one the
+// last movement was saved with. Both the category and the account have to be chosen, and the
+// movement is in the currency of its account.
 const ACCOUNT_KEY = 'movement-account'
 const lastAccount = () => {
   try {
@@ -51,6 +52,9 @@ export default function MovementModal({
   const changeType = (type) => setForm((prev) => (prev.type === type ? prev : { ...prev, type, categoryId: '' }))
   const isIncome = form.type === 'income'
   const options = categoryTree(categoriesOfKind(categories, form.type))
+  // The amount is in the currency of the account; until one is chosen, in the one it was saved in.
+  const account = accounts.find((candidate) => candidate.id === form.accountId)
+  const currency = account?.currency ?? editing?.currency ?? 'ARS'
 
   const submit = async (event) => {
     event.preventDefault()
@@ -74,6 +78,7 @@ export default function MovementModal({
         description,
         categoryId: form.categoryId,
         accountId: form.accountId,
+        ...(currency === 'USD' && { currency }),
       })
       try {
         localStorage.setItem(ACCOUNT_KEY, form.accountId)
@@ -113,7 +118,7 @@ export default function MovementModal({
 
           <div className="modal__row">
             <label>
-              Monto (ARS)
+              Monto ({currency})
               <input type="number" step="any" min="0" value={form.amount} onChange={update('amount')} autoFocus />
             </label>
             <label>
@@ -150,7 +155,7 @@ export default function MovementModal({
               <option value="">Elegí una cuenta</option>
               {accounts.map((account) => (
                 <option key={account.id} value={account.id}>
-                  {account.name}
+                  {account.name} ({account.currency})
                 </option>
               ))}
             </select>
@@ -164,7 +169,7 @@ export default function MovementModal({
           )}
           {accounts.length === 0 && (
             <p className="modal__hint">
-              No hay cuentas en pesos: creá una en <a href="/accounts">Cuentas</a>.
+              No hay cuentas: creá una en <a href="/accounts">Cuentas</a>.
             </p>
           )}
 

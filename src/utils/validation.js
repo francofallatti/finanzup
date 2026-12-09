@@ -232,7 +232,8 @@ export const isValidMovement = (movement, today = localDay()) =>
   isPositive(movement.amount) &&
   isText(movement.description) &&
   isOptional(movement.categoryId, isText) &&
-  isOptional(movement.accountId, isText)
+  isOptional(movement.accountId, isText) &&
+  isOptional(movement.currency, (currency) => currency === 'USD')
 
 // An account (accounts.json): where money is, in its `currency`. `balance` is what was loaded
 // by hand, without its transfers: what it has is that plus what they moved, so it can be

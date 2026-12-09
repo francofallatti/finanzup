@@ -85,6 +85,14 @@ const KINDS = {
     replaces: 'las cuentas y sus transferencias',
     foreign: 'Es un backup de las cuentas: se restaura desde la pantalla de cuentas.',
   },
+  movements: {
+    title: 'Backup del gestor de gastos',
+    lists: [{ key: 'movements', name: ['movimiento', 'movimientos'], label: 'Movimientos', words: MASCULINE }],
+    lost: 'movements',
+    holds: 'los gastos y los ingresos de todos los meses',
+    replaces: 'los movimientos',
+    foreign: 'Es un backup del gestor de gastos: se restaura desde la pantalla del gestor de gastos.',
+  },
 }
 
 // Exports the data of a screen to a CSV and restores it from one: the catalog and the
@@ -92,7 +100,7 @@ const KINDS = {
 // expenses on the cards screen (`cards`, `expenses`) and the categories on theirs
 // (`categories`, which also passes the `expenses` that use them, only to warn about the
 // ones a restore leaves without a category) and the accounts and their transfers on theirs
-// (`accounts`, `transfers`). Each
+// (`accounts`, `transfers`), and the movements on the expense manager (`movements`). Each
 // screen has its own backup.
 export default function BackupModal({
   assets,
@@ -102,16 +110,19 @@ export default function BackupModal({
   categories,
   accounts,
   transfers,
+  movements,
   onRestore,
   onClose,
 }) {
-  const current = cards
-    ? { cards, expenses }
-    : categories
-      ? { categories }
-      : accounts
-        ? { accounts, transfers }
-        : { assets, transactions }
+  const current = movements
+    ? { movements }
+    : cards
+      ? { cards, expenses }
+      : categories
+        ? { categories }
+        : accounts
+          ? { accounts, transfers }
+          : { assets, transactions }
   const kind = backupKind(current)
   const { title, lists, lost, holds, replaces } = KINDS[kind]
   // The file chosen to restore: `{ name, backup, summary }`.

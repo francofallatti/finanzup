@@ -247,6 +247,12 @@ describe('isValidMovement', () => {
     expect(validMovement({ ...movement, type: 'income', date: TODAY, categoryId: 'cat-sueldo' })).toBe(true)
   })
 
+  it('accepts dollars as the currency, and nothing else', () => {
+    expect(validMovement({ ...movement, currency: 'USD' })).toBe(true)
+    expect(validMovement({ ...movement, currency: 'ARS' })).toBe(false)
+    expect(validMovement({ ...movement, currency: 'EUR' })).toBe(false)
+  })
+
   it('rejects another type, and a missing one', () => {
     expect(validMovement({ ...movement, type: 'transfer' })).toBe(false)
     expect(validMovement({ ...movement, type: undefined })).toBe(false)

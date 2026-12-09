@@ -162,6 +162,36 @@ const accountData = {
   transfers,
 }
 
+describe('the backup of the expense manager', () => {
+  const movements = [
+    { id: 'm1', date: '2026-11-03', type: 'expense', amount: 1200.5, description: 'Verdulería, "la de la esquina"', categoryId: 'c1', accountId: 'a1' },
+    { id: 'm2', date: '2026-11-05', type: 'income', amount: 50, description: 'Venta', accountId: 'a2', currency: 'USD' },
+    { id: 'm3', date: '2026-11-06', type: 'expense', amount: 300, description: 'Café' },
+  ]
+
+  it('rebuilds exactly the movements, in a file of its own', () => {
+    expect(parseBackupCsv(toBackupCsv({ movements }))).toEqual({ movements })
+    expect(parseBackupCsv(toBackupCsv({ movements: [] }))).toEqual({ movements: [] })
+    expect(backupKind({ movements })).toBe('movements')
+    expect(backupFileName(new Date(2026, 10, 5), 'movements')).toBe('expenses-backup-2026-11-05.csv')
+  })
+
+  it('accepts valid movements and rejects the ones that are not', () => {
+    expect(findBackupError({ movements }, TODAY)).toBeNull()
+    expect(findBackupError({ movements: [{ ...movements[0], amount: 0 }] }, TODAY)).toMatch(/Verdulería/)
+    expect(findBackupError({ movements: [{ ...movements[1], currency: 'EUR' }] }, TODAY)).toMatch(/Venta/)
+    expect(findBackupError({ movements: [movements[0], movements[0]] }, TODAY)).toMatch(/repetido/)
+    expect(findBackupError({ movements, categories: [] }, TODAY)).toMatch(/mezcla/)
+  })
+
+  it('compares the movements with the ones there are', () => {
+    const current = { movements: [{ ...movements[0], amount: 1 }, { ...movements[1], id: 'm9' }] }
+    expect(summarizeRestore(current, { movements })).toEqual({
+      movements: { total: 3, added: 2, changed: 1, removed: 1 },
+    })
+  })
+})
+
 describe('the backup of the accounts', () => {
   it('rebuilds exactly the accounts and their transfers, in a file of its own', () => {
     const csv = toBackupCsv(accountData)

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { dailySeries, groupByDay, monthMovements, movementTotals, totalsByCategory } from './movements.js'
+import {
+  dailySeries,
+  groupByDay,
+  inCurrency,
+  monthMovements,
+  movementTotals,
+  totalsByCategory,
+  totalsByCurrency,
+} from './movements.js'
 
 const movement = (fields) => ({ id: 'm', date: '2026-11-03', type: 'expense', amount: 100, description: 'x', ...fields })
 
@@ -90,6 +98,24 @@ describe('dailySeries', () => {
   })
 })
 
+describe('totalsByCurrency', () => {
+  const pesos = { id: 'a', date: '2026-11-03', type: 'expense', amount: 100.1, description: 'Super' }
+  const income = { id: 'b', date: '2026-11-03', type: 'income', amount: 50, description: 'Venta', currency: 'USD' }
+  const spent = { id: 'c', date: '2026-11-04', type: 'expense', amount: 20.5, description: 'Hosting', currency: 'USD' }
+
+  it('keeps the pesos and the dollars apart', () => {
+    expect(inCurrency([pesos, income, spent], 'USD')).toEqual([income, spent])
+    expect(totalsByCurrency([pesos, income, spent])).toEqual({
+      ARS: { income: 0, expense: 100.1, balance: -100.1 },
+      USD: { income: 50, expense: 20.5, balance: 29.5 },
+    })
+  })
+
+  it('gives the net of a day in each currency', () => {
+    expect(groupByDay([pesos, income])[0].net).toEqual({ ARS: -100.1, USD: 50 })
+  })
+})
+
 describe('groupByDay', () => {
   it('lists the newest day first and, in a day, the one loaded last first', () => {
     const first = movement({ id: 'a', date: '2026-11-03', amount: 100 })
@@ -97,8 +123,8 @@ describe('groupByDay', () => {
     const third = movement({ id: 'c', date: '2026-11-03', amount: 40 })
 
     expect(groupByDay([first, second, third])).toEqual([
-      { date: '2026-11-05', movements: [second], net: 1000 },
-      { date: '2026-11-03', movements: [third, first], net: -140 },
+      { date: '2026-11-05', movements: [second], net: { ARS: 1000, USD: 0 } },
+      { date: '2026-11-03', movements: [third, first], net: { ARS: -140, USD: 0 } },
     ])
   })
 })

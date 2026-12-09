@@ -2,24 +2,25 @@ import { useMemo } from 'react'
 import { Pie, PieChart, ResponsiveContainer, Sector, Tooltip } from 'recharts'
 import CategoryIcon from '../categories/CategoryIcon.jsx'
 import { totalsByCategory } from '../../utils/movements.js'
-import { formatARS } from '../../utils/format.js'
+import { formatIn } from '../../utils/format.js'
 
 // The slice of what has no category.
 const NO_CATEGORY_COLOR = '#6b7280'
 
-function SliceTooltip({ active, payload }) {
+function SliceTooltip({ active, payload, currency }) {
   if (!active || !payload?.length) return null
   const { name, amount, share } = payload[0].payload
   return (
     <div className="chart-tooltip">
-      <strong>{name}</strong> · {formatARS(amount)} · {share.toFixed(1)}%
+      <strong>{name}</strong> · {formatIn(amount, currency)} · {share.toFixed(1)}%
     </div>
   )
 }
 
 // What was spent under each main category (totalsByCategory): the donut and, next to it,
-// the list with the amount and the share of each. `movements` are the ones of the month.
-export default function CategoryChart({ movements, categories }) {
+// the list with the amount and the share of each. `movements` are the ones of the month in
+// `currency`, and `actions` what goes next to the title (the choice of currency).
+export default function CategoryChart({ movements, categories, currency = 'ARS', actions }) {
   const data = useMemo(
     () =>
       totalsByCategory(movements, categories).map((item) => ({
@@ -36,6 +37,7 @@ export default function CategoryChart({ movements, categories }) {
     <div className="card">
       <div className="card__header">
         <h3>Gastos por categoría</h3>
+        {actions}
       </div>
 
       {data.length === 0 ? (
@@ -56,7 +58,7 @@ export default function CategoryChart({ movements, categories }) {
                   isAnimationActive={false}
                   shape={(props) => <Sector {...props} fill={props.payload.color} />}
                 />
-                <Tooltip content={<SliceTooltip />} />
+                <Tooltip content={<SliceTooltip currency={currency} />} />
               </PieChart>
             </ResponsiveContainer>
           </div>
@@ -71,7 +73,7 @@ export default function CategoryChart({ movements, categories }) {
                 )}
                 <span className="category-chart__name">{item.name}</span>
                 <span className="muted">{item.share.toFixed(0)}%</span>
-                <strong>{formatARS(item.amount)}</strong>
+                <strong>{formatIn(item.amount, currency)}</strong>
               </li>
             ))}
           </ul>

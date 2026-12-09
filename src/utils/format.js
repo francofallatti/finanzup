@@ -25,6 +25,11 @@ export const formatPesosAndDollars = (pesos, dollars) => {
   return pesos ? `${formatARS(pesos)} y US${formatUSD(dollars)}` : `US${formatUSD(dollars)}`
 }
 
+// An amount in its currency, the way the screens that hold both show it: '$ 150.000', or
+// 'US$25.00' with `currency` 'USD'.
+export const formatIn = (amount, currency) =>
+  currency === 'USD' ? `${amount < 0 ? '-' : ''}US${formatUSD(Math.abs(amount))}` : formatARS(amount)
+
 // Next to amounts in pesos, a dollar amount says so: '$1,234.56' → 'US$1,234.56'.
 const labelUSD = (text) => text.replace('$', 'US$')
 

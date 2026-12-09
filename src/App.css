@@ -2430,6 +2430,12 @@ tbody tr:hover {
   border-radius: 50%;
 }
 
+/* What a day left, in each currency. */
+.movements__net {
+  display: flex;
+  gap: 12px;
+}
+
 /* A movement saved without its category or its account. */
 .movements__missing {
   flex-shrink: 0;

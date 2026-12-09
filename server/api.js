@@ -295,7 +295,7 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
     '/api/movements': {
       file: dataFile('movements.json'),
       // The category has to exist and be of its kind: an expense isn't filed under "Sueldo".
-      // The account has to exist and be in pesos, as the movements are.
+      // The account has to exist and be in the currency of the movement (pesos unless it says dollars).
       validate: (movement) =>
         isValidMovement(movement) &&
         (movement.categoryId === undefined ||
@@ -304,11 +304,11 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
           )) &&
         (movement.accountId === undefined ||
           readJson(dataFile('accounts.json')).some(
-            (account) => account.id === movement.accountId && account.currency === 'ARS',
+            (account) => account.id === movement.accountId && account.currency === (movement.currency ?? 'ARS'),
           )),
       uniqueKey: 'id',
       idKey: 'id',
-      editable: { key: 'id', fields: ['date', 'type', 'amount', 'description', 'categoryId', 'accountId'] },
+      editable: { key: 'id', fields: ['date', 'type', 'amount', 'description', 'categoryId', 'accountId', 'currency'] },
     },
     '/api/categories': {
       file: dataFile('categories.json'),
@@ -395,7 +395,8 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
     // PUT replaces the catalog and the transactions with a backup of the portfolio
     // (`{ assets, transactions }`), the credit cards and their expenses with one of the
     // cards (`{ cards, expenses }`), the categories with one of theirs (`{ categories }`) or
-    // the accounts and their transfers with one of theirs (`{ accounts, transfers }`),
+    // the accounts and their transfers with one of theirs (`{ accounts, transfers }`) or the
+    // movements of the expense manager with one of theirs (`{ movements }`),
     // after keeping the files it replaces in `safetyDir`.
     if (route === '/api/backup' && method === 'PUT') {
       restoreData(await readBody(req), { dataDir, safetyDir })

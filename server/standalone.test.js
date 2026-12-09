@@ -283,6 +283,12 @@ describe('standalone server', () => {
     expect((await send('/api/movements', 'POST', { ...movement, accountId: 'nope' })).status).toBe(400)
     expect((await send('/api/movements', 'POST', { ...movement, accountId: 'a2' })).status).toBe(400)
     expect((await send('/api/movements', 'POST', { ...movement, accountId: 'a1' })).status).toBe(201)
+    // One in dollars goes through an account in dollars.
+    const inDollars = { ...movement, id: 'm2', currency: 'USD' }
+    expect((await send('/api/movements', 'POST', { ...inDollars, accountId: 'a1' })).status).toBe(400)
+    expect((await send('/api/movements', 'POST', { ...inDollars, accountId: 'a2' })).status).toBe(201)
+    expect((await send('/api/movements', 'PATCH', { id: 'm2', changes: { currency: null } })).status).toBe(400)
+    expect((await send('/api/movements', 'DELETE', { ids: ['m2'] })).status).toBe(200)
     expect((await send('/api/accounts', 'DELETE', { ids: ['a1'] })).status).toBe(409)
     expect((await send('/api/accounts', 'PATCH', { id: 'a1', changes: { currency: 'USD' } })).status).toBe(400)
 

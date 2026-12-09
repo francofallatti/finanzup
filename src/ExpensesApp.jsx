@@ -1,29 +1,26 @@
 import { useCallback, useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import AppMenu, { MenuButton, useAppMenu } from './components/AppMenu.jsx'
+import BackupModal from './components/BackupModal.jsx'
 import CategoryChart from './components/movements/CategoryChart.jsx'
 import DailyChart from './components/movements/DailyChart.jsx'
 import MovementModal from './components/movements/MovementModal.jsx'
 import MovementsList from './components/movements/MovementsList.jsx'
-import { deleteItems, saveItem, updateItem } from './services/dataStore.js'
+import { deleteItems, restoreBackup, saveItem, updateItem } from './services/dataStore.js'
 import { addMonths, monthOf } from './utils/cards.js'
-import { formatARS, formatMonth } from './utils/format.js'
-import { monthMovements, movementTotals } from './utils/movements.js'
+import { formatIn, formatMonth } from './utils/format.js'
+import { MOVEMENT_CURRENCIES, inCurrency, monthMovements, totalsByCurrency } from './utils/movements.js'
 import { localDay } from './utils/validation.js'
 
 // 'dic 26', from '2026-12'.
 const monthLabel = (month) => formatMonth(new Date(`${month}-15T12:00`))
 
 // The expense manager (/expenses): what came in and what went out in a month, day by day
-// and by category. It keeps its own document (movements.json); the categories are only read.
+// and by category, in pesos and in dollars, each on its own. It keeps its own document
+// (movements.json); the categories and the accounts are only read.
 export default function ExpensesApp({ initial }) {
   const [movements, setMovements] = useState(initial.movements)
-  const { categories } = initial
-  // The movements are in pesos, so they go through accounts in pesos.
-  const pesoAccounts = useMemo(
-    () => initial.accounts.filter((account) => account.currency === 'ARS'),
-    [initial.accounts],
-  )
+  const { categories, accounts } = initial
   const today = localDay()
   const currentMonth = monthOf(today)
   // The month on screen, as 'YYYY-MM'.
@@ -32,9 +29,29 @@ export default function ExpensesApp({ initial }) {
   const [modal, setModal] = useState(null)
   const menu = useAppMenu()
   const closeModal = useCallback(() => setModal(null), [])
+  const [backupOpen, setBackupOpen] = useState(false)
+  const closeBackup = useCallback(() => setBackupOpen(false), [])
+  // The currency the charts show, when the month has movements in both.
+  const [chartCurrency, setChartCurrency] = useState('ARS')
 
   const shown = useMemo(() => monthMovements(movements, month), [movements, month])
-  const totals = useMemo(() => movementTotals(shown), [shown])
+  const totals = useMemo(() => totalsByCurrency(shown), [shown])
+  // The currencies the month has movements in: pesos alone when it has none.
+  const used = MOVEMENT_CURRENCIES.filter((currency) => inCurrency(shown, currency).length > 0)
+  const currencies = used.length ? used : ['ARS']
+  // Pesos and dollars are never added: '$ 150.000 y US$25.00'.
+  const split = (field) => currencies.map((currency) => formatIn(totals[currency][field], currency)).join(' y ')
+  const charted = currencies.includes(chartCurrency) ? chartCurrency : currencies[0]
+  const chartMovements = useMemo(() => inCurrency(shown, charted), [shown, charted])
+  const chartToggle = currencies.length > 1 && (
+    <div className="segmented" role="group" aria-label="Moneda del gráfico">
+      {currencies.map((currency) => (
+        <button key={currency} type="button" aria-pressed={charted === currency} onClick={() => setChartCurrency(currency)}>
+          {currency}
+        </button>
+      ))}
+    </div>
+  )
 
   const saveMovement = async (movement) => {
     if (modal.movement) {
@@ -43,6 +60,7 @@ export default function ExpensesApp({ initial }) {
         ...fields,
         categoryId: fields.categoryId ?? null,
         accountId: fields.accountId ?? null,
+        currency: fields.currency ?? null,
       })
       setMovements((prev) => prev.map((item) => (item.id === id ? movement : item)))
     } else {
@@ -57,6 +75,12 @@ export default function ExpensesApp({ initial }) {
   const deleteMovement = async (id) => {
     await deleteItems('/api/movements', [id])
     setMovements((prev) => prev.filter((movement) => movement.id !== id))
+  }
+
+  // Replaces every movement with the ones in a backup.
+  const restore = async (backup) => {
+    await restoreBackup(backup)
+    setMovements(backup.movements)
   }
 
   return (
@@ -84,7 +108,7 @@ export default function ExpensesApp({ initial }) {
             </button>
           </div>
           <div className="header__value">
-            <strong>{formatARS(totals.balance)}</strong>
+            <strong>{split('balance')}</strong>
           </div>
           <span className="label">
             {shown.length === 0
@@ -95,34 +119,36 @@ export default function ExpensesApp({ initial }) {
 
         <div className="gain-card gain-card--neutral">
           <span className="label">Gastos del mes</span>
-          <strong>{formatARS(totals.expense)}</strong>
+          <strong>{split('expense')}</strong>
           <dl className="gain-card__breakdown">
             <div>
               <dt>Ingresos del mes</dt>
-              <dd className="up">{formatARS(totals.income)}</dd>
+              <dd className="up">{split('income')}</dd>
             </div>
           </dl>
         </div>
       </header>
 
       <section className="charts">
-        <DailyChart movements={shown} month={month} />
-        <CategoryChart movements={shown} categories={categories} />
+        <DailyChart movements={chartMovements} month={month} currency={charted} actions={chartToggle} />
+        <CategoryChart movements={chartMovements} categories={categories} currency={charted} actions={chartToggle} />
       </section>
 
       <MovementsList
         movements={shown}
         categories={categories}
-        accounts={pesoAccounts}
+        accounts={accounts}
+        onBackup={() => setBackupOpen(true)}
         onAdd={(type) => setModal({ movement: null, type })}
         onEdit={(movement) => setModal({ movement })}
         onDelete={deleteMovement}
       />
 
+      {backupOpen && <BackupModal movements={movements} onRestore={restore} onClose={closeBackup} />}
       {modal && (
         <MovementModal
           categories={categories}
-          accounts={pesoAccounts}
+          accounts={accounts}
           initialType={modal.type}
           editing={modal.movement}
           today={today}
