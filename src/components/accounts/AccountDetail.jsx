@@ -7,21 +7,22 @@ import { DEFAULT_ACCOUNT_ICON, accountLedger } from '../../utils/accounts.js'
 import { formatARS, formatIsoDate, formatMonth, formatUSD, trendClass } from '../../utils/format.js'
 
 // Side panel for an account: what it has, and every movement that changed it (its transfers
-// and the payments of card statements made from it, `payments`), the newest first, each with
-// the balance it left. `accounts` are all of them, to name the other side of each transfer;
-// with fewer than two there is nothing to transfer. A payment is changed from its card.
+// and its `entries`: the payments of card statements made from it and its movements of the
+// expense manager), the newest first, each with the balance it left. `accounts` are all of
+// them, to name the other side of each transfer; with fewer than two there is nothing to
+// transfer. A payment is changed from its card and a movement from the expense manager.
 export default function AccountDetail({
   account,
   accounts,
   transfers,
-  payments,
+  entries,
   onClose,
   onTransfer,
   onEditTransfer,
   onDeleteTransfer,
 }) {
   const [error, setError] = useState('')
-  const ledger = useMemo(() => accountLedger(account, transfers, payments), [account, transfers, payments])
+  const ledger = useMemo(() => accountLedger(account, transfers, entries), [account, transfers, entries])
   const movements = useMemo(() => [...ledger.movements].reverse(), [ledger])
   useCloseOnEscape(onClose)
 
@@ -102,18 +103,23 @@ export default function AccountDetail({
           {movements.length === 0 && <p className="modal__hint">Todavía no entró ni salió nada de esta cuenta.</p>}
 
           <ul className="orders">
-            {movements.map(({ transfer, payment, amount, balanceAfter }) => {
+            {movements.map(({ transfer, entry, amount, balanceAfter }) => {
               const incoming = amount > 0
-              if (payment) {
+              if (entry) {
+                const { payment, movement } = entry
                 return (
-                  <li key={payment.id} className="order">
-                    <span className="order__type order__type--withdrawal">Pago</span>
+                  <li key={entry.id} className="order">
+                    <span className={`order__type order__type--${incoming ? 'deposit' : 'withdrawal'}`}>
+                      {payment ? 'Pago' : incoming ? 'Ingreso' : 'Gasto'}
+                    </span>
                     <div className="order__main">
                       <strong>
-                        {payment.card.name} · resumen de {formatMonth(new Date(`${payment.month}-15T12:00`))}
+                        {payment
+                          ? `${payment.card.name} · resumen de ${formatMonth(new Date(`${payment.month}-15T12:00`))}`
+                          : movement.description}
                       </strong>
                       <span className="order__meta">
-                        {formatIsoDate(payment.date)} · Saldo {money(balanceAfter)}
+                        {formatIsoDate(entry.date)} · Saldo {money(balanceAfter)}
                       </span>
                     </div>
                     <span className={`order__result ${trendClass(amount)}`}>{signed(amount)}</span>
@@ -159,9 +165,9 @@ export default function AccountDetail({
 
         <div className="drawer__footer">
           <p className="modal__hint">
-            Acá aparecen las transferencias con otras cuentas y los pagos de resúmenes de tarjeta hechos desde esta
-            cuenta, que se cambian desde la pantalla de tarjetas. Los ingresos y los gastos del gestor de gastos se van
-            a sumar cuando cada uno tenga su cuenta.
+            Acá aparecen las transferencias con otras cuentas, los pagos de resúmenes de tarjeta hechos desde esta
+            cuenta (se cambian desde la pantalla de tarjetas) y los ingresos y gastos que la nombran (se cambian desde
+            el gestor de gastos).
           </p>
         </div>
       </aside>

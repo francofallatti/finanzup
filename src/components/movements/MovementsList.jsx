@@ -15,8 +15,9 @@ const FILTERS = [
 const signed = (amount) => `${amount < 0 ? '−' : '+'}${formatARS(Math.abs(amount))}`
 
 // The movements of the month, by day (groupByDay): the newest day first, each with what it
-// left. The tabs narrow the list to the expenses or the income. `categories` are all of them.
-export default function MovementsList({ movements, categories, onAdd, onEdit, onDelete }) {
+// left. The tabs narrow the list to the expenses or the income. `categories` are all of them,
+// and `accounts` the ones a movement can name.
+export default function MovementsList({ movements, categories, accounts = [], onAdd, onEdit, onDelete }) {
   const [filter, setFilter] = useState('all')
   const [error, setError] = useState('')
   const shown = filter === 'all' ? movements : movements.filter((movement) => movement.type === filter)
@@ -70,6 +71,7 @@ export default function MovementsList({ movements, categories, onAdd, onEdit, on
           <ul className="movements__list">
             {day.movements.map((movement) => {
               const category = categoryOf(movement)
+              const account = accounts.find((candidate) => candidate.id === movement.accountId)
               const isIncome = movement.type === 'income'
               return (
                 <li key={movement.id} className="movements__item">
@@ -80,7 +82,10 @@ export default function MovementsList({ movements, categories, onAdd, onEdit, on
                   )}
                   <div className="movements__main">
                     <span className="movements__description">{movement.description}</span>
-                    <span className="muted">{category ? categoryLabel(category, categories) : 'Sin categoría'}</span>
+                    <span className="muted">
+                      {category ? categoryLabel(category, categories) : 'Sin categoría'}
+                      {account && ` · ${account.name}`}
+                    </span>
                   </div>
                   <strong className={isIncome ? 'up' : undefined}>
                     {signed(isIncome ? movement.amount : -movement.amount)}

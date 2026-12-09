@@ -183,12 +183,13 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
   const dataFile = (name) => path.join(dataDir, name)
   const settingsFile = dataFile(SETTINGS_FILE)
   const readSettings = () => (fs.existsSync(settingsFile) ? readJson(settingsFile) : {})
-  // The ids of the accounts in use: the ones some transfer goes out of or into, and the ones
-  // the payment of a card statement was made from.
+  // The ids of the accounts in use: the ones some transfer goes out of or into, the ones the
+  // payment of a card statement was made from and the ones of the movements.
   const usedAccounts = () =>
     new Set([
       ...readJson(dataFile('transfers.json')).flatMap((transfer) => [transfer.fromId, transfer.toId]),
       ...readJson(dataFile('cards.json')).flatMap((card) => (card.payments ?? []).map((payment) => payment.accountId)),
+      ...readJson(dataFile('movements.json')).map((movement) => movement.accountId),
     ])
 
   // GET returns the whole array and POST appends the request body to it.
@@ -266,7 +267,7 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
     },
     '/api/accounts': {
       file: dataFile('accounts.json'),
-      // The currency stays once the account has transfers or payments: their amounts are in it.
+      // The currency stays once the account has transfers, payments or movements: their amounts are in it.
       validate: (account) => {
         if (!isValidAccount(account)) return false
         const saved = readJson(dataFile('accounts.json')).find((candidate) => candidate.id === account.id)
@@ -275,10 +276,10 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
       uniqueKey: 'id',
       idKey: 'id',
       sortable: true,
-      // An account with transfers or payments stays: they would be left pointing at nothing.
+      // An account with transfers, payments or movements stays: they would be left pointing at nothing.
       findDeleteError: (ids) =>
         ids.some((id) => usedAccounts().has(id))
-          ? 'No se puede borrar una cuenta que tiene transferencias o pagos de tarjeta: primero quitalos'
+          ? 'No se puede borrar una cuenta que tiene transferencias, pagos de tarjeta o movimientos: primero quitalos'
           : null,
       editable: { key: 'id', fields: ['name', 'color', 'icon', 'currency', 'balance', 'reserved'] },
     },
@@ -294,15 +295,20 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
     '/api/movements': {
       file: dataFile('movements.json'),
       // The category has to exist and be of its kind: an expense isn't filed under "Sueldo".
+      // The account has to exist and be in pesos, as the movements are.
       validate: (movement) =>
         isValidMovement(movement) &&
         (movement.categoryId === undefined ||
           readJson(dataFile('categories.json')).some(
             (category) => category.id === movement.categoryId && category.kind === movement.type,
+          )) &&
+        (movement.accountId === undefined ||
+          readJson(dataFile('accounts.json')).some(
+            (account) => account.id === movement.accountId && account.currency === 'ARS',
           )),
       uniqueKey: 'id',
       idKey: 'id',
-      editable: { key: 'id', fields: ['date', 'type', 'amount', 'description', 'categoryId'] },
+      editable: { key: 'id', fields: ['date', 'type', 'amount', 'description', 'categoryId', 'accountId'] },
     },
     '/api/categories': {
       file: dataFile('categories.json'),

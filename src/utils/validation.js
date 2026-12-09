@@ -220,7 +220,9 @@ export const MOVEMENT_TYPES = ['income', 'expense']
 
 // A movement of the expense manager (movements.json): money that came in (`income`) or went
 // out (`expense`), in pesos. Dated by day, never in the future. `categoryId` (optional) is
-// its category; the API checks that it exists and is of the movement's kind.
+// its category; the API checks that it exists and is of the movement's kind. `accountId`
+// (optional) is the account it left or went into; the API checks that it exists and is in
+// pesos.
 export const isValidMovement = (movement, today = localDay()) =>
   isText(movement.id) &&
   typeof movement.date === 'string' &&
@@ -229,7 +231,8 @@ export const isValidMovement = (movement, today = localDay()) =>
   MOVEMENT_TYPES.includes(movement.type) &&
   isPositive(movement.amount) &&
   isText(movement.description) &&
-  isOptional(movement.categoryId, isText)
+  isOptional(movement.categoryId, isText) &&
+  isOptional(movement.accountId, isText)
 
 // An account (accounts.json): where money is, in its `currency`. `balance` is what was loaded
 // by hand, without its transfers: what it has is that plus what they moved, so it can be

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
+  accountEntries,
   accountLedger,
   accountsSummary,
   currentBalance,
+  entriesNet,
   findTransferError,
   moveAccount,
-  paidFrom,
   sortTransfers,
   transfersNet,
 } from './accounts.js'
@@ -147,34 +148,44 @@ describe('accountLedger', () => {
   })
 })
 
-describe('payments made from an account', () => {
+describe('what goes through an account besides its transfers', () => {
   const transfer = { id: 't1', date: '2026-11-03', fromId: 'a2', toId: 'a1', amount: 10, received: 15000 }
-  const first = { id: 'p1', date: '2026-11-02', accountId: 'a1', amount: 120000.5 }
-  const second = { id: 'p2', date: '2026-11-03', accountId: 'a1', amount: 30000 }
-  const other = { id: 'p3', date: '2026-11-03', accountId: 'a9', amount: 999 }
-  const payments = [first, second, other]
+  const payment = { id: 'visa-2026-10', date: '2026-11-02', accountId: 'a1', amount: 120000.5 }
+  const expense = { id: 'm1', date: '2026-11-03', type: 'expense', amount: 30000, description: 'Super', accountId: 'a1' }
+  const income = { id: 'm2', date: '2026-11-04', type: 'income', amount: 500, description: 'Venta', accountId: 'a1' }
+  const loose = { id: 'm3', date: '2026-11-04', type: 'expense', amount: 999, description: 'Kiosco' }
+  const entries = accountEntries([payment], [expense, income, loose])
 
-  it('take from the account what was paid, and from no other', () => {
-    expect(paidFrom(payments, 'a1')).toBe(150000.5)
-    expect(paidFrom(payments, 'a2')).toBe(0)
-    expect(currentBalance(bank, [transfer], payments)).toBe(164999.5)
-    expect(currentBalance(dollars, [transfer], payments)).toBe(490)
-    expect(accountsSummary([bank, dollars], 1500, 'ARS', [transfer], payments)).toMatchObject({
-      pesos: 164999.5,
+  it('turns payments and movements into entries, leaving out the movements without an account', () => {
+    expect(entries).toEqual([
+      { id: 'payment-visa-2026-10', date: '2026-11-02', accountId: 'a1', amount: -120000.5, payment },
+      { id: 'movement-m1', date: '2026-11-03', accountId: 'a1', amount: -30000, movement: expense },
+      { id: 'movement-m2', date: '2026-11-04', accountId: 'a1', amount: 500, movement: income },
+    ])
+  })
+
+  it('moves the balance of its account, and of no other', () => {
+    expect(entriesNet(entries, 'a1')).toBe(-149500.5)
+    expect(entriesNet(entries, 'a2')).toBe(0)
+    expect(currentBalance(bank, [transfer], entries)).toBe(165499.5)
+    expect(currentBalance(dollars, [transfer], entries)).toBe(490)
+    expect(accountsSummary([bank, dollars], 1500, 'ARS', [transfer], entries)).toMatchObject({
+      pesos: 165499.5,
       usd: 490,
     })
   })
 
-  it('are listed among its movements, after the transfers of the same day', () => {
-    expect(accountLedger(bank, [transfer], payments)).toEqual({
+  it('is listed among its movements, after the transfers of the same day', () => {
+    expect(accountLedger(bank, [transfer], entries)).toEqual({
       movements: [
-        { payment: first, amount: -120000.5, balanceAfter: 179999.5 },
+        { entry: entries[0], amount: -120000.5, balanceAfter: 179999.5 },
         { transfer, amount: 15000, balanceAfter: 194999.5 },
-        { payment: second, amount: -30000, balanceAfter: 164999.5 },
+        { entry: entries[1], amount: -30000, balanceAfter: 164999.5 },
+        { entry: entries[2], amount: 500, balanceAfter: 165499.5 },
       ],
-      entered: 15000,
+      entered: 15500,
       left: 150000.5,
-      balance: 164999.5,
+      balance: 165499.5,
     })
   })
 })

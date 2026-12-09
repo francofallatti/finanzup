@@ -13,6 +13,7 @@ import { useDollarRates } from './hooks/useMoney.js'
 import { deleteItems, reorderItems, restoreBackup, saveItem, updateItem } from './services/dataStore.js'
 import {
   DEFAULT_ACCOUNT_ICON,
+  accountEntries,
   accountsSummary,
   currentBalance,
   moveAccount,
@@ -49,8 +50,9 @@ function AccountName({ account }) {
 // The accounts screen (/accounts): where the money is, account by account, and the total of
 // them all in pesos or in dollars ("USD | ARS", as in the portfolio), at the official
 // dollar, and the transfers between them. It keeps its own documents (accounts.json and
-// transfers.json); the cards and their expenses (`initial.cards`, `initial.cardExpenses`) are
-// only here to know what the payments of their statements took out of each account.
+// transfers.json); the cards with their expenses and the movements of the expense manager
+// (`initial.cards`, `initial.cardExpenses`, `initial.movements`) are only here to know what
+// else went through each account.
 export default function AccountsApp({ initial }) {
   const [accounts, setAccounts] = useState(initial.accounts)
   const [transfers, setTransfers] = useState(initial.transfers)
@@ -76,23 +78,23 @@ export default function AccountsApp({ initial }) {
   // The rate only matters once there are pesos to turn into dollars, or dollars into pesos.
   const { rates, failed } = useDollarRates(accounts.length > 0)
   const rate = rates?.official ?? null
-  // What the payments of card statements took out of the accounts. A statement is paid in
-  // pesos, so one filed under an account in dollars doesn't count.
+  // What else went through the accounts: the payments of card statements and the movements
+  // of the expense manager. All of it is in pesos, so one filed under an account in dollars
+  // doesn't count.
   const { dollars: cardDollars } = useCardDollars(initial.cards, initial.cardExpenses)
-  const payments = useMemo(() => {
+  const entries = useMemo(() => {
     const inPesos = new Set(accounts.filter((account) => account.currency === 'ARS').map((account) => account.id))
-    return accountPayments(initial.cards, initial.cardExpenses, localDay(), cardDollars).filter((payment) =>
-      inPesos.has(payment.accountId),
-    )
-  }, [accounts, initial.cards, initial.cardExpenses, cardDollars])
+    const payments = accountPayments(initial.cards, initial.cardExpenses, localDay(), cardDollars)
+    return accountEntries(payments, initial.movements).filter((entry) => inPesos.has(entry.accountId))
+  }, [accounts, initial.cards, initial.cardExpenses, initial.movements, cardDollars])
   const summary = useMemo(
-    () => accountsSummary(accounts, rate, currency, transfers, payments),
-    [accounts, rate, currency, transfers, payments],
+    () => accountsSummary(accounts, rate, currency, transfers, entries),
+    [accounts, rate, currency, transfers, entries],
   )
   // Whether an account has movements: its currency stays, since their amounts are in it.
   const inUse = (id) =>
     transfers.some((transfer) => transfer.fromId === id || transfer.toId === id) ||
-    payments.some((payment) => payment.accountId === id)
+    entries.some((entry) => entry.accountId === id)
   const money = moneyIn(currency)
   const detail = accounts.find((account) => account.id === detailId)
 
@@ -438,7 +440,7 @@ export default function AccountsApp({ initial }) {
           account={detail}
           accounts={accounts}
           transfers={transfers}
-          payments={payments}
+          entries={entries}
           onClose={closeDetail}
           onTransfer={() => setTransferModal({ transfer: null, fromId: detail.id })}
           onEditTransfer={(transfer) => setTransferModal({ transfer })}
@@ -453,7 +455,7 @@ export default function AccountsApp({ initial }) {
         <AccountModal
           editing={modal.account}
           accounts={accounts}
-          moved={modal.account ? currentBalance(modal.account, transfers, payments) - modal.account.balance : 0}
+          moved={modal.account ? currentBalance(modal.account, transfers, entries) - modal.account.balance : 0}
           inUse={modal.account ? inUse(modal.account.id) : false}
           onSubmit={saveAccount}
           onClose={closeModal}
@@ -465,7 +467,7 @@ export default function AccountsApp({ initial }) {
           fromId={transferModal.fromId}
           accounts={accounts}
           transfers={transfers}
-          payments={payments}
+          entries={entries}
           rate={rate}
           onSubmit={saveTransfer}
           onClose={closeTransferModal}

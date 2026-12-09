@@ -9,12 +9,12 @@ const money = (value, currency) => (currency === 'USD' ? `US${formatUSD(value)}`
 const round = (value) => Math.round(value * 100) / 100
 
 // Moves money from one account to another, or edits `editing`. `accounts` are all of them and
-// `transfers` the ones saved and `payments` what was paid from them, to know what the account
+// `transfers` the ones saved and `entries` what else went through them, to know what the account
 // it leaves has. Between accounts in
 // different currencies it also asks what arrived (pesos that bought dollars); `rate` (pesos
 // per dollar, or null) only suggests it. `onSubmit` gets the whole transfer and throws with
 // the reason when it can't be saved. A new one starts leaving `fromId`, or the first account.
-export default function TransferModal({ editing = null, fromId, accounts, transfers, payments, rate, onSubmit, onClose }) {
+export default function TransferModal({ editing = null, fromId, accounts, transfers, entries, rate, onSubmit, onClose }) {
   const startsFrom = editing?.fromId ?? fromId ?? accounts[0].id
   const [form, setForm] = useState(() => ({
     fromId: startsFrom,
@@ -35,7 +35,7 @@ export default function TransferModal({ editing = null, fromId, accounts, transf
   const available = currentBalance(
     from,
     transfers.filter((transfer) => transfer.id !== editing?.id),
-    payments,
+    entries,
   )
   const amount = Number(form.amount)
   const received = Number(form.received)

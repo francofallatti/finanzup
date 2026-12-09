@@ -11,7 +11,26 @@ const TYPES = [
 // Adds a movement, or edits `editing`. `onSubmit` gets the whole movement and throws with
 // the reason when it can't be saved. A new one starts as `initialType`, dated `today`.
 // `categories` are all of them: the form offers the ones of the movement's type.
-export default function MovementModal({ categories, initialType = 'expense', editing = null, today, onSubmit, onClose }) {
+// `accounts` are the ones in pesos it can leave or go into (optional): a new movement starts
+// with the one the last movement was saved with.
+const ACCOUNT_KEY = 'movement-account'
+const lastAccount = () => {
+  try {
+    return localStorage.getItem(ACCOUNT_KEY) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+export default function MovementModal({
+  categories,
+  accounts = [],
+  initialType = 'expense',
+  editing = null,
+  today,
+  onSubmit,
+  onClose,
+}) {
   const [form, setForm] = useState(() => ({
     type: editing?.type ?? initialType,
     date: editing?.date ?? today,
@@ -19,6 +38,8 @@ export default function MovementModal({ categories, initialType = 'expense', edi
     amount: editing ? String(editing.amount) : '',
     // A category that no longer exists counts as none: saving clears it from the movement.
     categoryId: categories.some((category) => category.id === editing?.categoryId) ? editing.categoryId : '',
+    // The same goes for an account that is gone.
+    accountId: [editing ? editing.accountId : lastAccount()].find((id) => accounts.some((account) => account.id === id)) ?? '',
   }))
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -49,7 +70,13 @@ export default function MovementModal({ categories, initialType = 'expense', edi
         amount: Math.round(amount * 100) / 100,
         description,
         ...(form.categoryId && { categoryId: form.categoryId }),
+        ...(form.accountId && { accountId: form.accountId }),
       })
+      try {
+        localStorage.setItem(ACCOUNT_KEY, form.accountId)
+      } catch {
+        // Without storage the next movement just starts without an account.
+      }
     } catch (saveError) {
       setError(saveError.message)
       setSaving(false)
@@ -113,6 +140,20 @@ export default function MovementModal({ categories, initialType = 'expense', edi
               ))}
             </select>
           </label>
+
+          {accounts.length > 0 && (
+            <label>
+              {isIncome ? 'Entra a la cuenta (opcional)' : 'Sale de la cuenta (opcional)'}
+              <select value={form.accountId} onChange={update('accountId')}>
+                <option value="">Ninguna: no mueve el saldo de una cuenta</option>
+                {accounts.map((account) => (
+                  <option key={account.id} value={account.id}>
+                    {account.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
 
           {error && <p className="modal__error">{error}</p>}
 

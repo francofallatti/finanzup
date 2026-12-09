@@ -19,7 +19,6 @@ Va a ser el inicio de la app (ver `ROADMAP.md`): lo que entra y lo que sale todo
 
 ### 3. Cuentas y tarjetas
 
-- [ ] **Cuenta en cada movimiento** y **transferencias entre cuentas**: las cuentas ya tienen su pantalla (`/accounts`); lo que falta está en `roadmap-accounts.md`.
 - [ ] **Las tarjetas de crédito adentro**: los gastos de las tarjetas se ven en el mes en que vencen, y el pago del resumen no se cuenta dos veces.
 - [ ] **Plata que va al portfolio**: un depósito en el portfolio es una transferencia, no un gasto.
 
@@ -38,3 +37,4 @@ Va a ser el inicio de la app (ver `ROADMAP.md`): lo que entra y lo que sale todo
 - [x] **Navegar por mes**, con el mes actual al entrar.
 - [x] **Categoría en cada movimiento**, opcional y del tipo del movimiento. Borrar una categoría en uso pregunta a dónde pasan sus movimientos, igual que con los gastos de las tarjetas.
 - [x] **Gastos por categoría** del mes, en una torta, y **gastos por día**, en barras.
+- [x] **Cuenta en cada movimiento** (`accountId`, opcional): el formulario pregunta de qué cuenta en pesos sale el gasto o a cuál entra el ingreso, arranca con la última usada, y la cuenta sube o baja con él. Las transferencias entre cuentas están en la pantalla de cuentas.

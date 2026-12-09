@@ -47,19 +47,22 @@ export async function loadBudgetData() {
   return { budget, categories, cards, expenses }
 }
 
-// What the accounts page starts with: the accounts and the transfers between them, and the
-// cards with their expenses, only to know what the payments of their statements took out.
+// What the accounts page starts with: the accounts and the transfers between them, and what
+// else goes through them: the cards with their expenses (the payments of their statements)
+// and the movements of the expense manager.
 export async function loadAccountData() {
-  const [accounts, transfers, cards, cardExpenses] = await Promise.all(
-    ['/api/accounts', '/api/transfers', '/api/cards', '/api/card-expenses'].map(read),
+  const [accounts, transfers, cards, cardExpenses, movements] = await Promise.all(
+    ['/api/accounts', '/api/transfers', '/api/cards', '/api/card-expenses', '/api/movements'].map(read),
   )
-  return { accounts, transfers, cards, cardExpenses }
+  return { accounts, transfers, cards, cardExpenses, movements }
 }
 
 // What the expense manager starts with: its movements and the categories they are filed under.
 export async function loadMovementData() {
-  const [movements, categories] = await Promise.all(['/api/movements', '/api/categories'].map(read))
-  return { movements, categories }
+  const [movements, categories, accounts] = await Promise.all(
+    ['/api/movements', '/api/categories', '/api/accounts'].map(read),
+  )
+  return { movements, categories, accounts }
 }
 
 // Replaces the whole budget: `{ income, groups }`.

@@ -272,6 +272,27 @@ describe('standalone server', () => {
     expect((await send('/api/accounts', 'DELETE', { ids: ['a3'] })).status).toBe(200)
   })
 
+  it('files a movement under an account in pesos, and keeps that account', async () => {
+    const bank = { id: 'a1', name: 'Banco', color: '#60a5fa', currency: 'ARS', balance: 500000 }
+    const dollars = { id: 'a2', name: 'Dólares', color: '#34d399', currency: 'USD', balance: 100 }
+    const movement = { id: 'm1', date: '2026-01-10', type: 'expense', amount: 300, description: 'Super' }
+    const patch = (changes) => send('/api/movements', 'PATCH', { id: 'm1', changes })
+    await send('/api/accounts', 'POST', bank)
+    await send('/api/accounts', 'POST', dollars)
+
+    expect((await send('/api/movements', 'POST', { ...movement, accountId: 'nope' })).status).toBe(400)
+    expect((await send('/api/movements', 'POST', { ...movement, accountId: 'a2' })).status).toBe(400)
+    expect((await send('/api/movements', 'POST', { ...movement, accountId: 'a1' })).status).toBe(201)
+    expect((await send('/api/accounts', 'DELETE', { ids: ['a1'] })).status).toBe(409)
+    expect((await send('/api/accounts', 'PATCH', { id: 'a1', changes: { currency: 'USD' } })).status).toBe(400)
+
+    // Without the account, the movement stays and the account is free again.
+    expect((await patch({ accountId: 'a2' })).status).toBe(400)
+    expect((await patch({ accountId: null })).status).toBe(200)
+    expect(await get('/api/movements')).toEqual([movement])
+    expect((await send('/api/accounts', 'DELETE', { ids: ['a1'] })).status).toBe(200)
+  })
+
   it('keeps an account the payment of a card statement was made from', async () => {
     const account = { id: 'a1', name: 'Banco', color: '#60a5fa', currency: 'ARS', balance: 500000 }
     const payment = { month: '2026-01', date: '2026-02-05', accountId: 'a1' }

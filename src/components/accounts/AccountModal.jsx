@@ -15,7 +15,7 @@ const ACCOUNT_ICONS = ICON_GROUPS[0].icons.slice(0, 11)
 // Adds an account, or edits `editing`: its name, the currency it is in, how much it has, its
 // icon and color, and whether it is money set aside. `accounts` are all of them (a name can't
 // repeat). `moved` is what the movements of the account (its transfers, the payments made
-// from it) add to the balance loaded by hand: the balance it shows and asks for is what the
+// from it, its income and expenses) add to the balance loaded by hand: the balance it shows and asks for is what the
 // account has, and what it saves is that without `moved`. With `inUse` (it has movements,
 // whose amounts are in its currency) the currency stays. `onSubmit` gets the whole account
 // and throws with the reason when it can't be saved.

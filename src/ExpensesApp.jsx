@@ -19,6 +19,11 @@ const monthLabel = (month) => formatMonth(new Date(`${month}-15T12:00`))
 export default function ExpensesApp({ initial }) {
   const [movements, setMovements] = useState(initial.movements)
   const { categories } = initial
+  // The movements are in pesos, so they go through accounts in pesos.
+  const pesoAccounts = useMemo(
+    () => initial.accounts.filter((account) => account.currency === 'ARS'),
+    [initial.accounts],
+  )
   const today = localDay()
   const currentMonth = monthOf(today)
   // The month on screen, as 'YYYY-MM'.
@@ -34,7 +39,11 @@ export default function ExpensesApp({ initial }) {
   const saveMovement = async (movement) => {
     if (modal.movement) {
       const { id, ...fields } = movement
-      await updateItem('/api/movements', id, { ...fields, categoryId: fields.categoryId ?? null })
+      await updateItem('/api/movements', id, {
+        ...fields,
+        categoryId: fields.categoryId ?? null,
+        accountId: fields.accountId ?? null,
+      })
       setMovements((prev) => prev.map((item) => (item.id === id ? movement : item)))
     } else {
       await saveItem('/api/movements', movement)
@@ -104,6 +113,7 @@ export default function ExpensesApp({ initial }) {
       <MovementsList
         movements={shown}
         categories={categories}
+        accounts={pesoAccounts}
         onAdd={(type) => setModal({ movement: null, type })}
         onEdit={(movement) => setModal({ movement })}
         onDelete={deleteMovement}
@@ -112,6 +122,7 @@ export default function ExpensesApp({ initial }) {
       {modal && (
         <MovementModal
           categories={categories}
+          accounts={pesoAccounts}
           initialType={modal.type}
           editing={modal.movement}
           today={today}
