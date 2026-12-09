@@ -68,7 +68,7 @@ export function estimatedStatements(card, today) {
 }
 
 // The payment of the statement named `month` of `card` (`card.payments`:
-// `{ month, date, pesos?, usd?, dollar?, rate? }`), or null when it wasn't made by `today`.
+// `{ month, date, pesos?, usd?, dollar?, rate?, accountId? }`), or null when it wasn't made by `today`.
 // A statement can be paid before it is due.
 export const paymentOf = (card, month, today) => {
   const payment = card?.payments?.find((item) => item.month === month)
@@ -270,6 +270,29 @@ export function statementSummary(card, expenses, month, today, dollars = null) {
     pending: statement.due >= today,
     rate: statementRate(card, month, today, dollars),
   }
+}
+
+// The payments of statements that were made from an account (`accountId` in the payment), up
+// to `today`: `{ id, card, month, date, accountId, amount }`. `amount` is everything that was
+// paid, in pesos: the pesos of the statement, or the part of them that was paid, plus its
+// dollars at the rate they were paid at (statementRate; without any, they count 0).
+export function accountPayments(cards, expenses, today, dollars = null) {
+  return cards.flatMap((card) =>
+    (card.payments ?? [])
+      .filter((payment) => payment.accountId !== undefined && payment.date <= today)
+      .map((payment) => {
+        const { pesos, usd, rate } = statementSummary(card, expenses, payment.month, today, dollars)
+        const paidUsd = payment.usd ?? usd
+        return {
+          id: `${card.id}-${payment.month}`,
+          card,
+          month: payment.month,
+          date: payment.date,
+          accountId: payment.accountId,
+          amount: Math.round(((payment.pesos ?? pesos) + paidUsd * (rate ?? 0)) * 100) / 100,
+        }
+      }),
+  )
 }
 
 // The last statement of `card` that closed before `today`, the one that is paid next.

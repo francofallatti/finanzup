@@ -5,6 +5,7 @@ import {
   currentBalance,
   findTransferError,
   moveAccount,
+  paidFrom,
   sortTransfers,
   transfersNet,
 } from './accounts.js'
@@ -143,5 +144,37 @@ describe('accountLedger', () => {
       balance: 150000,
     })
     expect(accountLedger(bank, [saved])).toEqual({ movements: [], entered: 0, left: 0, balance: 300000 })
+  })
+})
+
+describe('payments made from an account', () => {
+  const transfer = { id: 't1', date: '2026-11-03', fromId: 'a2', toId: 'a1', amount: 10, received: 15000 }
+  const first = { id: 'p1', date: '2026-11-02', accountId: 'a1', amount: 120000.5 }
+  const second = { id: 'p2', date: '2026-11-03', accountId: 'a1', amount: 30000 }
+  const other = { id: 'p3', date: '2026-11-03', accountId: 'a9', amount: 999 }
+  const payments = [first, second, other]
+
+  it('take from the account what was paid, and from no other', () => {
+    expect(paidFrom(payments, 'a1')).toBe(150000.5)
+    expect(paidFrom(payments, 'a2')).toBe(0)
+    expect(currentBalance(bank, [transfer], payments)).toBe(164999.5)
+    expect(currentBalance(dollars, [transfer], payments)).toBe(490)
+    expect(accountsSummary([bank, dollars], 1500, 'ARS', [transfer], payments)).toMatchObject({
+      pesos: 164999.5,
+      usd: 490,
+    })
+  })
+
+  it('are listed among its movements, after the transfers of the same day', () => {
+    expect(accountLedger(bank, [transfer], payments)).toEqual({
+      movements: [
+        { payment: first, amount: -120000.5, balanceAfter: 179999.5 },
+        { transfer, amount: 15000, balanceAfter: 194999.5 },
+        { payment: second, amount: -30000, balanceAfter: 164999.5 },
+      ],
+      entered: 15000,
+      left: 150000.5,
+      balance: 164999.5,
+    })
   })
 })

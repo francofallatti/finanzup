@@ -17,9 +17,11 @@ const KINDS = [
 // dollar they were paid at: the card one, the official one or any other rate.
 // `statement` is its summary (statementSummary), with `payment` when it already has one.
 // `dollars` are the rates (`{ card, official, history? }`) the form starts from.
-// `onSubmit` gets the payment (`{ month, date, pesos?, usd?, dollar?, rate? }`), or null to
+// `accounts` are the ones in pesos it can be paid from (it is paid in pesos, its dollars at
+// their rate): choosing one takes the payment out of it.
+// `onSubmit` gets the payment (`{ month, date, pesos?, usd?, dollar?, rate?, accountId? }`), or null to
 // take it back, and throws with the reason when it can't be saved.
-export default function PaymentModal({ card, statement, dollars, today, onSubmit, onClose }) {
+export default function PaymentModal({ card, statement, dollars, accounts = [], today, onSubmit, onClose }) {
   const { payment, pesos, usd, month } = statement
   // The rate of a kind on the day of the payment: that day's when it is in the past.
   const rateFor = (kind, date) => (date < today && rateOn(dollars?.history?.[kind], date)) || dollars?.[kind] || ''
@@ -33,6 +35,8 @@ export default function PaymentModal({ card, statement, dollars, today, onSubmit
       usd: String(payment?.usd ?? usd),
       dollar,
       rate: String(payment?.rate ?? rateFor(dollar, date)),
+      // '' is none. An account that is gone is not kept.
+      accountId: accounts.some((account) => account.id === payment?.accountId) ? payment.accountId : '',
     }
   })
   const [error, setError] = useState('')
@@ -79,6 +83,7 @@ export default function PaymentModal({ card, statement, dollars, today, onSubmit
       date: form.date,
       ...(hasLeft && { pesos: paidPesos, usd: paidUsd }),
       ...(withDollars && { dollar: form.dollar, rate }),
+      ...(form.accountId && { accountId: form.accountId }),
     })
   }
 
@@ -163,6 +168,20 @@ export default function PaymentModal({ card, statement, dollars, today, onSubmit
                 {rate > 0 && `, y en pesos son ${formatARS(paidUsd * rate)}`}.
               </p>
             </>
+          )}
+
+          {accounts.length > 0 && (
+            <label>
+              Sale de la cuenta
+              <select value={form.accountId} onChange={update('accountId')}>
+                <option value="">Ninguna: no lo descuento de una cuenta</option>
+                {accounts.map((account) => (
+                  <option key={account.id} value={account.id}>
+                    {account.name}
+                  </option>
+                ))}
+              </select>
+            </label>
           )}
 
           <p className="modal__hint">

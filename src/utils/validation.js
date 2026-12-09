@@ -163,6 +163,8 @@ const isStatementList = (statements) =>
 // in the future. One per month at most. `pesos` and `usd` are what was paid of each
 // currency when it wasn't all of it. `rate` is the pesos per dollar its dollars were paid
 // at and `dollar` which one that was: the card one, the official one or another.
+// `accountId` is the account it was paid from; nothing checks that it exists, and one that
+// does not (or is not in pesos) just does not count.
 const isPayment = (payment) =>
   typeof payment?.month === 'string' &&
   /^\d{4}-(0[1-9]|1[0-2])$/.test(payment.month) &&
@@ -171,7 +173,8 @@ const isPayment = (payment) =>
   isOptional(payment.pesos, isAmount) &&
   isOptional(payment.usd, isAmount) &&
   isOptional(payment.rate, isPositive) &&
-  isOptional(payment.dollar, (dollar) => ['card', 'official', 'other'].includes(dollar))
+  isOptional(payment.dollar, (dollar) => ['card', 'official', 'other'].includes(dollar)) &&
+  isOptional(payment.accountId, isText)
 
 const isPaymentList = (payments) =>
   Array.isArray(payments) &&

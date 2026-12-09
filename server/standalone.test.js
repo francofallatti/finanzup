@@ -272,6 +272,22 @@ describe('standalone server', () => {
     expect((await send('/api/accounts', 'DELETE', { ids: ['a3'] })).status).toBe(200)
   })
 
+  it('keeps an account the payment of a card statement was made from', async () => {
+    const account = { id: 'a1', name: 'Banco', color: '#60a5fa', currency: 'ARS', balance: 500000 }
+    const payment = { month: '2026-01', date: '2026-02-05', accountId: 'a1' }
+    const card = { id: 'c1', name: 'Visa', limit: 1000, color: '#60a5fa', payments: [payment] }
+    await send('/api/accounts', 'POST', account)
+
+    expect((await send('/api/cards', 'POST', card)).status).toBe(201)
+    expect((await send('/api/accounts', 'DELETE', { ids: ['a1'] })).status).toBe(409)
+    expect((await send('/api/accounts', 'PATCH', { id: 'a1', changes: { currency: 'USD' } })).status).toBe(400)
+    expect((await send('/api/accounts', 'PATCH', { id: 'a1', changes: { name: 'Sueldo' } })).status).toBe(200)
+
+    // Without the payment, the account is free again.
+    expect((await send('/api/cards', 'PATCH', { id: 'c1', changes: { payments: null } })).status).toBe(200)
+    expect((await send('/api/accounts', 'DELETE', { ids: ['a1'] })).status).toBe(200)
+  })
+
   it('saves, edits and deletes the movements of the expense manager', async () => {
     const movement = { id: 'm1', date: '2026-01-06', type: 'expense', amount: 300, description: 'Verdulería' }
     const patch = (changes) => send('/api/movements', 'PATCH', { id: 'm1', changes })

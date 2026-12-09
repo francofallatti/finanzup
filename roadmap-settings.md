@@ -16,7 +16,7 @@ Lo de abajo son sugerencias para ir eligiendo: nada está decidido.
 
 ### 2. Monedas y dólar
 
-- [ ] **Elegir el dólar** con el que se suma el total de las cuentas (oficial, MEP, CCL, blue…). Está pendiente en `roadmap-accounts.md`.
+- [ ] **Elegir el dólar** con el que se suma el total de las cuentas (oficial, MEP, CCL, blue…). Hoy es siempre el oficial.
 - [ ] **La moneda de arranque** de cada pantalla (USD o ARS). Hoy cada una recuerda la última elegida en el navegador (`localStorage`), y en uno nuevo vuelve a la de fábrica.
 - [ ] **Una sola moneda para ver todo** (está en `ROADMAP.md`): que el selector USD | ARS valga para toda la app.
 - [ ] **El dólar de arranque de una tarjeta nueva** (tarjeta u oficial).

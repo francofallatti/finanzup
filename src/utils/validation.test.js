@@ -155,6 +155,9 @@ describe('isValidCard', () => {
     expect(isValidCard({ ...card, payments: [payment] })).toBe(true)
     expect(isValidCard({ ...card, payments: [] })).toBe(true)
     expect(isValidCard({ ...card, payments: [payment, payment] })).toBe(false)
+    // The account it was paid from.
+    expect(isValidCard({ ...card, payments: [{ ...payment, accountId: 'a1' }] })).toBe(true)
+    expect(isValidCard({ ...card, payments: [{ ...payment, accountId: '' }] })).toBe(false)
     expect(isValidCard({ ...card, payments: [{ ...payment, date: '2999-01-01' }] })).toBe(false)
     expect(isValidCard({ ...card, payments: [{ ...payment, date: '2026-11-31' }] })).toBe(false)
     expect(isValidCard({ ...card, payments: [{ ...payment, month: '2026-13' }] })).toBe(false)

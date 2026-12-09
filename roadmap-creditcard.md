@@ -26,6 +26,7 @@ Lo que es de toda la app está en `ROADMAP.md`.
 - [ ] **Buscar y ordenar en la tabla de gastos** (por descripción, por monto), y paginar cuando sean muchos.
 - [ ] **Gastos que se repiten** (suscripciones, débitos automáticos): cargarlos una vez y que aparezcan cada mes.
 - [ ] **Importar el resumen** del banco (PDF o CSV) en vez de cargar gasto por gasto.
+- [ ] **Pagar los dólares de un resumen desde una cuenta en dólares.** Hoy el pago sale entero de una cuenta en pesos, con los dólares a su cotización.
 - [ ] **Aviso al pasar el límite** al cargar un gasto. Hoy se puede cargar igual y la barra queda en rojo.
 - [ ] **Documentar la pantalla en el `README.md`** cuando salga en una release.
 

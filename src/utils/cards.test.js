@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  accountPayments,
   addMonths,
   cardUsage,
   closedStatement,
@@ -558,6 +559,31 @@ describe('a statement paid in part', () => {
     expect(history.map(({ month }) => month)).toEqual(['2026-12', '2026-11'])
     expect(history[0]).toMatchObject({ pesos: 350, usd: 20, carried: { pesos: 150, usd: 20 }, payment: null, rate: 1500 })
     expect(history[1]).toMatchObject({ pesos: 200, usd: 30, unpaid: { pesos: 150, usd: 20 }, rate: 1000 })
+  })
+})
+
+describe('accountPayments', () => {
+  const TODAY = '2026-11-10'
+  // A statement with pesos and dollars: 600 and US$10.
+  const expenses = [expense(), expense({ id: 'e2', amount: 10, currency: 'USD' })]
+  const payment = { month: '2026-10', date: '2026-10-31', dollar: 'other', rate: 1000, accountId: 'a1' }
+  const paying = (extra) => [{ ...CARDS[0], payments: [{ ...payment, ...extra }] }, CARDS[1]]
+
+  it('gives what each payment took out of its account, its dollars at the rate they were paid at', () => {
+    expect(accountPayments(paying(), expenses, TODAY)).toEqual([
+      { id: 'visa-2026-10', card: paying()[0], month: '2026-10', date: '2026-10-31', accountId: 'a1', amount: 10600 },
+    ])
+  })
+
+  it('counts only what was paid when it was a part', () => {
+    expect(accountPayments(paying({ pesos: 200, usd: 4 }), expenses, TODAY)[0].amount).toBe(4200)
+    expect(accountPayments(paying({ pesos: 0, usd: 0 }), expenses, TODAY)[0].amount).toBe(0)
+  })
+
+  it('leaves out the payments without an account and the ones not made yet', () => {
+    expect(accountPayments(paying({ accountId: undefined }), expenses, TODAY)).toEqual([])
+    expect(accountPayments(paying(), expenses, '2026-10-30')).toEqual([])
+    expect(accountPayments(CARDS, expenses, TODAY)).toEqual([])
   })
 })
 

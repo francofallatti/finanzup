@@ -99,6 +99,11 @@ export default function CreditCardsApp({ initial }) {
     setPaymentModal(null)
   }
   const payingCard = paymentModal && cards.find((card) => card.id === paymentModal.cardId)
+  // A statement is paid in pesos, so only from an account in pesos.
+  const pesoAccounts = useMemo(
+    () => initial.accounts.filter((account) => account.currency === 'ARS'),
+    [initial.accounts],
+  )
 
   // A card goes with its expenses: the server won't delete one that still has them.
   const deleteCard = async (id) => {
@@ -272,6 +277,7 @@ export default function CreditCardsApp({ initial }) {
           card={payingCard}
           statement={statementSummary(payingCard, expenses, paymentModal.month, today, dollars)}
           dollars={dollars}
+          accounts={pesoAccounts}
           today={today}
           onSubmit={(payment) => savePayment(payingCard.id, paymentModal.month, payment)}
           onClose={closePaymentModal}

@@ -183,9 +183,13 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
   const dataFile = (name) => path.join(dataDir, name)
   const settingsFile = dataFile(SETTINGS_FILE)
   const readSettings = () => (fs.existsSync(settingsFile) ? readJson(settingsFile) : {})
-  // The ids of the accounts some transfer goes out of or into.
-  const transferredAccounts = () =>
-    new Set(readJson(dataFile('transfers.json')).flatMap((transfer) => [transfer.fromId, transfer.toId]))
+  // The ids of the accounts in use: the ones some transfer goes out of or into, and the ones
+  // the payment of a card statement was made from.
+  const usedAccounts = () =>
+    new Set([
+      ...readJson(dataFile('transfers.json')).flatMap((transfer) => [transfer.fromId, transfer.toId]),
+      ...readJson(dataFile('cards.json')).flatMap((card) => (card.payments ?? []).map((payment) => payment.accountId)),
+    ])
 
   // GET returns the whole array and POST appends the request body to it.
   // `uniqueKey` rejects items whose value for that field already exists.
@@ -262,19 +266,19 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
     },
     '/api/accounts': {
       file: dataFile('accounts.json'),
-      // The currency stays once the account has transfers: their amounts are in it.
+      // The currency stays once the account has transfers or payments: their amounts are in it.
       validate: (account) => {
         if (!isValidAccount(account)) return false
         const saved = readJson(dataFile('accounts.json')).find((candidate) => candidate.id === account.id)
-        return !saved || saved.currency === account.currency || !transferredAccounts().has(account.id)
+        return !saved || saved.currency === account.currency || !usedAccounts().has(account.id)
       },
       uniqueKey: 'id',
       idKey: 'id',
       sortable: true,
-      // An account with transfers stays: they would be left pointing at nothing.
+      // An account with transfers or payments stays: they would be left pointing at nothing.
       findDeleteError: (ids) =>
-        ids.some((id) => transferredAccounts().has(id))
-          ? 'No se puede borrar una cuenta que tiene transferencias: primero quitalas'
+        ids.some((id) => usedAccounts().has(id))
+          ? 'No se puede borrar una cuenta que tiene transferencias o pagos de tarjeta: primero quitalos'
           : null,
       editable: { key: 'id', fields: ['name', 'color', 'icon', 'currency', 'balance', 'reserved'] },
     },

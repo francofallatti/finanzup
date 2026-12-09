@@ -33,10 +33,10 @@ export async function loadData() {
 
 // What the credit cards page starts with: its own two documents and the categories.
 export async function loadCardData() {
-  const [cards, expenses, categories] = await Promise.all(
-    ['/api/cards', '/api/card-expenses', '/api/categories'].map(read),
+  const [cards, expenses, categories, accounts] = await Promise.all(
+    ['/api/cards', '/api/card-expenses', '/api/categories', '/api/accounts'].map(read),
   )
-  return { cards, expenses, categories }
+  return { cards, expenses, categories, accounts }
 }
 
 // What the budget page starts with: its document, and what it is measured against.
@@ -47,10 +47,13 @@ export async function loadBudgetData() {
   return { budget, categories, cards, expenses }
 }
 
-// What the accounts page starts with: the accounts and the transfers between them.
+// What the accounts page starts with: the accounts and the transfers between them, and the
+// cards with their expenses, only to know what the payments of their statements took out.
 export async function loadAccountData() {
-  const [accounts, transfers] = await Promise.all(['/api/accounts', '/api/transfers'].map(read))
-  return { accounts, transfers }
+  const [accounts, transfers, cards, cardExpenses] = await Promise.all(
+    ['/api/accounts', '/api/transfers', '/api/cards', '/api/card-expenses'].map(read),
+  )
+  return { accounts, transfers, cards, cardExpenses }
 }
 
 // What the expense manager starts with: its movements and the categories they are filed under.

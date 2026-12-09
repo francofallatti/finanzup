@@ -5,7 +5,7 @@ import CategoryIcon from '../categories/CategoryIcon.jsx'
 import IconField from '../categories/IconField.jsx'
 import IconPickerModal from '../categories/IconPickerModal.jsx'
 import { useCloseOnEscape } from '../../hooks/useCloseOnEscape.js'
-import { DEFAULT_ACCOUNT_ICON, transfersNet } from '../../utils/accounts.js'
+import { DEFAULT_ACCOUNT_ICON } from '../../utils/accounts.js'
 import { ICON_GROUPS } from '../../utils/categories.js'
 import { pickColor } from '../../utils/colors.js'
 
@@ -14,15 +14,12 @@ const ACCOUNT_ICONS = ICON_GROUPS[0].icons.slice(0, 11)
 
 // Adds an account, or edits `editing`: its name, the currency it is in, how much it has, its
 // icon and color, and whether it is money set aside. `accounts` are all of them (a name can't
-// repeat) and `transfers` the ones between them: the balance it shows and asks for is what the
-// account has, and what it saves is that without what its transfers moved. `onSubmit` gets
-// the whole account and throws with the reason when it can't be saved.
-export default function AccountModal({ editing = null, accounts, transfers, onSubmit, onClose }) {
-  // What the transfers of the account add to the balance loaded by hand.
-  const moved = editing ? transfersNet(transfers, editing.id) : 0
-  // Their amounts are in its currency, so it stays.
-  const hasTransfers =
-    editing !== null && transfers.some((transfer) => transfer.fromId === editing.id || transfer.toId === editing.id)
+// repeat). `moved` is what the movements of the account (its transfers, the payments made
+// from it) add to the balance loaded by hand: the balance it shows and asks for is what the
+// account has, and what it saves is that without `moved`. With `inUse` (it has movements,
+// whose amounts are in its currency) the currency stays. `onSubmit` gets the whole account
+// and throws with the reason when it can't be saved.
+export default function AccountModal({ editing = null, accounts, moved = 0, inUse = false, onSubmit, onClose }) {
   const [form, setForm] = useState(() => ({
     name: editing?.name ?? '',
     currency: editing?.currency ?? 'ARS',
@@ -116,8 +113,8 @@ export default function AccountModal({ editing = null, accounts, transfers, onSu
               <select
                 value={form.currency}
                 onChange={update('currency')}
-                disabled={hasTransfers}
-                title={hasTransfers ? 'No se puede cambiar: la cuenta tiene transferencias en esta moneda' : undefined}
+                disabled={inUse}
+                title={inUse ? 'No se puede cambiar: la cuenta tiene movimientos en esta moneda' : undefined}
               >
                 <option value="ARS">Pesos</option>
                 <option value="USD">Dólares</option>

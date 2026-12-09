@@ -1,8 +1,9 @@
 // The accounts (accounts.json): where the money is ("Banco", "Dólares", "Fondo de
 // emergencia"), each with its balance in pesos or in dollars, and the transfers between them
 // (transfers.json). Nothing derived is saved: what an account has is the balance loaded by
-// hand plus what its transfers moved, and the total of them all, in pesos or in dollars,
-// comes from that and a dollar rate.
+// hand plus what its transfers moved and less what was paid from it (the payments of the
+// card statements, `accountPayments` in utils/cards.js: `{ date, accountId, amount }`), and
+// the total of them all, in pesos or in dollars, comes from that and a dollar rate.
 
 export const ACCOUNT_CURRENCIES = ['ARS', 'USD']
 
@@ -36,28 +37,43 @@ export const transfersNet = (transfers, id) =>
     return cents
   }, 0) / 100
 
-// What an account has: the balance loaded by hand plus what its transfers moved.
-export const currentBalance = (account, transfers) =>
-  (toCents(account.balance) + toCents(transfersNet(transfers, account.id))) / 100
+// What was paid from an account, in its currency.
+export const paidFrom = (payments, id) =>
+  payments.reduce((cents, payment) => (payment.accountId === id ? cents + toCents(payment.amount) : cents), 0) / 100
+
+// What an account has: the balance loaded by hand plus what its transfers moved, less what
+// was paid from it.
+export const currentBalance = (account, transfers, payments = []) =>
+  (toCents(account.balance) + toCents(transfersNet(transfers, account.id)) - toCents(paidFrom(payments, account.id))) / 100
 
 // The movements of an account, the oldest first (the ones of a day, in the order they were
-// saved): each transfer it is part of, with what it added to it (`amount`, negative when it
+// saved, the transfers before the payments): each transfer it is part of (`transfer`) and
+// each payment made from it (`payment`), with what it added to it (`amount`, negative when it
 // left) and the balance it left (`balanceAfter`), starting from the balance loaded by hand.
 // `entered` and `left` are what came in and what went out in all, and `balance` what it has.
-export function accountLedger(account, transfers) {
+export function accountLedger(account, transfers, payments = []) {
   let cents = toCents(account.balance)
   let entered = 0
   let left = 0
-  const movements = transfers
-    .filter((transfer) => transfer.fromId === account.id || transfer.toId === account.id)
-    .map((transfer, index) => ({ transfer, index }))
-    .sort((a, b) => a.transfer.date.localeCompare(b.transfer.date) || a.index - b.index)
-    .map(({ transfer }) => {
-      const change = transfer.toId === account.id ? toCents(transferReceived(transfer)) : -toCents(transfer.amount)
+  const movements = [
+    ...transfers
+      .filter((transfer) => transfer.fromId === account.id || transfer.toId === account.id)
+      .map((transfer) => ({
+        entry: { transfer },
+        date: transfer.date,
+        change: transfer.toId === account.id ? toCents(transferReceived(transfer)) : -toCents(transfer.amount),
+      })),
+    ...payments
+      .filter((payment) => payment.accountId === account.id)
+      .map((payment) => ({ entry: { payment }, date: payment.date, change: -toCents(payment.amount) })),
+  ]
+    .map((movement, index) => ({ ...movement, index }))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.index - b.index)
+    .map(({ entry, change }) => {
       if (change > 0) entered += change
       else left -= change
       cents += change
-      return { transfer, amount: change / 100, balanceAfter: cents / 100 }
+      return { ...entry, amount: change / 100, balanceAfter: cents / 100 }
     })
   return { movements, entered: entered / 100, left: left / 100, balance: cents / 100 }
 }
@@ -82,15 +98,16 @@ export const sortTransfers = (transfers) =>
     .map(({ transfer }) => transfer)
 
 // How the accounts add up in `currency` ('ARS' or 'USD') at `rate` (pesos per dollar; null
-// when there is none), counting what the `transfers` moved between them. `pesos` and `usd`
+// when there is none), counting what the `transfers` moved between them and what was paid
+// from them (`payments`). `pesos` and `usd`
 // are the balances of each currency, as they are.
 // With a rate, everything also counts in `currency`: `total`, the part of it in accounts set
 // aside (`reserved`, the money that is there but is not to be spent), `available` (the rest)
 // and, for each account in `items`, its `balance` (what it has, in its currency), its `value`
 // and its `share` of the total, from 0 to 100.
 // Without a rate those are null, unless every account is already in `currency`.
-export function accountsSummary(saved, rate, currency = 'USD', transfers = []) {
-  const accounts = saved.map((account) => ({ ...account, balance: currentBalance(account, transfers) }))
+export function accountsSummary(saved, rate, currency = 'USD', transfers = [], payments = []) {
+  const accounts = saved.map((account) => ({ ...account, balance: currentBalance(account, transfers, payments) }))
   const sum = (list) => list.reduce((cents, account) => cents + toCents(account.balance), 0) / 100
   const pesos = sum(accounts.filter((account) => account.currency === 'ARS'))
   const usd = sum(accounts.filter((account) => account.currency === 'USD'))

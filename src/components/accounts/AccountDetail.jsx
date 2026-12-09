@@ -4,14 +4,24 @@ import ConfirmButton from '../ConfirmButton.jsx'
 import CategoryIcon from '../categories/CategoryIcon.jsx'
 import { useCloseOnEscape } from '../../hooks/useCloseOnEscape.js'
 import { DEFAULT_ACCOUNT_ICON, accountLedger } from '../../utils/accounts.js'
-import { formatARS, formatIsoDate, formatUSD, trendClass } from '../../utils/format.js'
+import { formatARS, formatIsoDate, formatMonth, formatUSD, trendClass } from '../../utils/format.js'
 
-// Side panel for an account: what it has, and every movement that changed it (today, its
-// transfers), the newest first, each with the balance it left. `accounts` are all of them, to
-// name the other side of each transfer; with fewer than two there is nothing to transfer.
-export default function AccountDetail({ account, accounts, transfers, onClose, onTransfer, onEditTransfer, onDeleteTransfer }) {
+// Side panel for an account: what it has, and every movement that changed it (its transfers
+// and the payments of card statements made from it, `payments`), the newest first, each with
+// the balance it left. `accounts` are all of them, to name the other side of each transfer;
+// with fewer than two there is nothing to transfer. A payment is changed from its card.
+export default function AccountDetail({
+  account,
+  accounts,
+  transfers,
+  payments,
+  onClose,
+  onTransfer,
+  onEditTransfer,
+  onDeleteTransfer,
+}) {
   const [error, setError] = useState('')
-  const ledger = useMemo(() => accountLedger(account, transfers), [account, transfers])
+  const ledger = useMemo(() => accountLedger(account, transfers, payments), [account, transfers, payments])
   const movements = useMemo(() => [...ledger.movements].reverse(), [ledger])
   useCloseOnEscape(onClose)
 
@@ -92,8 +102,25 @@ export default function AccountDetail({ account, accounts, transfers, onClose, o
           {movements.length === 0 && <p className="modal__hint">Todavía no entró ni salió nada de esta cuenta.</p>}
 
           <ul className="orders">
-            {movements.map(({ transfer, amount, balanceAfter }) => {
+            {movements.map(({ transfer, payment, amount, balanceAfter }) => {
               const incoming = amount > 0
+              if (payment) {
+                return (
+                  <li key={payment.id} className="order">
+                    <span className="order__type order__type--withdrawal">Pago</span>
+                    <div className="order__main">
+                      <strong>
+                        {payment.card.name} · resumen de {formatMonth(new Date(`${payment.month}-15T12:00`))}
+                      </strong>
+                      <span className="order__meta">
+                        {formatIsoDate(payment.date)} · Saldo {money(balanceAfter)}
+                      </span>
+                    </div>
+                    <span className={`order__result ${trendClass(amount)}`}>{signed(amount)}</span>
+                    <span className="order__delete-placeholder" />
+                  </li>
+                )
+              }
               return (
                 <li key={transfer.id} className="order">
                   <span className={`order__type order__type--${incoming ? 'deposit' : 'withdrawal'}`}>
@@ -132,8 +159,9 @@ export default function AccountDetail({ account, accounts, transfers, onClose, o
 
         <div className="drawer__footer">
           <p className="modal__hint">
-            Por ahora acá solo aparecen las transferencias con otras cuentas. Los ingresos y los gastos del gestor de
-            gastos se van a sumar cuando cada uno tenga su cuenta.
+            Acá aparecen las transferencias con otras cuentas y los pagos de resúmenes de tarjeta hechos desde esta
+            cuenta, que se cambian desde la pantalla de tarjetas. Los ingresos y los gastos del gestor de gastos se van
+            a sumar cuando cada uno tenga su cuenta.
           </p>
         </div>
       </aside>
