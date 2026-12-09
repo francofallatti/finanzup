@@ -16,7 +16,8 @@ const signed = (amount) => `${amount < 0 ? '−' : '+'}${formatARS(Math.abs(amou
 
 // The movements of the month, by day (groupByDay): the newest day first, each with what it
 // left. The tabs narrow the list to the expenses or the income. `categories` are all of them,
-// and `accounts` the ones a movement can name.
+// and `accounts` the ones a movement can name. One saved without its category or its account
+// (from before they had to be chosen, or left without by deleting them) carries an amber dot.
 export default function MovementsList({ movements, categories, accounts = [], onAdd, onEdit, onDelete }) {
   const [filter, setFilter] = useState('all')
   const [error, setError] = useState('')
@@ -73,6 +74,7 @@ export default function MovementsList({ movements, categories, accounts = [], on
               const category = categoryOf(movement)
               const account = accounts.find((candidate) => candidate.id === movement.accountId)
               const isIncome = movement.type === 'income'
+              const missing = [!category && 'la categoría', !account && 'la cuenta'].filter(Boolean).join(' y ')
               return (
                 <li key={movement.id} className="movements__item">
                   {category ? (
@@ -84,9 +86,12 @@ export default function MovementsList({ movements, categories, accounts = [], on
                     <span className="movements__description">{movement.description}</span>
                     <span className="muted">
                       {category ? categoryLabel(category, categories) : 'Sin categoría'}
-                      {account && ` · ${account.name}`}
+                      {` · ${account ? account.name : 'Sin cuenta'}`}
                     </span>
                   </div>
+                  {missing && (
+                    <span className="movements__missing" role="img" aria-label={`Falta ${missing}`} title={`Falta ${missing}: editalo para completarlo`} />
+                  )}
                   <strong className={isIncome ? 'up' : undefined}>
                     {signed(isIncome ? movement.amount : -movement.amount)}
                   </strong>

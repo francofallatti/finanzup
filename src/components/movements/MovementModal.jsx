@@ -11,8 +11,8 @@ const TYPES = [
 // Adds a movement, or edits `editing`. `onSubmit` gets the whole movement and throws with
 // the reason when it can't be saved. A new one starts as `initialType`, dated `today`.
 // `categories` are all of them: the form offers the ones of the movement's type.
-// `accounts` are the ones in pesos it can leave or go into (optional): a new movement starts
-// with the one the last movement was saved with.
+// `accounts` are the ones in pesos it can leave or go into: a new movement starts with the
+// one the last movement was saved with. Both the category and the account have to be chosen.
 const ACCOUNT_KEY = 'movement-account'
 const lastAccount = () => {
   try {
@@ -50,6 +50,7 @@ export default function MovementModal({
   // The categories are of one kind: changing the type leaves the movement without one.
   const changeType = (type) => setForm((prev) => (prev.type === type ? prev : { ...prev, type, categoryId: '' }))
   const isIncome = form.type === 'income'
+  const options = categoryTree(categoriesOfKind(categories, form.type))
 
   const submit = async (event) => {
     event.preventDefault()
@@ -58,6 +59,8 @@ export default function MovementModal({
     if (!form.date || form.date > today) return setError('La fecha no puede ser futura.')
     if (!(amount > 0)) return setError('El monto debe ser mayor a 0.')
     if (!description) return setError(isIncome ? 'Contá de dónde vino la plata.' : 'Contá en qué fue el gasto.')
+    if (!form.categoryId) return setError('Elegí una categoría.')
+    if (!form.accountId) return setError('Elegí una cuenta.')
 
     setError('')
     setSaving(true)
@@ -69,8 +72,8 @@ export default function MovementModal({
         // Cents at most.
         amount: Math.round(amount * 100) / 100,
         description,
-        ...(form.categoryId && { categoryId: form.categoryId }),
-        ...(form.accountId && { accountId: form.accountId }),
+        categoryId: form.categoryId,
+        accountId: form.accountId,
       })
       try {
         localStorage.setItem(ACCOUNT_KEY, form.accountId)
@@ -130,10 +133,10 @@ export default function MovementModal({
           </label>
 
           <label>
-            Categoría (opcional)
+            Categoría
             <select value={form.categoryId} onChange={update('categoryId')}>
-              <option value="">Sin categoría</option>
-              {categoryTree(categoriesOfKind(categories, form.type)).map((category) => (
+              <option value="">Elegí una categoría</option>
+              {options.map((category) => (
                 <option key={category.id} value={category.id}>
                   {category.parentId ? `↳ ${category.name}` : category.name}
                 </option>
@@ -141,18 +144,28 @@ export default function MovementModal({
             </select>
           </label>
 
-          {accounts.length > 0 && (
-            <label>
-              {isIncome ? 'Entra a la cuenta (opcional)' : 'Sale de la cuenta (opcional)'}
-              <select value={form.accountId} onChange={update('accountId')}>
-                <option value="">Ninguna: no mueve el saldo de una cuenta</option>
-                {accounts.map((account) => (
-                  <option key={account.id} value={account.id}>
-                    {account.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+          <label>
+            {isIncome ? 'Entra a la cuenta' : 'Sale de la cuenta'}
+            <select value={form.accountId} onChange={update('accountId')}>
+              <option value="">Elegí una cuenta</option>
+              {accounts.map((account) => (
+                <option key={account.id} value={account.id}>
+                  {account.name}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {/* Nothing to choose from: it is made in its own screen first. */}
+          {options.length === 0 && (
+            <p className="modal__hint">
+              No hay categorías de {isIncome ? 'ingresos' : 'gastos'}: creá una en <a href="/categories">Categorías</a>.
+            </p>
+          )}
+          {accounts.length === 0 && (
+            <p className="modal__hint">
+              No hay cuentas en pesos: creá una en <a href="/accounts">Cuentas</a>.
+            </p>
           )}
 
           {error && <p className="modal__error">{error}</p>}

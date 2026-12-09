@@ -8,9 +8,6 @@ Lo que es de toda la app está en `ROADMAP.md`.
 
 ### 1. Para que los números coincidan con el resumen
 
-- [ ] **Intereses del saldo financiado.** Lo que queda sin pagar de un resumen pasa al siguiente, pero los intereses hay que cargarlos a mano como un gasto. Falta estimarlos (con la tasa de la tarjeta) o un tipo de gasto propio para ellos.
-- [ ] **Cuotas con interés.** Hoy el total se divide en partes iguales: no hay forma de cargar un plan con recargo salvo poniendo el total ya financiado.
-- [ ] **Devoluciones y reintegros** (un gasto negativo, o una promoción que devuelve parte).
 - [ ] **"PERCEP.AFIP RG 4815 30%": no sumar.** Anotado tal cual; falta que el usuario explique el detalle.
 
 ### 2. Lo que quedó afuera de la imagen de referencia
@@ -19,7 +16,6 @@ Lo que es de toda la app está en `ROADMAP.md`.
 - [ ] **Límite de gasto mensual** (un presupuesto propio, distinto del límite de la tarjeta), con su anillo de avance.
 - [ ] **Análisis de gastos por categoría** (supermercado, servicios, otros). Necesita que cada gasto tenga categoría (ver `roadmap-categories.md`).
 - [ ] **Descargar un reporte** del gráfico de gastos.
-- Cupones: descartado.
 
 ### 3. Uso diario
 
@@ -34,6 +30,12 @@ Lo que es de toda la app está en `ROADMAP.md`.
 
 - [ ] **Recordar la vista del gráfico** (día, mes o año) y la tarjeta elegida entre visitas.
 - [ ] **Tests de los componentes.** Los cálculos (`utils/cards.js`), los validadores y la API tienen tests; los componentes no, igual que en el portfolio.
+
+### 5. No necesario ahora (a futuro)
+
+- [ ] **Intereses del saldo financiado.** Lo que queda sin pagar de un resumen pasa al siguiente, pero los intereses hay que cargarlos a mano como un gasto. Falta estimarlos (con la tasa de la tarjeta) o un tipo de gasto propio para ellos.
+- [ ] **Cuotas con interés.** Hoy el total se divide en partes iguales: no hay forma de cargar un plan con recargo salvo poniendo el total ya financiado.
+- [ ] **Devoluciones y reintegros** (un gasto negativo, o una promoción que devuelve parte).
 
 ## Hecho
 

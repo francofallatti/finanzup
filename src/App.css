@@ -2430,6 +2430,15 @@ tbody tr:hover {
   border-radius: 50%;
 }
 
+/* A movement saved without its category or its account. */
+.movements__missing {
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  background: var(--accent);
+  border-radius: 50%;
+}
+
 /* Accounts (/accounts) */
 
 .account-badge {

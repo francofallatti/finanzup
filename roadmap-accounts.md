@@ -17,6 +17,7 @@ Es la base del gestor de gastos (`roadmap-expenses.md`) y del presupuesto (`road
 - [ ] **Historia del total**: cómo fue cambiando, cuenta por cuenta.
 - [ ] **Objetivo por cuenta** (llegar a tanto en el fondo de emergencia), con su barra.
 - [ ] **Otras monedas** además de pesos y dólares.
+- [ ] **Detalle** pulir detalle de una cuenta.
 
 ## Hecho
 

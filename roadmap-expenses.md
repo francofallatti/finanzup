@@ -38,3 +38,4 @@ Va a ser el inicio de la app (ver `ROADMAP.md`): lo que entra y lo que sale todo
 - [x] **Categoría en cada movimiento**, opcional y del tipo del movimiento. Borrar una categoría en uso pregunta a dónde pasan sus movimientos, igual que con los gastos de las tarjetas.
 - [x] **Gastos por categoría** del mes, en una torta, y **gastos por día**, en barras.
 - [x] **Cuenta en cada movimiento** (`accountId`, opcional): el formulario pregunta de qué cuenta en pesos sale el gasto o a cuál entra el ingreso, arranca con la última usada, y la cuenta sube o baja con él. Las transferencias entre cuentas están en la pantalla de cuentas.
+- [x] **Categoría y cuenta obligatorias** al cargar o editar un movimiento. Los que ya estaban sin alguna de las dos se marcan con un punto ámbar en la lista.
