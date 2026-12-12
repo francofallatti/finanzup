@@ -9,7 +9,9 @@ import {
   categoryLabel,
   categoryTree,
   findParentError,
+  categoryMonth,
   isNameTaken,
+  monthByCategory,
   missingStarters,
   placeCategory,
 } from './categories.js'
@@ -134,5 +136,43 @@ describe('missingStarters', () => {
   it('brings one back when its name is only used by a subcategory', () => {
     const child = { ...second, id: 'k-child', parentId: first.id }
     expect(missingStarters([first, child], STARTER_CATEGORIES.slice(0, 2))).toEqual([second])
+  })
+})
+
+describe('what went through each category in a month', () => {
+  const food = { id: 'k1', name: 'Comida', color: '#4ade80', icon: 'utensils', kind: 'expense' }
+  const bakery = { ...food, id: 'k2', name: 'Panadería', parentId: 'k1' }
+  const pay = { ...food, id: 'k3', name: 'Sueldo', kind: 'income' }
+  const all = [food, bakery, pay]
+  const movements = [
+    { id: 'm1', date: '2026-11-03', type: 'expense', amount: 1000.1, description: 'Pan', categoryId: 'k2' },
+    { id: 'm2', date: '2026-11-30', type: 'expense', amount: 2000.2, description: 'Asado', categoryId: 'k1' },
+    { id: 'm3', date: '2026-11-10', type: 'expense', amount: 12.5, description: 'Café', categoryId: 'k1', currency: 'USD' },
+    { id: 'm4', date: '2026-11-05', type: 'income', amount: 900000, description: 'Sueldo', categoryId: 'k3' },
+    { id: 'm5', date: '2026-10-31', type: 'expense', amount: 500, description: 'Pan', categoryId: 'k2' },
+    { id: 'm6', date: '2026-11-07', type: 'expense', amount: 300, description: 'Kiosco' },
+  ]
+  const november = monthByCategory(new Map([['k1', 5000], ['', 700]]), movements, '2026-11')
+  const october = monthByCategory(new Map([['k1', 3500]]), movements, '2026-10')
+
+  it('adds the cards to the movements of that month, dollars apart', () => {
+    expect(november.get('k1')).toEqual({ pesos: 7000.2, usd: 12.5 })
+    expect(november.get('k2')).toEqual({ pesos: 1000.1, usd: 0 })
+    expect(november.get('k3')).toEqual({ pesos: 900000, usd: 0 })
+    expect(november.get('')).toEqual({ pesos: 1000, usd: 0 })
+    expect(october.get('k2')).toEqual({ pesos: 500, usd: 0 })
+  })
+
+  it('counts a main category with its subcategories, against the month before', () => {
+    const month = categoryMonth(food, all, november, october)
+    expect(month).toMatchObject({ pesos: 8000.3, usd: 12.5, previous: { pesos: 4000, usd: 0 } })
+    expect(month.change).toBeCloseTo(100.0075, 3)
+    expect(categoryMonth(bakery, all, november, october).change).toBeCloseTo(100.02, 5)
+  })
+
+  it('has nothing to compare with when the month before had none, and falls to -100 when this one has none', () => {
+    expect(categoryMonth(pay, all, november, october)).toEqual({ pesos: 900000, usd: 0, previous: { pesos: 0, usd: 0 }, change: null })
+    expect(categoryMonth(pay, all, october, november).change).toBe(-100)
+    expect(categoryMonth(pay, all, new Map(), new Map())).toEqual({ pesos: 0, usd: 0, previous: { pesos: 0, usd: 0 }, change: null })
   })
 })

@@ -417,3 +417,44 @@ export const missingStarters = (categories, starters) =>
       !categories.some((category) => category.id === starter.id) &&
       !isNameTaken(categories, { name: starter.name, kind: starter.kind, parentId: undefined }),
   )
+
+// What went through each category in `month` ('YYYY-MM'), by its id ('' for what has none):
+// `{ pesos, usd }`. `cardSpending` is what the cards took that month in pesos, by category
+// (monthSpending in utils/budget.js: the installments that fall due in it, the ones in
+// dollars at the rate of their statement). The movements of the expense manager count on
+// their day and in their currency: their dollars stay apart, nothing converts them.
+export function monthByCategory(cardSpending, movements, month) {
+  const cents = new Map()
+  const add = (id, currency, amount) => {
+    const entry = cents.get(id) ?? { pesos: 0, usd: 0 }
+    entry[currency] += Math.round(amount * 100)
+    cents.set(id, entry)
+  }
+  for (const [id, amount] of cardSpending) add(id, 'pesos', amount)
+  for (const movement of movements) {
+    if (movement.date.slice(0, 7) !== month) continue
+    add(movement.categoryId ?? '', movement.currency === 'USD' ? 'usd' : 'pesos', movement.amount)
+  }
+  return new Map([...cents].map(([id, { pesos, usd }]) => [id, { pesos: pesos / 100, usd: usd / 100 }]))
+}
+
+// How a category did in a month against the one before (`current` and `previous`, from
+// monthByCategory): `{ pesos, usd, previous: { pesos, usd }, change }`. A main category
+// counts its subcategories too. `change` is how much its pesos moved, in %; null when the
+// month before had none, since there is nothing to compare with.
+export function categoryMonth(category, categories, current, previous) {
+  const ids = [category.id, ...subcategoriesOf(categories, category.id).map((sub) => sub.id)]
+  const total = (byCategory) => {
+    const cents = ids.reduce(
+      (sum, id) => {
+        const { pesos = 0, usd = 0 } = byCategory.get(id) ?? {}
+        return { pesos: sum.pesos + Math.round(pesos * 100), usd: sum.usd + Math.round(usd * 100) }
+      },
+      { pesos: 0, usd: 0 },
+    )
+    return { pesos: cents.pesos / 100, usd: cents.usd / 100 }
+  }
+  const now = total(current)
+  const before = total(previous)
+  return { ...now, previous: before, change: before.pesos > 0 ? ((now.pesos - before.pesos) / before.pesos) * 100 : null }
+}

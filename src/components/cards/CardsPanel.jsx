@@ -345,7 +345,11 @@ export default function CardsPanel({
                         className="order__delete"
                         ariaLabel={`Quitar ${card.name}`}
                         confirmLabel={
-                          card.expenseCount ? `¿Quitar con sus ${card.expenseCount} gastos?` : '¿Quitar?'
+                          card.expenseCount > 1
+                            ? `¿Quitar con sus ${card.expenseCount} gastos?`
+                            : card.expenseCount
+                              ? '¿Quitar con su gasto?'
+                              : '¿Quitar?'
                         }
                         onConfirm={() => remove(card)}
                       >

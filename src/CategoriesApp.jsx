@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { ChevronDown, ChevronRight, GripHorizontal, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, GripHorizontal, Pencil, Plus, Trash2 } from 'lucide-react'
 import AppMenu, { MenuButton, useAppMenu } from './components/AppMenu.jsx'
 import BackupModal from './components/BackupModal.jsx'
 import ConfirmButton from './components/ConfirmButton.jsx'
@@ -7,22 +7,69 @@ import CategoryIcon from './components/categories/CategoryIcon.jsx'
 import CategoryModal from './components/categories/CategoryModal.jsx'
 import DeleteCategoryModal from './components/categories/DeleteCategoryModal.jsx'
 import { deleteItems, reorderItems, restoreBackup, saveItem, updateItem } from './services/dataStore.js'
+import { useCardDollars } from './hooks/useCardDollars.js'
+import { monthSpending } from './utils/budget.js'
+import { addMonths, monthOf } from './utils/cards.js'
+import { formatMonth, formatPesosAndDollars } from './utils/format.js'
+import { localDay } from './utils/validation.js'
 import {
   CATEGORY_KINDS,
   KIND_LABELS,
   categoriesOfKind,
+  categoryMonth,
   categoryTree,
+  monthByCategory,
   placeCategory,
   subcategoriesOf,
 } from './utils/categories.js'
 
+const monthLabel = (month) => formatMonth(new Date(`${month}-15T12:00`))
+const hasAmounts = ({ pesos, usd }) => pesos > 0 || usd > 0
+
+// "+12%" or "−5%"; from 1000% on, without decimals worth reading, just "+999%".
+const formatChange = (change) => `${change > 0 ? '+' : change < 0 ? '−' : ''}${Math.min(Math.abs(change), 999).toFixed(0)}%`
+
+// What a category (or a whole list) took in the month, with how it moved against the one
+// before. `spent` is `{ pesos, usd, previous, change }`. More is bad news for an expense and
+// good news for an income, and the color says so.
+function MonthAmount({ spent, kind, previousLabel }) {
+  if (!hasAmounts(spent) && !hasAmounts(spent.previous)) return null
+  const before = `${previousLabel}: ${formatPesosAndDollars(spent.previous.pesos, spent.previous.usd)}`
+  const rose = spent.change > 0
+  const tone = spent.change === null || spent.change === 0 ? 'muted' : rose === (kind === 'income') ? 'up' : 'down'
+  return (
+    <span className="categories__spent" title={before}>
+      {formatPesosAndDollars(spent.pesos, spent.usd)}
+      {spent.change !== null && <span className={tone}>{formatChange(spent.change)}</span>}
+      {spent.change === null && hasAmounts(spent) && <span className="muted">nuevo</span>}
+    </span>
+  )
+}
+
 // The categories screen (/categories): the categories of the whole app, apart into the ones
 // for expenses and the ones for income. It keeps its own document (categories.json); the
-// expenses of the cards and the movements of the expense manager (`initial.expenses`, both
-// together) are only here to know which categories are in use.
+// expenses of the cards and the movements of the expense manager are only read: to know
+// which categories are in use, and how much went through each one in the month on screen.
 export default function CategoriesApp({ initial }) {
   const [categories, setCategories] = useState(initial.categories)
-  const [expenses, setExpenses] = useState(initial.expenses)
+  const [cardExpenses, setCardExpenses] = useState(initial.cardExpenses)
+  const [movements, setMovements] = useState(initial.movements)
+  // Everything filed under a category, both together.
+  const expenses = useMemo(() => [...cardExpenses, ...movements], [cardExpenses, movements])
+  const { cards } = initial
+  const today = localDay()
+  // The month whose totals are shown, as 'YYYY-MM'.
+  const [month, setMonth] = useState(() => monthOf(today))
+  const { withDollars, dollarKinds, dollars } = useCardDollars(cards, cardExpenses)
+  // What went through each category in the month on screen and in the one before.
+  const [current, previous] = useMemo(
+    () =>
+      [month, addMonths(month, -1)].map((each) =>
+        monthByCategory(monthSpending(cardExpenses, cards, each, today, dollars), movements, each),
+      ),
+    [month, cardExpenses, cards, movements, today, dollars],
+  )
+  const missingRate = withDollars && dollarKinds.some((kind) => !dollars[kind])
   // How many expenses each category has, by its id.
   const usage = useMemo(() => {
     const counts = new Map()
@@ -122,14 +169,15 @@ export default function CategoriesApp({ initial }) {
   const removeUsed = async (moveTo) => {
     const { id } = removing
     await deleteItems('/api/categories', [id], { moveTo })
-    setExpenses((prev) =>
-      prev.map((expense) => {
+    const move = (list) =>
+      list.map((expense) => {
         if (expense.categoryId !== id) return expense
         const moved = { ...expense, categoryId: moveTo }
         if (!moveTo) delete moved.categoryId
         return moved
-      }),
-    )
+      })
+    setCardExpenses(move)
+    setMovements(move)
     setCategories((prev) => prev.filter((category) => category.id !== id))
     setRemoving(null)
   }
@@ -156,6 +204,16 @@ export default function CategoriesApp({ initial }) {
             {categoriesOfKind(categories, 'expense').length} de gastos y {categoriesOfKind(categories, 'income').length}{' '}
             de ingresos
           </span>
+          <div className="budget-month categories__month">
+            <button type="button" className="icon-button" aria-label="Mes anterior" onClick={() => setMonth(addMonths(month, -1))}>
+              <ChevronLeft size={18} />
+            </button>
+            <span className="label">Montos de {monthLabel(month)}</span>
+            <button type="button" className="icon-button" aria-label="Mes siguiente" onClick={() => setMonth(addMonths(month, 1))}>
+              <ChevronRight size={18} />
+            </button>
+          </div>
+          {missingRate && <span className="label down">Sin cotización del dólar: los gastos en US$ de las tarjetas no cuentan</span>}
         </div>
         <button type="button" className="ghost-button categories__backup" onClick={() => setBackupOpen(true)}>
           Backup
@@ -173,10 +231,23 @@ export default function CategoriesApp({ initial }) {
             (category) =>
               isSorting || !ofKind.some((parent) => parent.id === category.parentId) || expanded.has(category.parentId),
           )
+          // The whole list in the month: every main category with its subcategories.
+          const months = ofKind.filter((category) => !category.parentId).map((category) => categoryMonth(category, ofKind, current, previous))
+          const sum = (pick) => Math.round(months.reduce((all, each) => all + pick(each) * 100, 0)) / 100
+          const before = { pesos: sum((each) => each.previous.pesos), usd: sum((each) => each.previous.usd) }
+          const whole = {
+            pesos: sum((each) => each.pesos),
+            usd: sum((each) => each.usd),
+            previous: before,
+            change: before.pesos > 0 ? ((sum((each) => each.pesos) - before.pesos) / before.pesos) * 100 : null,
+          }
+          const previousLabel = `En ${monthLabel(addMonths(month, -1))}`
           return (
             <div key={kind} className="categories__group">
               <div className="assets__toolbar">
-                <h3>{KIND_LABELS[kind]}</h3>
+                <h3>
+                  {KIND_LABELS[kind]} <MonthAmount spent={whole} kind={kind} previousLabel={previousLabel} />
+                </h3>
                 <div className="assets__actions">
                   {ofKind.length > 1 && (
                     <button
@@ -244,6 +315,13 @@ export default function CategoriesApp({ initial }) {
                             {subcategories.length} {subcategories.length === 1 ? 'subcategoría' : 'subcategorías'}
                             {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                           </button>
+                        )}
+                        {!isSorting && (
+                          <MonthAmount
+                            spent={categoryMonth(category, ofKind, current, previous)}
+                            kind={kind}
+                            previousLabel={previousLabel}
+                          />
                         )}
                         {count > 0 && (
                           <span

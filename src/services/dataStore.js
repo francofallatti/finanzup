@@ -117,13 +117,14 @@ export const restoreStarterCategories = () => request('/api/categories/starter',
 
 export const saveSettings = (settings) => request('/api/settings', 'PUT', settings)
 
-// What the categories page starts with: its one document, and what is filed under them
-// (`expenses`: the expenses of the cards and the movements of the expense manager).
+// What the categories page starts with: its one document, and what is filed under them:
+// the expenses of the cards (with the cards, which say when each installment is paid) and
+// the movements of the expense manager.
 export async function loadCategoryData() {
-  const [categories, cardExpenses, movements] = await Promise.all(
-    ['/api/categories', '/api/card-expenses', '/api/movements'].map(read),
+  const [categories, cardExpenses, movements, cards] = await Promise.all(
+    ['/api/categories', '/api/card-expenses', '/api/movements', '/api/cards'].map(read),
   )
-  return { categories, expenses: [...cardExpenses, ...movements] }
+  return { categories, cardExpenses, movements, cards }
 }
 
 // What the settings screen starts with: everything that goes in a backup, by its kind, and

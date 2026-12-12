@@ -6,10 +6,6 @@ Las categorías son de toda la app: las usa el gestor de gastos (`roadmap-expens
 
 ## Pendiente
 
-### 2. Usarlas en el resto de la app
-
-- [ ] **Cuánto se gastó por categoría**: en esta pantalla, el total del mes de cada una y su variación contra el mes anterior.
-
 ### 3. Más adelante
 
 - [ ] **Reglas para categorizar solo**: si la descripción dice "YPF", va a Transporte. Sirve sobre todo al importar un resumen.
@@ -34,6 +30,7 @@ Las categorías son de toda la app: las usa el gestor de gastos (`roadmap-expens
 ### 2. Usarlas en el resto de la app
 
 - [x] **Categoría en los movimientos del gestor de gastos** (`categoryId` en `movements.json`), del tipo del movimiento. Borrar una categoría en uso también mueve sus movimientos.
+- [x] **Cuánto se gastó por categoría**: cada fila muestra lo del mes y su variación contra el mes anterior, y cada lista, su total. Suma las cuotas de las tarjetas que vencen ese mes y los movimientos del gestor de gastos; las flechas del encabezado cambian el mes.
 
 ### 3. Más adelante
 

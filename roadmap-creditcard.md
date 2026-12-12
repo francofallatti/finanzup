@@ -24,10 +24,6 @@ Lo que es de toda la app está en `ROADMAP.md`.
 - [ ] **Pagar los dólares de un resumen desde una cuenta en dólares.** Hoy el pago sale entero de una cuenta en pesos, con los dólares a su cotización.
 - [ ] **Aviso al pasar el límite** al cargar un gasto. Hoy se puede cargar igual y la barra queda en rojo.
 
-### 4. Calidad técnica
-
-- [ ] **Tests de los componentes que faltan**: `CardsPanel`, `CardModal`, `PaymentModal` y `StatementsModal`.
-
 ### 5. No necesario ahora (a futuro)
 
 - [ ] **Intereses del saldo financiado.** Lo que queda sin pagar de un resumen pasa al siguiente, pero los intereses hay que cargarlos a mano como un gasto. Falta estimarlos (con la tasa de la tarjeta) o un tipo de gasto propio para ellos.
@@ -66,4 +62,4 @@ Lo que es de toda la app está en `ROADMAP.md`.
 
 ### 4. Calidad técnica
 
-- [x] **Tests de componentes**, con Testing Library sobre jsdom: el formulario de un gasto, la tabla, el aviso al borrar uno que se repite, el selector del gráfico y el botón de dos clics. Faltan los de las tarjetas y los pagos (arriba).
+- [x] **Tests de componentes**, con Testing Library sobre jsdom: todos los de la pantalla (las tarjetas y su límite, el formulario de una tarjeta con sus resúmenes, el de un gasto, la tabla, el pago de un resumen, los resúmenes cerrados, el aviso al borrar un gasto que se repite, el selector del gráfico) y el botón de dos clics.

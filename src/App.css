@@ -2827,3 +2827,27 @@ a.ghost-button {
   color: var(--down);
   border-color: var(--down);
 }
+
+/* What a category took in the month, with how it moved against the one before. */
+.categories__spent {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.categories__spent span {
+  font-size: 12px;
+}
+
+h3 .categories__spent {
+  margin-left: 8px;
+  color: var(--muted);
+}
+
+.categories__month {
+  margin-top: 6px;
+}
