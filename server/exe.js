@@ -7,7 +7,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
-import { parseBackupCsv } from '../src/utils/backup.js'
+import { parseAnyBackupCsv } from '../src/utils/backup.js'
 import { describeBackup, restoreData } from '../scripts/restoreData.js'
 import { APP_NAME } from '../src/screens.js'
 import { APP_ID } from './api.js'
@@ -44,7 +44,7 @@ const runningCopy = async (url) => {
 }
 
 function restoreFrom(file) {
-  const backup = parseBackupCsv(fs.readFileSync(file, 'utf8'))
+  const backup = parseAnyBackupCsv(fs.readFileSync(file, 'utf8'))
   const keptIn = restoreData(backup, { dataDir, safetyDir })
   console.log(`Restaurado: ${describeBackup(backup)}.`)
   console.log(`Los archivos anteriores quedaron en ${keptIn}\n`)

@@ -8,7 +8,7 @@ Depende de las categorías (`roadmap-categories.md`) y, por ahora, solo mira los
 
 ### 1. Primera versión
 
-- [ ] **Sumarlo al backup.** Hoy `budget.json` no entra en ninguno.
+- [ ] **Un botón "Backup" en la pantalla**, como las demás. Hoy el del presupuesto se maneja solo desde la configuración.
 - [ ] **Quitar una categoría la saca de su parte.** Hoy queda su id guardado en la parte (no se muestra ni cuenta, y se limpia al editar la parte).
 - [ ] **El dólar en el menú lateral** ("Conexiones"), como en la pantalla de tarjetas.
 
@@ -35,3 +35,4 @@ Depende de las categorías (`roadmap-categories.md`) y, por ahora, solo mira los
 - [x] **Los cálculos** (`utils/budget.js`, con tests): lo gastado en un mes por categoría (las cuotas de las tarjetas que vencen ese mes) y cómo queda cada parte.
 - [x] **La pantalla**: el ingreso del mes, las partes con su barra (gastado, presupuesto, lo que queda o por cuánto se pasó) y sus categorías, "Sin asignar" para lo que no entra en ninguna, y las flechas para mirar otros meses.
 - [x] **Partes por monto fijo o por % del ingreso**, con agregar, editar y quitar. Una categoría va en una sola parte; una subcategoría va con su categoría, salvo que se la ponga en otra.
+- [x] **Sumarlo al backup.** Tiene el suyo (`budget-backup-….csv`, desde la configuración) y va en el de toda la app.

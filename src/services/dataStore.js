@@ -1,4 +1,6 @@
 // Talks to the local API (server/api.js), which runs inside the dev server or the executable.
+import { budgetToBackup } from '../utils/backup.js'
+
 const NO_SERVER = 'No se pudo completar la operación. ¿Está corriendo la app (el ejecutable o `npm run dev`)?'
 
 async function request(route, method, body) {
@@ -92,7 +94,8 @@ export const reorderItems = (route, ids) => request(route, 'PUT', { ids })
 export const updateItem = (route, id, changes) => request(route, 'PATCH', { id, changes })
 
 // Replaces the data of one kind with a backup of it: `{ assets, transactions }`,
-// `{ cards, expenses }`, `{ categories }` or `{ accounts, transfers }`.
+// `{ cards, expenses }`, `{ categories }`, `{ accounts, transfers }`, `{ movements }` or
+// `{ budget, groups }`; or all of them with the one of the whole app, `{ full }`.
 export const restoreBackup = (backup) => request('/api/backup', 'PUT', backup)
 
 export const saveSettings = (settings) => request('/api/settings', 'PUT', settings)
@@ -104,4 +107,29 @@ export async function loadCategoryData() {
     ['/api/categories', '/api/card-expenses', '/api/movements'].map(read),
   )
   return { categories, expenses: [...cardExpenses, ...movements] }
+}
+
+// What the settings screen starts with: everything that goes in a backup, by its kind.
+export async function loadSettingsData() {
+  const [assets, transactions, cards, expenses, categories, accounts, transfers, movements, budget] = await Promise.all(
+    [
+      '/api/assets',
+      '/api/transactions',
+      '/api/cards',
+      '/api/card-expenses',
+      '/api/categories',
+      '/api/accounts',
+      '/api/transfers',
+      '/api/movements',
+      '/api/budget',
+    ].map(read),
+  )
+  return {
+    portfolio: { assets, transactions },
+    cards: { cards, expenses },
+    categories: { categories },
+    accounts: { accounts, transfers },
+    movements: { movements },
+    budget: budgetToBackup(budget),
+  }
 }

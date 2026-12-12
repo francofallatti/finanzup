@@ -396,7 +396,8 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
     // (`{ assets, transactions }`), the credit cards and their expenses with one of the
     // cards (`{ cards, expenses }`), the categories with one of theirs (`{ categories }`) or
     // the accounts and their transfers with one of theirs (`{ accounts, transfers }`) or the
-    // movements of the expense manager with one of theirs (`{ movements }`),
+    // movements of the expense manager with one of theirs (`{ movements }`) or the budget
+    // with its own (`{ budget, groups }`), or all of them with the one of the whole app (`{ full }`),
     // after keeping the files it replaces in `safetyDir`.
     if (route === '/api/backup' && method === 'PUT') {
       restoreData(await readBody(req), { dataDir, safetyDir })

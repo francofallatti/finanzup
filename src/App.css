@@ -2283,26 +2283,58 @@ tbody tr:hover {
   font-size: 12px;
 }
 
-/* A screen that is in the menu but not built yet (ComingSoonApp). */
+/* Settings (/settings) */
 
-.coming-soon {
+.settings {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 96px 20px;
+  gap: 24px;
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.settings__row {
+  flex-wrap: wrap;
+}
+
+.settings__icon {
+  flex-shrink: 0;
   color: var(--muted);
-  text-align: center;
 }
 
-.coming-soon h1 {
-  margin: 8px 0 0;
-  font-size: 20px;
-  color: var(--text);
+.settings__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 180px;
 }
 
-.coming-soon p {
-  margin: 0;
+.settings__main span {
+  font-size: 13px;
+}
+
+.settings__status.is-fresh {
+  color: var(--up);
+}
+
+.settings__status.is-stale {
+  color: var(--accent);
+}
+
+.settings__actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+}
+
+.settings__restore-all,
+.settings__actions .ghost-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  font-size: 13px;
 }
 
 /* Expense manager (/expenses) */

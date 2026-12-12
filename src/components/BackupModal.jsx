@@ -2,106 +2,18 @@ import { useRef, useState } from 'react'
 import { Download, Upload, X } from 'lucide-react'
 import ConfirmButton from './ConfirmButton.jsx'
 import { useCloseOnEscape } from '../hooks/useCloseOnEscape.js'
-import {
-  backupFileName,
-  backupKind,
-  findBackupError,
-  parseBackupCsv,
-  summarizeRestore,
-  toBackupCsv,
-} from '../utils/backup.js'
-
-function download(name, text) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = name
-  link.click()
-  URL.revokeObjectURL(url)
-}
-
-const plural = (count, [one, many]) => `${count} ${count === 1 ? one : many}`
-
-// "2 nuevas, 1 distinta y 3 que no están en el backup", or null when nothing changes.
-function describeChanges({ added, changed, removed }, { fresh, different }) {
-  const parts = [
-    added && plural(added, fresh),
-    changed && plural(changed, different),
-    removed && `${removed} que no ${removed === 1 ? 'está' : 'están'} en el backup`,
-  ].filter(Boolean)
-  if (!parts.length) return null
-  return listed(parts)
-}
-
-// "a, b y c"
-const listed = (parts) => (parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} y ${parts.at(-1)}`)
-
-const FEMININE = { fresh: ['nueva', 'nuevas'], different: ['distinta', 'distintas'] }
-const MASCULINE = { fresh: ['nuevo', 'nuevos'], different: ['distinto', 'distintos'] }
-
-// What changes between the backups of the portfolio, the credit cards, the categories and the accounts:
-// the lists each one holds (`key` in the backup) and how the texts name them. `lost` is the
-// list whose items missing from the backup get a warning, and `foreign` what is said when
-// its file is chosen on another screen.
-const KINDS = {
-  portfolio: {
-    title: 'Backup del portfolio',
-    lists: [
-      { key: 'transactions', name: ['transacción', 'transacciones'], label: 'Transacciones', words: FEMININE },
-      { key: 'assets', name: ['activo', 'activos'], label: 'Activos', words: MASCULINE },
-    ],
-    lost: 'transactions',
-    holds: 'del catálogo: todo lo necesario para reconstruir el portfolio',
-    replaces: 'las transacciones y el catálogo',
-    foreign: 'Es un backup del portfolio: se restaura desde la pantalla del portfolio.',
-  },
-  cards: {
-    title: 'Backup de las tarjetas',
-    lists: [
-      { key: 'cards', name: ['tarjeta', 'tarjetas'], label: 'Tarjetas', words: FEMININE },
-      { key: 'expenses', name: ['gasto', 'gastos'], label: 'Gastos', words: MASCULINE },
-    ],
-    lost: 'expenses',
-    holds: 'todo lo necesario para reconstruir las tarjetas',
-    replaces: 'las tarjetas y sus gastos',
-    foreign: 'Es un backup de las tarjetas: se restaura desde la pantalla de tarjetas.',
-  },
-  categories: {
-    title: 'Backup de las categorías',
-    lists: [{ key: 'categories', name: ['categoría', 'categorías'], label: 'Categorías', words: FEMININE }],
-    lost: 'categories',
-    holds: 'las de gastos y las de ingresos',
-    replaces: 'las categorías',
-    foreign: 'Es un backup de las categorías: se restaura desde la pantalla de categorías.',
-  },
-  accounts: {
-    title: 'Backup de las cuentas',
-    lists: [
-      { key: 'accounts', name: ['cuenta', 'cuentas'], label: 'Cuentas', words: FEMININE },
-      { key: 'transfers', name: ['transferencia', 'transferencias'], label: 'Transferencias', words: FEMININE },
-    ],
-    lost: 'accounts',
-    holds: 'todo lo necesario para reconstruir los saldos',
-    replaces: 'las cuentas y sus transferencias',
-    foreign: 'Es un backup de las cuentas: se restaura desde la pantalla de cuentas.',
-  },
-  movements: {
-    title: 'Backup del gestor de gastos',
-    lists: [{ key: 'movements', name: ['movimiento', 'movimientos'], label: 'Movimientos', words: MASCULINE }],
-    lost: 'movements',
-    holds: 'los gastos y los ingresos de todos los meses',
-    replaces: 'los movimientos',
-    foreign: 'Es un backup del gestor de gastos: se restaura desde la pantalla del gestor de gastos.',
-  },
-}
+import { BACKUP_TEXTS, backupChanges, backupCounts, plural } from './backupTexts.js'
+import { downloadBackup } from '../services/backupLog.js'
+import { backupKind, findBackupError, parseBackupCsv, summarizeRestore } from '../utils/backup.js'
 
 // Exports the data of a screen to a CSV and restores it from one: the catalog and the
 // transactions on the portfolio (`assets`, `transactions`), the credit cards and their
 // expenses on the cards screen (`cards`, `expenses`) and the categories on theirs
 // (`categories`, which also passes the `expenses` that use them, only to warn about the
 // ones a restore leaves without a category) and the accounts and their transfers on theirs
-// (`accounts`, `transfers`), and the movements on the expense manager (`movements`). Each
-// screen has its own backup.
+// (`accounts`, `transfers`), the movements on the expense manager (`movements`) and the
+// budget, as its backup holds it (`budget`, `groups`). Each
+// screen has its own backup, and the settings screen opens the one of any of them.
 export default function BackupModal({
   assets,
   transactions,
@@ -111,10 +23,14 @@ export default function BackupModal({
   accounts,
   transfers,
   movements,
+  budget,
+  groups,
   onRestore,
   onClose,
 }) {
-  const current = movements
+  const current = groups
+    ? { budget, groups }
+    : movements
     ? { movements }
     : cards
       ? { cards, expenses }
@@ -124,7 +40,7 @@ export default function BackupModal({
           ? { accounts, transfers }
           : { assets, transactions }
   const kind = backupKind(current)
-  const { title, lists, lost, holds, replaces } = KINDS[kind]
+  const { title, lists, lost, holds, replaces } = BACKUP_TEXTS[kind]
   // The file chosen to restore: `{ name, backup, summary }`.
   const [chosen, setChosen] = useState(null)
   const [error, setError] = useState('')
@@ -137,8 +53,7 @@ export default function BackupModal({
   const exportBackup = () => {
     setNotice('')
     try {
-      const name = backupFileName(new Date(), kind)
-      download(name, toBackupCsv(current))
+      const name = downloadBackup(current)
       setError('')
       setNotice(`Se descargó ${name}. Guardalo fuera de esta compu (por ejemplo en Drive).`)
     } catch (exportError) {
@@ -156,7 +71,7 @@ export default function BackupModal({
     setNotice('')
     try {
       const backup = parseBackupCsv(await file.text())
-      if (backupKind(backup) !== kind) throw new Error(KINDS[backupKind(backup)].foreign)
+      if (backupKind(backup) !== kind) throw new Error(BACKUP_TEXTS[backupKind(backup)].foreign)
       const backupError = findBackupError(backup)
       if (backupError) throw new Error(`No se puede restaurar: ${backupError}.`)
       setChosen({ name: file.name, backup, summary: summarizeRestore(current, backup) })
@@ -180,12 +95,7 @@ export default function BackupModal({
     }
   }
 
-  const count = (source, { key, name }) => plural(source[key].total ?? source[key].length, name)
-  const changes = chosen
-    ? lists
-        .map((list) => ({ label: list.label, text: describeChanges(chosen.summary[list.key], list.words) }))
-        .filter(({ text }) => text)
-    : []
+  const changes = chosen ? backupChanges(kind, chosen.summary) : []
   const lostList = lists.find((list) => list.key === lost)
   const lostCount = chosen?.summary[lost].removed ?? 0
   // Expenses filed under a category the backup doesn't bring.
@@ -196,7 +106,7 @@ export default function BackupModal({
             categoryId !== undefined && !chosen.backup.categories.some((category) => category.id === categoryId),
         ).length
       : 0
-  const counts = (source) => listed(lists.map((list) => count(source, list)))
+  const counts = (source) => backupCounts(kind, source)
 
   return (
     <div

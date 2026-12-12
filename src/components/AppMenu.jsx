@@ -3,7 +3,7 @@ import { ChartPie, ChartSpline, CreditCard, Landmark, PanelLeft, Settings, Tags,
 import { APP_NAME, SCREENS } from '../screens.js'
 
 // The icon of each screen (SCREENS, in screens.js) in the menu.
-const ICONS = {
+export const SCREEN_ICONS = {
   '/': ChartPie,
   '/credit-card': CreditCard,
   '/accounts': Landmark,
@@ -142,7 +142,7 @@ export default function AppMenu({ menu, current, connections = [] }) {
 
         <nav className="app-menu__nav" aria-label="Pantallas">
           {SCREENS.map(({ path, label }) => {
-            const Icon = ICONS[path]
+            const Icon = SCREEN_ICONS[path]
             return (
               <a
                 key={path}

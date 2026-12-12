@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import {
+  BACKUP_KINDS,
   backupFileName,
+  backupFingerprint,
   backupKind,
+  backupToBudget,
+  budgetToBackup,
   findBackupError,
+  parseAnyBackupCsv,
   parseBackupCsv,
+  parseFullBackupCsv,
+  summarizeFullRestore,
   summarizeRestore,
   toBackupCsv,
+  toFullBackupCsv,
 } from './backup.js'
 
 const TODAY = '2026-11-12'
@@ -414,5 +422,105 @@ describe('summarizeRestore', () => {
 describe('backupFileName', () => {
   it('carries the local day', () => {
     expect(backupFileName(new Date(2026, 10, 5, 23, 59))).toBe('portfolio-backup-2026-11-05.csv')
+  })
+})
+
+describe('backupFingerprint', () => {
+  const movement = { id: 'mov-1', date: '2026-11-03', type: 'expense', amount: 1200, description: 'Verdulería' }
+
+  it('is the same for the same data and changes with it', () => {
+    const mark = backupFingerprint({ movements: [movement] })
+    expect(mark).toMatch(/^[0-9a-f]{8}$/)
+    expect(backupFingerprint({ movements: [{ ...movement }] })).toBe(mark)
+    expect(backupFingerprint({ movements: [{ ...movement, amount: 1300 }] })).not.toBe(mark)
+    expect(backupFingerprint({ movements: [] })).not.toBe(mark)
+  })
+
+  it('lists the six kinds', () => {
+    expect(BACKUP_KINDS).toEqual(['portfolio', 'cards', 'categories', 'accounts', 'movements', 'budget'])
+  })
+})
+
+describe('the backup of the budget', () => {
+  const budget = {
+    income: 900000,
+    groups: [
+      { id: 'g1', name: 'Gastos fijos', color: '#60a5fa', percent: 50, categoryIds: ['cat-a', 'cat-b'] },
+      { id: 'g2', name: 'Ocio, salidas', color: '#f472b6', amount: 120000, categoryIds: [] },
+    ],
+  }
+  const backup = budgetToBackup(budget)
+
+  it('goes to its file and comes back the same', () => {
+    expect(backupKind(backup)).toBe('budget')
+    expect(backupFileName(new Date(2026, 10, 5), 'budget')).toBe('budget-backup-2026-11-05.csv')
+    const restored = parseBackupCsv(toBackupCsv(backup))
+    expect(restored).toEqual(backup)
+    expect(backupToBudget(restored)).toEqual(budget)
+    expect(findBackupError(restored)).toBeNull()
+  })
+
+  it('is rejected without its income or with a part that is not valid', () => {
+    expect(findBackupError({ budget: [], groups: [] })).toMatch(/ingreso/)
+    expect(findBackupError({ budget: [{ income: -1 }], groups: [] })).toMatch(/inválidos/)
+    expect(findBackupError({ ...backup, groups: [{ ...budget.groups[0], amount: 10 }] })).toMatch(/inválidos/)
+  })
+
+  it('tells a change of the income from a change of a part', () => {
+    const changed = { budget: [{ income: 950000 }], groups: [budget.groups[0]] }
+    expect(summarizeRestore(backup, changed)).toEqual({
+      budget: { total: 1, added: 0, changed: 1, removed: 0 },
+      groups: { total: 1, added: 0, changed: 0, removed: 1 },
+    })
+  })
+})
+
+describe('the backup of the whole app', () => {
+  const card = { id: 'c1', name: 'Visa', limit: 1000, color: '#60a5fa' }
+  const expense = { id: 'e1', cardId: 'c1', date: '2026-01-06', description: 'backup,end', amount: 300, installments: 3 }
+  const backups = {
+    portfolio: { assets: [{ symbol: 'USDT', name: 'Tether', type: 'crypto', color: '#26a17b', price: 1 }], transactions: [] },
+    cards: { cards: [card], expenses: [expense] },
+    categories: { categories: [] },
+    accounts: { accounts: [], transfers: [] },
+    movements: { movements: [] },
+    budget: budgetToBackup({ income: 1000, groups: [] }),
+  }
+  const csv = toFullBackupCsv(backups)
+
+  it('holds every kind in one file and comes back the same', () => {
+    expect(backupFileName(new Date(2026, 10, 5), 'full')).toBe('finanzup-backup-2026-11-05.csv')
+    expect(parseFullBackupCsv(csv)).toEqual({ full: backups })
+    expect(parseAnyBackupCsv(csv)).toEqual({ full: backups })
+    expect(parseAnyBackupCsv(toBackupCsv(backups.cards))).toEqual(backups.cards)
+    expect(findBackupError({ full: backups })).toBeNull()
+  })
+
+  it('is not read as the backup of one screen', () => {
+    expect(() => parseBackupCsv(csv)).toThrow(/toda la app/)
+  })
+
+  it('is rejected when it was cut short', () => {
+    expect(() => parseFullBackupCsv(csv.slice(0, csv.lastIndexOf('backup,end')))).toThrow(/incompleto/)
+    expect(() => parseFullBackupCsv(csv.slice(0, csv.indexOf('backup,cards') + 40))).toThrow()
+  })
+
+  it('leaves out a part of a kind it does not know, and restores the rest', () => {
+    const newer = csv.replace('backup,end,6', 'backup,later\r\nrecord,id\r\nend,0\r\nbackup,end,7')
+    expect(parseFullBackupCsv(newer)).toEqual({ full: backups })
+  })
+
+  it('is rejected when one of its parts is', () => {
+    expect(findBackupError({ full: {} })).toMatch(/no tiene datos/)
+    expect(findBackupError({ full: { cards: { cards: [], expenses: [expense] } } })).toMatch(/tarjeta/)
+    expect(findBackupError({ full: { cards: backups.categories } })).toMatch(/no trae sus datos/)
+    expect(findBackupError({ full: { cards: { ...backups.cards, categories: [] } } })).toMatch(/no trae sus datos/)
+  })
+
+  it('says what restoring it changes, kind by kind', () => {
+    const current = { ...backups, cards: { cards: [], expenses: [] } }
+    const summary = summarizeFullRestore(current, { full: { cards: backups.cards, movements: backups.movements } })
+    expect(Object.keys(summary)).toEqual(['cards', 'movements'])
+    expect(summary.cards.cards).toEqual({ total: 1, added: 1, changed: 0, removed: 0 })
   })
 })

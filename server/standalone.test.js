@@ -424,6 +424,31 @@ describe('standalone server', () => {
     expect(fs.existsSync(path.join(root, 'backups', keptIn, 'categories.json'))).toBe(true)
   })
 
+  it('restores a backup of the budget, and one of the whole app in one go', async () => {
+    const group = { id: 'g1', name: 'Ocio', color: '#60a5fa', percent: 30, categoryIds: [] }
+    const card = { id: 'c1', name: 'Visa', limit: 1000, color: '#60a5fa' }
+
+    expect((await send('/api/backup', 'PUT', { budget: [], groups: [group] })).status).toBe(400)
+    expect((await send('/api/backup', 'PUT', { budget: [{ income: 500 }], groups: [group] })).status).toBe(200)
+    expect(await get('/api/budget')).toEqual({ income: 500, groups: [group] })
+
+    const full = {
+      cards: { cards: [card], expenses: [] },
+      budget: { budget: [{ income: 800 }], groups: [] },
+    }
+    // One part that can't be restored and nothing is written.
+    const broken = { ...full, movements: { movements: [{ id: 'm1' }] } }
+    expect((await send('/api/backup', 'PUT', { full: broken })).status).toBe(400)
+    expect(await get('/api/cards')).toEqual([])
+
+    expect((await send('/api/backup', 'PUT', { full })).status).toBe(200)
+    expect(await get('/api/cards')).toEqual([card])
+    expect(await get('/api/budget')).toEqual({ income: 800, groups: [] })
+    expect(await get('/api/categories')).toEqual(STARTER_CATEGORIES)
+    const kept = fs.readdirSync(path.join(root, 'backups'))
+    expect(fs.existsSync(path.join(root, 'backups', kept.at(-1), 'budget.json'))).toBe(true)
+  })
+
   it('restores a backup of the accounts and their transfers without touching the rest', async () => {
     const account = { id: 'a1', name: 'Banco', color: '#60a5fa', currency: 'ARS', balance: 1000, reserved: true }
     const other = { id: 'a2', name: 'Ahorro', color: '#34d399', currency: 'ARS', balance: 0 }

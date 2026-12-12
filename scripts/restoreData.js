@@ -1,12 +1,13 @@
 // Replaces the data with a backup: the catalog and the transactions with one of the
 // portfolio, the credit cards and their expenses with one of the cards, the categories
 // with one of theirs, the accounts and their transfers with one of theirs, or the movements
-// of the expense manager with one of theirs. A backup only touches the files of its kind. Shared by the local API
+// of the expense manager with one of theirs, or the budget with one of its own; the one of
+// the whole app (`{ full }`) replaces them all at once. A backup only touches the files of its kind. Shared by the local API
 // (`PUT /api/backup`), by `npm run restore` and by the executable, for when the app doesn't open.
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { findBackupError } from '../src/utils/backup.js'
+import { backupToBudget, findBackupError } from '../src/utils/backup.js'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const DATA_DIR = path.join(ROOT, 'src', 'data')
@@ -21,10 +22,16 @@ const FILES = {
   transfers: 'transfers.json',
   movements: 'movements.json',
 }
+// The budget is one object: it is put back together from the lists of its backup.
+const BUDGET_FILE = 'budget.json'
 
 // "3 tarjetas y 12 gastos": what a backup holds, for the commands that restore one.
 export const describeBackup = (backup) =>
-  backup.movements
+  backup.full
+    ? `toda la app (${Object.values(backup.full).map(describeBackup).join('; ')})`
+    : backup.groups
+    ? `el presupuesto, con ${backup.groups.length} partes`
+    : backup.movements
     ? `${backup.movements.length} movimientos`
     : backup.accounts
     ? `${backup.accounts.length} cuentas y ${backup.transfers.length} transferencias`
@@ -46,17 +53,22 @@ export function restoreData(backup, { dataDir = DATA_DIR, safetyDir = SAFETY_DIR
   // The files are copied as they are, without reading them: a broken JSON is kept too.
   const keptIn = path.join(safetyDir, `before-restore-${stamp(now)}`)
   fs.mkdirSync(keptIn, { recursive: true })
-  for (const file of Object.values(FILES)) {
+  for (const file of [...Object.values(FILES), BUDGET_FILE]) {
     const current = path.join(dataDir, file)
     if (fs.existsSync(current)) fs.copyFileSync(current, path.join(keptIn, file))
   }
 
   // Each file is written next to the real one and then swapped in, so a crash can't leave it half written.
-  for (const [key, file] of Object.entries(FILES)) {
-    if (backup[key] === undefined) continue
+  const write = (file, content) => {
     const target = path.join(dataDir, file)
-    fs.writeFileSync(`${target}.tmp`, JSON.stringify(backup[key], null, 2) + '\n')
+    fs.writeFileSync(`${target}.tmp`, JSON.stringify(content, null, 2) + '\n')
     fs.renameSync(`${target}.tmp`, target)
+  }
+  for (const part of backup.full ? Object.values(backup.full) : [backup]) {
+    for (const [key, file] of Object.entries(FILES)) {
+      if (part[key] !== undefined) write(file, part[key])
+    }
+    if (part.groups !== undefined) write(BUDGET_FILE, backupToBudget(part))
   }
   return keptIn
 }

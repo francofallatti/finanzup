@@ -1,6 +1,6 @@
 # Roadmap: configuración
 
-Qué va a tener la pantalla de configuración (`/settings`) y en qué orden. La idea: un solo lugar para lo que hoy está repartido por la app (la key de Finnhub en el menú, un botón "Backup" en cada pantalla, las preferencias que cada pantalla recuerda por su lado) y para lo que vale para toda la app. Hoy está en el menú pero sin implementar: muestra el aviso "Todavía no está implementada". Arriba va lo pendiente y al final lo hecho.
+Qué va a tener la pantalla de configuración (`/settings`) y en qué orden. La idea: un solo lugar para lo que hoy está repartido por la app (la key de Finnhub en el menú, un botón "Backup" en cada pantalla, las preferencias que cada pantalla recuerda por su lado) y para lo que vale para toda la app. Por ahora tiene los backups, el de cada pantalla y el de toda la app; lo demás sigue repartido. Arriba va lo pendiente y al final lo hecho.
 
 Lo de abajo son sugerencias para ir eligiendo: nada está decidido.
 
@@ -9,8 +9,6 @@ Lo de abajo son sugerencias para ir eligiendo: nada está decidido.
 ### 1. Lo que ya existe, en un solo lugar
 
 - [ ] **La key de Finnhub**: cargarla, cambiarla o quitarla desde acá. Hoy se hace desde "Conexiones" en el menú del portfolio (`FinnhubKeyModal`); el menú puede quedar solo con el estado y un enlace.
-- [ ] **Los backups juntos**: exportar y restaurar el de cada pantalla (portfolio, tarjetas, categorías, cuentas, gestor de gastos) desde una sola lista, con la fecha del último que se descargó. Los botones "Backup" de cada pantalla pueden quedar o irse.
-- [ ] **Un backup de toda la app** (está en `ROADMAP.md`): un solo archivo con todo, y sumar lo que hoy no entra en ninguno (el presupuesto).
 - [ ] **Lo que reemplazó cada restauración** (`backups/`): ver la lista y volver a una.
 - [ ] **Estado de las conexiones** (Binance, Finnhub, dolarapi, argentinadatos, Yahoo): todas juntas, no solo las de la pantalla abierta.
 
@@ -23,7 +21,7 @@ Lo de abajo son sugerencias para ir eligiendo: nada está decidido.
 
 ### 3. Preferencias de la app
 
-- [ ] **Las preferencias con los datos, no con el navegador**: la moneda, el menú abierto o cerrado, el orden de la tabla, "Top 5 | Todos" y el último color viven en `localStorage`, así que no viajan a otra compu ni entran en un backup. Pasarlas a `settings.json`.
+- [ ] **Las preferencias con los datos, no con el navegador**: la moneda, el menú abierto o cerrado, el orden de la tabla, "Top 5 | Todos", el último color y la fecha del último backup viven en `localStorage`, así que no viajan a otra compu ni entran en un backup. Pasarlas a `settings.json`.
 - [ ] **Pantalla de inicio**: cuál se abre en `/` (hoy el portfolio; el plan es que sea el gestor de gastos).
 - [ ] **Qué pantallas se ven en el menú** y en qué orden, para esconder las que no se usan.
 - [ ] **Volver a los valores de fábrica**: borrar lo recordado en el navegador.
@@ -45,3 +43,5 @@ Lo de abajo son sugerencias para ir eligiendo: nada está decidido.
 ### 1. Lo que ya existe, en un solo lugar
 
 - [x] **La pantalla en el menú** ("Configuración", `/settings`), con el aviso de que todavía no está implementada.
+- [x] **Los backups juntos**: exportar y restaurar el de cada pantalla (portfolio, tarjetas, categorías, cuentas, gestor de gastos) desde una sola lista, con la fecha del último que se descargó y un aviso si los datos cambiaron desde entonces. Los botones "Backup" de cada pantalla quedaron.
+- [x] **Un backup de toda la app**: "Descargar todo" baja un solo archivo con las seis pantallas y "Restaurar todo" lo restaura, mostrando antes qué cambia en cada una. El presupuesto, que no entraba en ninguno, tiene su fila en la lista.

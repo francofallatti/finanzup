@@ -26,7 +26,6 @@ FinanzUp junta en un solo lugar las finanzas de una persona: los gastos de todos
 ### 2. Datos compartidos entre pantallas
 
 - [ ] **Las tarjetas dentro del gestor de gastos.** El pago de un resumen es un gasto del mes: definir cómo aparece sin contar dos veces lo que ya está cargado en la tarjeta.
-- [ ] **Un backup de toda la app**, además del de cada pantalla, y sumar al formato el único documento que hoy no entra en ninguno, el presupuesto (`budget.json`).
 - [ ] **Una sola moneda para ver todo.** El portfolio guarda en dólares y las tarjetas en pesos: definir cómo se elige la moneda en las pantallas que mezclan las dos.
 
 ### 3. Resumen general
@@ -63,6 +62,7 @@ FinanzUp junta en un solo lugar las finanzas de una persona: los gastos de todos
 ### 2. Datos compartidos entre pantallas
 
 - [x] **Categorías compartidas.** Las categorías son un solo documento (`categories.json`) que usan los movimientos del gestor de gastos y los gastos de las tarjetas (ver `roadmap-categories.md`).
+- [x] **Un backup de toda la app**, además del de cada pantalla: un solo archivo con todo, que se descarga y se restaura desde la configuración. El presupuesto (`budget.json`), que no entraba en ninguno, tiene el suyo y va en el completo.
 
 ### 4. Usarla fuera de esta compu
 

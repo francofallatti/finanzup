@@ -1,14 +1,16 @@
 // The backups: a CSV the app can read back, so a broken JSON or a dead disk has a restore
-// point. There are five kinds, each with its own file, exported and restored from its own
-// screen: the portfolio's (the catalog and every transaction), the credit cards' (the
+// point. There are six kinds, each with its own file, and one file of the whole app that
+// holds them all (`{ full: { [kind]: backup } }`): the portfolio's (the catalog and every transaction), the credit cards' (the
 // cards and their expenses), the categories', the accounts' (the accounts and their transfers)
-// and the expense manager's (its movements).
+// the expense manager's (its movements) and the budget's (the income of the month and its
+// parts).
 import { findTransferError } from './accounts.js'
 import { findParentError } from './categories.js'
 import { findLedgerError } from './portfolio.js'
 import {
   isValidAccount,
   isValidAsset,
+  isValidBudget,
   isValidCard,
   isValidCardExpense,
   isValidCategory,
@@ -45,6 +47,10 @@ const CATEGORY_FIELDS = ['id', 'name', 'color', 'icon', 'kind', 'parentId']
 const ACCOUNT_FIELDS = ['id', 'name', 'color', 'currency', 'balance', 'reserved', 'icon', 'portfolio', 'dollar']
 const TRANSFER_FIELDS = ['id', 'date', 'fromId', 'toId', 'amount', 'received']
 const MOVEMENT_FIELDS = ['id', 'date', 'type', 'amount', 'description', 'categoryId', 'accountId', 'currency']
+// The budget is one object (`{ income, groups }`), and a backup holds lists: its income goes
+// as the one item of `budget` and its parts in `groups` (`budgetToBackup`).
+const BUDGET_FIELDS = ['income']
+const GROUP_FIELDS = ['id', 'name', 'color', 'amount', 'percent', 'categoryIds']
 // Each kind of backup: its records (`key` is where their items go in the backup and `id` the
 // field that tells them apart) and the columns of its file. A file without one of the `optional` columns (one exported before
 // the field existed) is still read.
@@ -89,7 +95,23 @@ const KINDS = {
     columns: ['record', ...MOVEMENT_FIELDS],
     file: 'expenses-backup',
   },
+  budget: {
+    records: {
+      // It has no id: there is only one, so the one in the backup is compared with the one saved.
+      budget: { key: 'budget', id: 'id', fields: BUDGET_FIELDS },
+      group: { key: 'groups', id: 'id', fields: GROUP_FIELDS },
+    },
+    columns: ['record', ...GROUP_FIELDS, ...BUDGET_FIELDS],
+    file: 'budget-backup',
+  },
 }
+
+// The kinds of backup, in the order the settings screen lists them.
+export const BACKUP_KINDS = Object.keys(KINDS)
+
+// The budget as its backup holds it, and back.
+export const budgetToBackup = ({ income, groups }) => ({ budget: [{ income }], groups })
+export const backupToBudget = ({ budget, groups }) => ({ income: budget[0].income, groups })
 
 // The kinds a backup has data of: more than one is a mix, and can't be restored.
 const kindsIn = (backup) =>
@@ -97,7 +119,7 @@ const kindsIn = (backup) =>
 
 // Which kind a backup is, by the lists it holds: `cards` or `expenses` is the cards',
 // `categories` the categories', `accounts` or `transfers` the accounts' and `movements` the
-// expense manager's.
+// expense manager's and `budget` or `groups` the budget's.
 export const backupKind = (backup) => kindsIn(backup)[0] ?? 'portfolio'
 
 const NUMERIC = new Set([
@@ -115,15 +137,21 @@ const NUMERIC = new Set([
   'dueDay',
   'balance',
   'received',
+  'percent',
+  'income',
 ])
 // Fields that are either `true` or missing: they go as `true` in their cell.
 const FLAGS = new Set(['reserved'])
 // Fields that hold a list: they go as JSON in their cell.
-const LISTS = new Set(['statements', 'payments'])
+const LISTS = new Set(['statements', 'payments', 'categoryIds'])
 const NUMBER = /^-?\d+(\.\d+)?(e[+-]?\d+)?$/i
 // The mark some editors put at the start of a UTF-8 file.
 const BOM = 0xfeff
 const END = 'end'
+// What the rows that split the file of the whole app start with.
+const FULL = 'backup'
+const FULL_FILE = 'finanzup-backup'
+const withoutBom = (text) => (text.charCodeAt(0) === BOM ? text.slice(1) : text)
 const INCOMPLETE = 'El archivo está incompleto: no llega hasta el final del backup'
 
 // A missing field is an empty cell and an empty text is `""`, so the two come back apart.
@@ -163,9 +191,19 @@ export function toBackupCsv(backup) {
   return [kind.columns.join(','), ...items, end].join('\r\n') + '\r\n'
 }
 
+// The file of the whole app (`backups`: each backup by its kind): the file of each kind, one
+// after the other, each under a row `backup,<kind>`. The last row says how many there are, so
+// a file cut short is told apart.
+export function toFullBackupCsv(backups) {
+  const kinds = BACKUP_KINDS.filter((kind) => backups[kind])
+  return kinds.map((kind) => `${FULL},${kind}\r\n${toBackupCsv(backups[kind])}`).join('') + `${FULL},${END},${kinds.length}\r\n`
+}
+
 // 'portfolio-backup-2026-11-05.csv', or 'cards-backup-…', 'categories-backup-…',
-// 'accounts-backup-…' and 'expenses-backup-…'.
-export const backupFileName = (date = new Date(), kind = 'portfolio') => `${KINDS[kind].file}-${localDay(date)}.csv`
+// 'accounts-backup-…', 'expenses-backup-…' and 'budget-backup-…'; with `full`, the one of the
+// whole app, 'finanzup-backup-…'.
+export const backupFileName = (date = new Date(), kind = 'portfolio') =>
+  `${KINDS[kind]?.file ?? FULL_FILE}-${localDay(date)}.csv`
 
 // Splits the text into rows of `{ text, quoted }` cells. Quoted cells keep commas, quotes and line breaks.
 function readCells(text) {
@@ -227,7 +265,12 @@ function fromCell({ text, quoted }, field, line) {
 // and `{ accounts, transfers }` from one of the accounts (its columns say which it is). Throws with the line that is wrong.
 // It only rebuilds what the file says: `findBackupError` decides whether it can be restored.
 export function parseBackupCsv(text) {
-  const [header, ...rows] = readCells(text.charCodeAt(0) === BOM ? text.slice(1) : text)
+  const rows = readCells(withoutBom(text))
+  if (rows[0]?.[0].text === FULL) throw new Error('Es un backup de toda la app: se restaura desde Configuración.')
+  return parseRows(rows)
+}
+
+function parseRows([header, ...rows]) {
   const columns = header?.map((cell) => cell.text) ?? []
   const kind = Object.values(KINDS).find((candidate) =>
     candidate.columns.every((column) => columns.includes(column) || candidate.optional?.includes(column)),
@@ -272,6 +315,42 @@ export function parseBackupCsv(text) {
   return backup
 }
 
+export const isFullBackupCsv = (text) => withoutBom(text).startsWith(`${FULL},`)
+
+// Reads the file of the whole app back: `{ full: { [kind]: backup } }`. A part of a kind this
+// version doesn't know (a file from a newer one) is left out.
+export function parseFullBackupCsv(text) {
+  const rows = readCells(withoutBom(text))
+  const last = rows.pop()
+  const parts = []
+  for (const row of rows) {
+    if (row[0].text === FULL && !row[0].quoted) parts.push({ kind: row[1]?.text, rows: [] })
+    else if (!parts.length) throw new Error('No es un backup de toda la app de FinanzUp.')
+    else parts.at(-1).rows.push(row)
+  }
+  if (!last || last[0].text !== FULL || last[1]?.text !== END || last[2]?.text !== String(parts.length)) {
+    throw new Error(INCOMPLETE)
+  }
+
+  const full = {}
+  for (const { kind, rows: partRows } of parts) {
+    if (!KINDS[kind]) continue
+    if (full[kind]) throw new Error(`El backup trae dos veces la parte "${kind}"`)
+    let backup
+    try {
+      backup = parseRows(partRows)
+    } catch (error) {
+      throw new Error(`En la parte "${kind}": ${error.message}`, { cause: error })
+    }
+    if (backupKind(backup) !== kind) throw new Error(`La parte "${kind}" del backup trae otros datos`)
+    full[kind] = backup
+  }
+  return { full }
+}
+
+// Reads either file: the one of a kind or the one of the whole app.
+export const parseAnyBackupCsv = (text) => (isFullBackupCsv(text) ? parseFullBackupCsv(text) : parseBackupCsv(text))
+
 const firstRepeated = (values) => values.find((value, index) => values.indexOf(value) !== index)
 
 function findCardsError({ cards, expenses }, today) {
@@ -315,9 +394,31 @@ function findMovementsError({ movements }, today) {
   return firstRepeated(movements.map((movement) => movement.id)) ? 'hay un movimiento repetido' : null
 }
 
+function findBudgetError(backup) {
+  const { budget, groups } = backup
+  if (!Array.isArray(budget) || !Array.isArray(groups)) return 'el backup no tiene el presupuesto con sus partes'
+  if (budget.length !== 1) return 'el backup no tiene el ingreso del mes'
+  return isValidBudget(backupToBudget(backup)) ? null : 'el presupuesto tiene datos inválidos'
+}
+
+// The one of the whole app: each part has to be restorable on its own.
+function findFullError(full, today) {
+  if (full === null || typeof full !== 'object' || Array.isArray(full)) return 'el backup no tiene datos'
+  const parts = Object.entries(full)
+  if (!parts.length) return 'el backup no tiene datos'
+  for (const [kind, backup] of parts) {
+    const known = KINDS[kind] && backup !== null && typeof backup === 'object' && backup.full === undefined
+    if (!known || kindsIn(backup).join() !== kind) return `la parte "${kind}" del backup no trae sus datos`
+    const error = findBackupError(backup, today)
+    if (error) return error
+  }
+  return null
+}
+
 // Why this backup can't replace the data, or null. The same rules the write endpoints apply
 // one item at a time, over the whole set.
 export function findBackupError(backup, today = localDay()) {
+  if (backup.full !== undefined) return findFullError(backup.full, today)
   // Each kind is restored on its own: one never carries the data of another.
   if (kindsIn(backup).length > 1) return 'el backup mezcla datos de más de una pantalla'
   const kind = backupKind(backup)
@@ -325,6 +426,7 @@ export function findBackupError(backup, today = localDay()) {
   if (kind === 'categories') return findCategoriesError(backup)
   if (kind === 'accounts') return findAccountsError(backup, today)
   if (kind === 'movements') return findMovementsError(backup, today)
+  if (kind === 'budget') return findBudgetError(backup)
 
   const { assets, transactions } = backup
   if (!Array.isArray(assets) || !Array.isArray(transactions)) return 'el backup no tiene activos y transacciones'
@@ -367,3 +469,18 @@ export const summarizeRestore = (current, backup) =>
   Object.fromEntries(
     Object.values(KINDS[backupKind(backup)].records).map(({ key, id }) => [key, compare(current[key], backup[key], id)]),
   )
+
+// The same for the one of the whole app, kind by kind: `current` holds each backup by its kind.
+export const summarizeFullRestore = (current, { full }) =>
+  Object.fromEntries(Object.entries(full).map(([kind, backup]) => [kind, summarizeRestore(current[kind], backup)]))
+
+// A short mark of what a backup holds (FNV-1a over its file): the same data gives the same
+// mark, so it tells whether the data changed since a backup was downloaded.
+export function backupFingerprint(backup) {
+  const text = toBackupCsv(backup)
+  let hash = 0x811c9dc5
+  for (let index = 0; index < text.length; index += 1) {
+    hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193)
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0')
+}
