@@ -20,15 +20,13 @@ Lo que es de toda la app está en `ROADMAP.md`.
 ### 3. Uso diario
 
 - [ ] **Buscar y ordenar en la tabla de gastos** (por descripción, por monto), y paginar cuando sean muchos.
-- [ ] **Gastos que se repiten** (suscripciones, débitos automáticos): cargarlos una vez y que aparezcan cada mes.
 - [ ] **Importar el resumen** del banco (PDF o CSV) en vez de cargar gasto por gasto.
 - [ ] **Pagar los dólares de un resumen desde una cuenta en dólares.** Hoy el pago sale entero de una cuenta en pesos, con los dólares a su cotización.
 - [ ] **Aviso al pasar el límite** al cargar un gasto. Hoy se puede cargar igual y la barra queda en rojo.
 
 ### 4. Calidad técnica
 
-- [ ] **Recordar la vista del gráfico** (día, mes o año) y la tarjeta elegida entre visitas.
-- [ ] **Tests de los componentes.** Los cálculos (`utils/cards.js`), los validadores y la API tienen tests; los componentes no, igual que en el portfolio.
+- [ ] **Tests de los componentes que faltan**: `CardsPanel`, `CardModal`, `PaymentModal` y `StatementsModal`.
 
 ### 5. No necesario ahora (a futuro)
 
@@ -60,3 +58,12 @@ Lo que es de toda la app está en `ROADMAP.md`.
 - [x] **Un enlace entre las dos pantallas.** El menú lateral, igual en las dos, lleva de una a otra.
 - [x] **Datos aparte**: `cards.json` y `card-expenses.json`, sin tocar los del portfolio.
 - [x] **La pantalla en el `README.md`**: qué hace y su backup.
+
+### 3. Uso diario
+
+- [x] **Gastos que se repiten** (suscripciones, débitos automáticos): se marcan con "Se repite todos los meses" y la app carga uno cada mes, en su día, también los de los meses en que estuvo cerrada. Cada mes es un gasto aparte: cambiar el precio en el último vale para lo que viene y no toca los anteriores. Al borrar uno pregunta si es solo ese o si no se repite más. Falta ver los meses que vienen en "Vence el mes que viene".
+- [x] **Recordar la vista del gráfico** (día, mes o año) y la tarjeta elegida entre visitas, en el navegador.
+
+### 4. Calidad técnica
+
+- [x] **Tests de componentes**, con Testing Library sobre jsdom: el formulario de un gasto, la tabla, el aviso al borrar uno que se repite, el selector del gráfico y el botón de dos clics. Faltan los de las tarjetas y los pagos (arriba).

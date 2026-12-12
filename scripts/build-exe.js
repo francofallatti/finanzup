@@ -7,6 +7,7 @@ import path from 'node:path'
 import { execSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { build } from 'vite'
+import { isVersion } from '../src/utils/version.js'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const DIST = path.join(ROOT, 'dist')
@@ -42,7 +43,17 @@ const assets = Object.fromEntries(
     },
   ]),
 )
-fs.writeFileSync(GENERATED, `export default ${JSON.stringify(assets)}\n`)
+// The release this executable is for ('v2026.12.12'), which the settings screen compares
+// with the last one published. The release passes it in APP_VERSION; built by hand, none.
+const version = process.env.APP_VERSION || null
+if (version && !isVersion(version)) {
+  console.error(`APP_VERSION no es una versión: ${version}`)
+  process.exit(1)
+}
+fs.writeFileSync(
+  GENERATED,
+  `export const version = ${JSON.stringify(version)}\nexport default ${JSON.stringify(assets)}\n`,
+)
 
 try {
   execSync(`bun build --compile server/exe.js --outfile ${OUT_FILE}`, { cwd: ROOT, stdio: 'inherit' })

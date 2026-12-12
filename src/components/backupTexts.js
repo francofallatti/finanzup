@@ -44,6 +44,7 @@ export const BACKUP_TEXTS = {
     lists: [
       { key: 'cards', name: ['tarjeta', 'tarjetas'], label: 'Tarjetas', words: FEMININE },
       { key: 'expenses', name: ['gasto', 'gastos'], label: 'Gastos', words: MASCULINE },
+      { key: 'recurring', name: ['gasto que se repite', 'gastos que se repiten'], label: 'Gastos que se repiten', words: MASCULINE, single: true },
     ],
     lost: 'expenses',
     holds: 'todo lo necesario para reconstruir las tarjetas',

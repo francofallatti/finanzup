@@ -5,14 +5,19 @@ import CardModal from './components/cards/CardModal.jsx'
 import CardsPanel, { DueNote } from './components/cards/CardsPanel.jsx'
 import ExpenseModal from './components/cards/ExpenseModal.jsx'
 import ExpensesTable from './components/cards/ExpensesTable.jsx'
+import RecurringDeleteModal from './components/cards/RecurringDeleteModal.jsx'
 import PaymentModal from './components/cards/PaymentModal.jsx'
 import StatementsModal from './components/cards/StatementsModal.jsx'
 import SpendingChart from './components/cards/SpendingChart.jsx'
-import { deleteItems, restoreBackup, saveItem, updateItem } from './services/dataStore.js'
+import { deleteItems, loadCardExpenses, restoreBackup, saveItem, updateItem } from './services/dataStore.js'
+import { readPreference, savePreference } from './services/preferences.js'
 import { useCardDollars } from './hooks/useCardDollars.js'
-import { DOLLAR_NAMES, cardUsage, statementSummary, totalUsage } from './utils/cards.js'
+import { DOLLAR_NAMES, cardUsage, isLastCharge, recurringRule, statementSummary, totalUsage } from './utils/cards.js'
 import { formatARS, formatPesosAndDollars } from './utils/format.js'
 import { localDay } from './utils/validation.js'
+
+// Where the card the screen is narrowed to is remembered.
+const FILTER_KEY = 'card-filter'
 
 // The credit cards screen (/credit-card): the cards with how much of their limit is in
 // use, what is spent over time and every expense. It keeps its own documents (cards.json
@@ -20,11 +25,21 @@ import { localDay } from './utils/validation.js'
 export default function CreditCardsApp({ initial }) {
   const [cards, setCards] = useState(initial.cards)
   const [expenses, setExpenses] = useState(initial.expenses)
+  // The rules of the expenses that repeat: the server charges them every month.
+  const [recurring, setRecurring] = useState(initial.recurring)
+  const repeatingIds = useMemo(() => new Set(recurring.map((rule) => rule.id)), [recurring])
+  // The charge of one that repeats being deleted: it asks whether to stop it.
+  const [deletingCharge, setDeletingCharge] = useState(null)
   // The categories are edited in their own screen; here they are only read.
   const { categories } = initial
   const expenseCategories = useMemo(() => categories.filter((category) => category.kind === 'expense'), [categories])
   // 'all', or the id of the card the chart and the table are narrowed to.
-  const [cardFilter, setCardFilter] = useState('all')
+  // Remembered between visits; a card that is gone counts as all of them.
+  const [cardFilter, setFilter] = useState(() => readPreference(FILTER_KEY, 'all'))
+  const setCardFilter = useCallback((next) => {
+    setFilter(next)
+    savePreference(FILTER_KEY, next)
+  }, [])
   // null when closed; `card` or `expense` is the one being edited.
   const [cardModal, setCardModal] = useState(null)
   const [expenseModal, setExpenseModal] = useState(null)
@@ -57,6 +72,7 @@ export default function CreditCardsApp({ initial }) {
 
   const closeCardModal = useCallback(() => setCardModal(null), [])
   const closeExpenseModal = useCallback(() => setExpenseModal(null), [])
+  const closeDeletingCharge = useCallback(() => setDeletingCharge(null), [])
   const closeBackup = useCallback(() => setBackupOpen(false), [])
   const closePaymentModal = useCallback(() => setPaymentModal(null), [])
   const closeHistory = useCallback(() => setHistoryOpen(false), [])
@@ -108,6 +124,9 @@ export default function CreditCardsApp({ initial }) {
 
   // A card goes with its expenses: the server won't delete one that still has them.
   const deleteCard = async (id) => {
+    const rules = recurring.filter((rule) => rule.cardId === id).map((rule) => rule.id)
+    if (rules.length) await deleteItems('/api/card-recurring', rules)
+    setRecurring((prev) => prev.filter((rule) => rule.cardId !== id))
     const own = expenses.filter((expense) => expense.cardId === id).map((expense) => expense.id)
     if (own.length) await deleteItems('/api/card-expenses', own)
     setExpenses((prev) => prev.filter((expense) => expense.cardId !== id))
@@ -115,7 +134,43 @@ export default function CreditCardsApp({ initial }) {
     setCards((prev) => prev.filter((card) => card.id !== id))
   }
 
-  const saveExpense = async (expense) => {
+  // `repeats`: whether it is charged again every month. Marking it starts a rule from the
+  // expense; unmarking it deletes the rule, and the charges already made stay. Editing the
+  // last charge of a rule changes the rule too, so the next ones follow; an older one doesn't.
+  const saveExpense = async (fields, { repeats }) => {
+    const old = expenseModal.expense
+    const rule = old && recurring.find((item) => item.id === old.recurringId)
+    const starts = repeats && !rule
+    const recurringId = starts ? `rec-${crypto.randomUUID()}` : old?.recurringId
+    const expense = { ...fields, ...(recurringId && { recurringId }) }
+    await storeExpense(expense)
+
+    if (starts) {
+      await saveItem('/api/card-recurring', recurringRule(recurringId, expense))
+      // Started in a past month, the ones since then are charged right away.
+      const fresh = await loadCardExpenses()
+      setExpenses(fresh.expenses)
+      setRecurring(fresh.recurring)
+    } else if (rule && !repeats) {
+      await stopRepeating(rule.id)
+    } else if (rule && isLastCharge(expense, expenses)) {
+      const { id, last, ...changes } = recurringRule(rule.id, expense)
+      await updateItem('/api/card-recurring', id, {
+        ...changes,
+        currency: changes.currency ?? null,
+        categoryId: changes.categoryId ?? null,
+      })
+      setRecurring((prev) => prev.map((item) => (item.id === id ? { ...changes, id, last: item.last } : item)))
+    }
+    setExpenseModal(null)
+  }
+
+  const stopRepeating = async (id) => {
+    await deleteItems('/api/card-recurring', [id])
+    setRecurring((prev) => prev.filter((rule) => rule.id !== id))
+  }
+
+  const storeExpense = async (expense) => {
     if (expenseModal.expense) {
       const { id, ...fields } = expense
       // Back in pesos, the currency is removed from the expense.
@@ -129,7 +184,6 @@ export default function CreditCardsApp({ initial }) {
       await saveItem('/api/card-expenses', expense)
       setExpenses((prev) => [...prev, expense])
     }
-    setExpenseModal(null)
   }
 
   const deleteExpense = async (id) => {
@@ -142,6 +196,7 @@ export default function CreditCardsApp({ initial }) {
     await restoreBackup(backup)
     setCards(backup.cards)
     setExpenses(backup.expenses)
+    setRecurring(backup.recurring ?? [])
     setCardFilter('all')
   }
 
@@ -249,6 +304,8 @@ export default function CreditCardsApp({ initial }) {
         onAdd={() => setExpenseModal({ expense: null })}
         onEdit={(expense) => setExpenseModal({ expense })}
         onDelete={deleteExpense}
+        repeatingIds={repeatingIds}
+        onDeleteRepeating={setDeletingCharge}
       />
 
       {cardModal && (
@@ -285,7 +342,25 @@ export default function CreditCardsApp({ initial }) {
         />
       )}
 
-      {backupOpen && <BackupModal cards={cards} expenses={expenses} onRestore={restore} onClose={closeBackup} />}
+      {backupOpen && (
+        <BackupModal cards={cards} expenses={expenses} recurring={recurring} onRestore={restore} onClose={closeBackup} />
+      )}
+
+      {deletingCharge && (
+        <RecurringDeleteModal
+          expense={deletingCharge}
+          onDelete={async () => {
+            await deleteExpense(deletingCharge.id)
+            setDeletingCharge(null)
+          }}
+          onStop={async () => {
+            await stopRepeating(deletingCharge.recurringId)
+            await deleteExpense(deletingCharge.id)
+            setDeletingCharge(null)
+          }}
+          onClose={closeDeletingCharge}
+        />
+      )}
 
       {expenseModal && (
         <ExpenseModal
@@ -293,6 +368,7 @@ export default function CreditCardsApp({ initial }) {
           categories={expenseCategories}
           initialCardId={selectedCard?.id ?? cards[0]?.id}
           editing={expenseModal.expense}
+          repeating={repeatingIds.has(expenseModal.expense?.recurringId)}
           today={today}
           onSubmit={saveExpense}
           onClose={closeExpenseModal}

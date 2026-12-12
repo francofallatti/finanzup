@@ -41,7 +41,7 @@ FinanzUp junta en un solo lugar las finanzas de una persona: los gastos de todos
 
 - [ ] **Escritura atómica y backup**: `writeJson` (`server/api.js`) pisa el archivo directo. Escribir a un temporal y renombrar, y guardar una copia `.bak` antes de cada escritura.
 - [ ] **Agregar `.gitattributes`**: git avisa de cambios de fin de línea (LF a CRLF) en varios archivos.
-- [ ] **Tests de los componentes.** Los cálculos, los validadores y la API tienen tests; ninguna pantalla los tiene.
+- [ ] **Tests de los componentes.** Los cálculos, los validadores y la API tienen tests. De las pantallas, solo la de tarjetas tiene algunos (ver `roadmap-creditcard.md`); la forma de escribirlos ya está armada (Testing Library sobre jsdom).
 
 ### 6. Conexiones y configuración
 

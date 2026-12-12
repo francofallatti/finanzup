@@ -11,9 +11,13 @@ import {
   financedOf,
   hasDollars,
   installmentPlan,
+  isLastCharge,
   openStatement,
   paymentMovements,
   rateOn,
+  recurringCharges,
+  recurringDate,
+  recurringRule,
   spendingSeries,
   statementBalance,
   statementHistory,
@@ -697,5 +701,56 @@ describe('spendingSeries', () => {
     expect(series.at(-1)).toEqual({ key: '2026-11-27', amount: 0, upcoming: false })
     expect(series.find((point) => point.key === '2026-11-20').amount).toBe(75)
     expect(series.reduce((total, point) => total + point.amount, 0)).toBe(75)
+  })
+})
+
+describe('expenses that repeat', () => {
+  const visa = { id: 'c1', name: 'Visa', limit: 1000, color: '#60a5fa' }
+  const rule = { id: 'r1', cardId: 'c1', description: 'Nube', amount: 4.5, currency: 'USD', categoryId: 'k1', day: 31, last: '2026-10' }
+
+  it('charges on its day, or on the last one of a shorter month', () => {
+    expect(recurringDate('2026-12', 31)).toBe('2026-12-31')
+    expect(recurringDate('2026-11', 31)).toBe('2026-11-30')
+    expect(recurringDate('2027-02', 30)).toBe('2027-02-28')
+  })
+
+  it('adds one expense per month whose day has come, also the ones missed', () => {
+    const { added, rules, changed } = recurringCharges([rule], [], [visa], '2027-01-15')
+    expect(added).toEqual([
+      { id: 'r1-2026-11', cardId: 'c1', date: '2026-11-30', description: 'Nube', amount: 4.5, installments: 1, currency: 'USD', categoryId: 'k1', recurringId: 'r1' },
+      { id: 'r1-2026-12', cardId: 'c1', date: '2026-12-31', description: 'Nube', amount: 4.5, installments: 1, currency: 'USD', categoryId: 'k1', recurringId: 'r1' },
+    ])
+    expect(rules).toEqual([{ ...rule, last: '2026-12' }])
+    expect(changed).toBe(true)
+  })
+
+  it('adds nothing before the day comes, nor twice', () => {
+    expect(recurringCharges([rule], [], [visa], '2026-11-29')).toEqual({ added: [], rules: [rule], changed: false })
+    const first = recurringCharges([rule], [], [visa], '2026-11-30')
+    expect(first.added).toHaveLength(1)
+    expect(recurringCharges(first.rules, first.added, [visa], '2026-11-30').added).toEqual([])
+  })
+
+  it('does not add again a charge that is already there, and skips a rule without its card', () => {
+    const there = [{ id: 'r1-2026-11' }]
+    const again = recurringCharges([rule], there, [visa], '2026-11-30')
+    expect(again.added).toEqual([])
+    expect(again.rules[0].last).toBe('2026-11')
+    expect(recurringCharges([rule], [], [], '2027-01-15').changed).toBe(false)
+  })
+
+  it('starts a rule from an expense, in pesos without a category too', () => {
+    const expense = { id: 'e1', cardId: 'c1', date: '2026-10-05', description: 'Internet', amount: 25000, installments: 1 }
+    expect(recurringRule('r2', expense)).toEqual({ id: 'r2', cardId: 'c1', description: 'Internet', amount: 25000, day: 5, last: '2026-10' })
+  })
+
+  it('tells the last charge of a rule from the older ones', () => {
+    const charges = [
+      { id: 'a', recurringId: 'r1', date: '2026-10-31' },
+      { id: 'b', recurringId: 'r1', date: '2026-11-30' },
+      { id: 'c', recurringId: 'r2', date: '2026-12-05' },
+    ]
+    expect(isLastCharge(charges[1], charges)).toBe(true)
+    expect(isLastCharge(charges[0], charges)).toBe(false)
   })
 })

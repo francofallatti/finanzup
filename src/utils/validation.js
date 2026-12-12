@@ -227,7 +227,22 @@ export const isValidCardExpense = (expense, today = localDay()) =>
   expense.installments <= MAX_INSTALLMENTS &&
   isOptional(expense.currency, (currency) => currency === 'USD') &&
   // The category it belongs to (categories.json); the API checks that it exists.
-  isOptional(expense.categoryId, isText)
+  isOptional(expense.categoryId, isText) &&
+  // The rule that charged it, if it is one that repeats (card-recurring.json).
+  isOptional(expense.recurringId, isText)
+
+// An expense that repeats every month (card-recurring.json): what is charged on `day`, and
+// `last`, the month of the last charge made.
+export const isValidRecurring = (rule) =>
+  isText(rule.id) &&
+  isText(rule.cardId) &&
+  isText(rule.description) &&
+  isPositive(rule.amount) &&
+  isOptional(rule.currency, (currency) => currency === 'USD') &&
+  isOptional(rule.categoryId, isText) &&
+  isDayOfMonth(rule.day) &&
+  typeof rule.last === 'string' &&
+  /^\d{4}-(0[1-9]|1[0-2])$/.test(rule.last)
 
 export const MOVEMENT_TYPES = ['income', 'expense']
 

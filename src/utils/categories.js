@@ -408,3 +408,12 @@ export const isNameTaken = (categories, { name, kind, parentId, exceptId }) =>
       category.parentId === parentId &&
       category.name.trim().toLowerCase() === name.trim().toLowerCase(),
   )
+
+// The starter categories (`starters`, the ones a new app comes with) that are gone: the
+// ones whose id is not there and whose name no main category of their kind has taken.
+export const missingStarters = (categories, starters) =>
+  starters.filter(
+    (starter) =>
+      !categories.some((category) => category.id === starter.id) &&
+      !isNameTaken(categories, { name: starter.name, kind: starter.kind, parentId: undefined }),
+  )

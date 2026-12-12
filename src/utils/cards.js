@@ -475,3 +475,74 @@ export function spendingSeries(expenses, view, today, cards = [], dollars) {
   }
   return points
 }
+
+// Expenses that repeat (card-recurring.json): a subscription, an automatic debit. Each rule
+// is `{ id, cardId, description, amount, currency?, categoryId?, day, last }`: what is
+// charged every month on `day` (the last day of a month that doesn't have it), and `last`,
+// the month ('YYYY-MM') of the last charge made. Each charge is a plain expense of its own,
+// with `recurringId` pointing at its rule, so changing the rule never changes the past.
+
+const monthAfter = (month) => {
+  const [year, number] = month.split('-').map(Number)
+  return number === 12 ? `${year + 1}-01` : `${year}-${String(number + 1).padStart(2, '0')}`
+}
+
+// The day a rule charges in `month`: its `day`, or the last one of a shorter month.
+export function recurringDate(month, day) {
+  const [year, number] = month.split('-').map(Number)
+  const lastDay = new Date(year, number, 0).getDate()
+  return `${month}-${String(Math.min(day, lastDay)).padStart(2, '0')}`
+}
+
+// The charges the rules owe up to `today`: one expense per month after each rule's `last`
+// whose day has come, also the ones of the months the app was closed. `added` are the new
+// expenses and `rules` the rules with their `last` moved; `changed` says whether any moved.
+// A rule whose card is gone charges nothing. The id of a charge is fixed by its rule and
+// month, so one that is already there (after a restore) is not added twice.
+export function recurringCharges(rules, expenses, cards, today) {
+  const taken = new Set(expenses.map((expense) => expense.id))
+  const cardIds = new Set(cards.map((card) => card.id))
+  const added = []
+  const next = rules.map((rule) => {
+    if (!cardIds.has(rule.cardId)) return rule
+    let { last } = rule
+    for (let month = monthAfter(last); recurringDate(month, rule.day) <= today; month = monthAfter(month)) {
+      const id = `${rule.id}-${month}`
+      if (!taken.has(id)) {
+        added.push({
+          id,
+          cardId: rule.cardId,
+          date: recurringDate(month, rule.day),
+          description: rule.description,
+          amount: rule.amount,
+          installments: 1,
+          ...(rule.currency && { currency: rule.currency }),
+          ...(rule.categoryId && { categoryId: rule.categoryId }),
+          recurringId: rule.id,
+        })
+      }
+      last = month
+    }
+    return last === rule.last ? rule : { ...rule, last }
+  })
+  return { added, rules: next, changed: next.some((rule, index) => rule !== rules[index]) }
+}
+
+// The rule an expense starts when it is marked as one that repeats: charged on its day,
+// from the month after its own.
+export const recurringRule = (id, expense) => ({
+  id,
+  cardId: expense.cardId,
+  description: expense.description,
+  amount: expense.amount,
+  ...(expense.currency && { currency: expense.currency }),
+  ...(expense.categoryId && { categoryId: expense.categoryId }),
+  day: Number(expense.date.slice(8)),
+  last: expense.date.slice(0, 7),
+})
+
+// Whether `expense` is the last charge of its rule: editing that one changes what comes.
+export const isLastCharge = (expense, expenses) =>
+  expenses.every(
+    (other) => other.id === expense.id || other.recurringId !== expense.recurringId || other.date <= expense.date,
+  )

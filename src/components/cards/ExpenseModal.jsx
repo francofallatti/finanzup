@@ -9,8 +9,19 @@ const MAX_INSTALLMENTS = 120
 
 // Adds an expense, or edits `editing`. `onSubmit` gets the whole expense and throws with
 // the reason when it can't be saved. A new one starts on `initialCardId`, dated `today`.
-// `categories` are the ones for expenses it can be filed under (optional).
-export default function ExpenseModal({ cards, categories, initialCardId, editing = null, today, onSubmit, onClose }) {
+// `categories` are the ones for expenses it can be filed under (optional). `repeating` says
+// that `editing` is a charge of an expense that still repeats; `onSubmit` also gets
+// `{ repeats }`, whether it is to repeat every month from now on.
+export default function ExpenseModal({
+  cards,
+  categories,
+  initialCardId,
+  editing = null,
+  repeating = false,
+  today,
+  onSubmit,
+  onClose,
+}) {
   const [form, setForm] = useState(() => ({
     cardId: editing?.cardId ?? initialCardId,
     date: editing?.date ?? today,
@@ -20,6 +31,7 @@ export default function ExpenseModal({ cards, categories, initialCardId, editing
     // A category that no longer exists counts as none: saving clears it from the expense.
     categoryId: categories.some((category) => category.id === editing?.categoryId) ? editing.categoryId : '',
     installments: String(editing?.installments ?? 1),
+    repeats: repeating,
   }))
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -29,7 +41,8 @@ export default function ExpenseModal({ cards, categories, initialCardId, editing
   const update = (field) => (event) => setForm((prev) => ({ ...prev, [field]: event.target.value }))
 
   const amount = Number(form.amount)
-  const installments = Number(form.installments)
+  // One that repeats is charged whole every month.
+  const installments = form.repeats ? 1 : Number(form.installments)
   const validPlan =
     amount > 0 && Number.isInteger(installments) && installments >= 1 && installments <= MAX_INSTALLMENTS && form.date
   const card = cards.find((item) => item.id === form.cardId)
@@ -50,7 +63,7 @@ export default function ExpenseModal({ cards, categories, initialCardId, editing
     setError('')
     setSaving(true)
     try {
-      await onSubmit({
+      const expense = {
         id: editing?.id ?? crypto.randomUUID(),
         cardId: form.cardId,
         date: form.date,
@@ -60,7 +73,8 @@ export default function ExpenseModal({ cards, categories, initialCardId, editing
         installments,
         ...(form.currency === 'USD' && { currency: 'USD' }),
         ...(form.categoryId && { categoryId: form.categoryId }),
-      })
+      }
+      await onSubmit(expense, { repeats: form.repeats })
     } catch (saveError) {
       setError(saveError.message)
       setSaving(false)
@@ -147,11 +161,30 @@ export default function ExpenseModal({ cards, categories, initialCardId, editing
                 step="1"
                 min="1"
                 max={MAX_INSTALLMENTS}
-                value={form.installments}
+                value={form.repeats ? '1' : form.installments}
                 onChange={update('installments')}
+                disabled={form.repeats}
               />
             </label>
           </div>
+
+          <label className="account-reserved">
+            <input
+              type="checkbox"
+              checked={form.repeats}
+              onChange={(event) => setForm((prev) => ({ ...prev, repeats: event.target.checked }))}
+            />
+            <span>Se repite todos los meses (suscripción, débito automático)</span>
+          </label>
+          {form.repeats && form.date && (
+            <p className="modal__hint">
+              Se carga solo cada mes, el día {Number(form.date.slice(8))}, con estos datos. Si cambia el precio, editá
+              el último: vale para ese y los que vienen, los anteriores no cambian.
+            </p>
+          )}
+          {repeating && !form.repeats && (
+            <p className="modal__hint">Deja de cargarse desde ahora. Los que ya están quedan.</p>
+          )}
 
           {plan && plan.length > 1 && (
             <p className="modal__hint">

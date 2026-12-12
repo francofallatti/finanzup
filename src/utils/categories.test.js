@@ -10,6 +10,7 @@ import {
   categoryTree,
   findParentError,
   isNameTaken,
+  missingStarters,
   placeCategory,
 } from './categories.js'
 
@@ -113,5 +114,25 @@ describe('categories', () => {
     expect(new Set(STARTER_CATEGORIES.map((category) => category.id)).size).toBe(STARTER_CATEGORIES.length)
     const names = STARTER_CATEGORIES.map((category) => `${category.kind}:${category.name}`)
     expect(new Set(names).size).toBe(names.length)
+  })
+})
+
+describe('missingStarters', () => {
+  const [first, second, third] = STARTER_CATEGORIES
+
+  it('finds nothing missing in a new app', () => {
+    expect(missingStarters(STARTER_CATEGORIES, STARTER_CATEGORIES)).toEqual([])
+  })
+
+  it('names the ones deleted, but not one whose name was taken again', () => {
+    const renamed = { ...first, name: 'Compras' }
+    const again = { ...third, id: 'k-own' }
+    const categories = [renamed, again, ...STARTER_CATEGORIES.slice(3)]
+    expect(missingStarters(categories, STARTER_CATEGORIES)).toEqual([second])
+  })
+
+  it('brings one back when its name is only used by a subcategory', () => {
+    const child = { ...second, id: 'k-child', parentId: first.id }
+    expect(missingStarters([first, child], STARTER_CATEGORIES.slice(0, 2))).toEqual([second])
   })
 })

@@ -1,0 +1,95 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import ExpensesTable from './ExpensesTable.jsx'
+
+afterEach(cleanup)
+
+const TODAY = '2026-11-12'
+const cards = [{ id: 'c1', name: 'Visa', limit: 1000000, color: '#60a5fa' }]
+const categories = [
+  { id: 'k1', name: 'Servicios', color: '#facc15', icon: 'zap', kind: 'expense' },
+  { id: 'k2', name: 'Luz', color: '#facc15', icon: 'zap', kind: 'expense', parentId: 'k1' },
+]
+const expenses = [
+  { id: 'e1', cardId: 'c1', date: '2026-10-01', description: 'Heladera', amount: 600000, installments: 6 },
+  { id: 'e2', cardId: 'c1', date: '2026-11-05', description: 'Nube', amount: 4.5, installments: 1, currency: 'USD', recurringId: 'r1' },
+  { id: 'e3', cardId: 'c1', date: '2026-11-05', description: 'Luz de octubre', amount: 30000, installments: 1, categoryId: 'k2', recurringId: 'old' },
+]
+
+const setup = (props = {}) => {
+  const handlers = { onFilterChange: vi.fn(), onOpenBackup: vi.fn(), onAdd: vi.fn(), onEdit: vi.fn(), onDelete: vi.fn().mockResolvedValue(), onDeleteRepeating: vi.fn() }
+  render(
+    <ExpensesTable
+      expenses={expenses}
+      cards={cards}
+      categories={categories}
+      today={TODAY}
+      dollars={{ card: 1500, official: 1000 }}
+      cardFilter="all"
+      repeatingIds={new Set(['r1'])}
+      {...handlers}
+      {...props}
+    />,
+  )
+  return handlers
+}
+const rowOf = (description) => screen.getByText(description).closest('tr')
+
+describe('ExpensesTable', () => {
+  it('lists the newest first, and the one loaded last first within a day', () => {
+    setup()
+    const descriptions = screen.getAllByRole('row').slice(1).map((row) => row.cells[1].textContent)
+    expect(descriptions).toEqual(['Luz de octubre', 'Nube', 'Heladera'])
+  })
+
+  it('shows each expense in its currency, its installments and its category', () => {
+    setup()
+    expect(within(rowOf('Nube')).getByText('US$4.50', { selector: 'strong' })).toBeTruthy()
+    expect(within(rowOf('Nube')).getByText('US$4.50', { selector: 'strong' }).closest('td').title).toMatch(/al dólar tarjeta de hoy/)
+    expect(within(rowOf('Heladera')).getByText(/de 6/)).toBeTruthy()
+    expect(within(rowOf('Luz de octubre')).getByText('Servicios › Luz')).toBeTruthy()
+  })
+
+  it('marks only the charges of a rule that still repeats', () => {
+    setup()
+    expect(within(rowOf('Nube')).getByLabelText('Se repite todos los meses')).toBeTruthy()
+    expect(within(rowOf('Luz de octubre')).queryByLabelText('Se repite todos los meses')).toBeNull()
+    expect(within(rowOf('Heladera')).queryByLabelText('Se repite todos los meses')).toBeNull()
+  })
+
+  it('deletes a plain expense in two clicks', async () => {
+    const { onDelete } = setup()
+    fireEvent.click(screen.getByRole('button', { name: 'Borrar Heladera' }))
+    expect(onDelete).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '¿Borrar?' }))
+    await waitFor(() => expect(onDelete).toHaveBeenCalledWith('e1'))
+  })
+
+  it('asks first what to do with one that repeats', () => {
+    const { onDelete, onDeleteRepeating } = setup()
+    fireEvent.click(screen.getByRole('button', { name: 'Borrar Nube' }))
+    expect(onDeleteRepeating).toHaveBeenCalledWith(expenses[1])
+    expect(onDelete).not.toHaveBeenCalled()
+  })
+
+  it('says why an expense could not be deleted', async () => {
+    setup({ onDelete: vi.fn().mockRejectedValue(new Error('No se pudo borrar')) })
+    fireEvent.click(screen.getByRole('button', { name: 'Borrar Heladera' }))
+    fireEvent.click(screen.getByRole('button', { name: '¿Borrar?' }))
+    expect(await screen.findByText('No se pudo borrar')).toBeTruthy()
+  })
+
+  it('opens an expense to edit and narrows to a card from the tabs', () => {
+    const { onEdit, onFilterChange } = setup()
+    fireEvent.click(screen.getByRole('button', { name: 'Editar Heladera' }))
+    expect(onEdit).toHaveBeenCalledWith(expenses[0])
+    fireEvent.click(screen.getByRole('tab', { name: /Visa/ }))
+    expect(onFilterChange).toHaveBeenCalledWith('c1')
+  })
+
+  it('does not let add an expense without a card', () => {
+    setup({ cards: [], expenses: [] })
+    expect(screen.getByRole('button', { name: /Agregar gasto/ }).disabled).toBe(true)
+  })
+})

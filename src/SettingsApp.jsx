@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ChartSpline, Download, Eraser, KeyRound, RefreshCw, Upload } from 'lucide-react'
+import { ChartSpline, Download, Eraser, ExternalLink, KeyRound, RefreshCw, Shapes, Upload } from 'lucide-react'
 import AppMenu, { MenuButton, SCREEN_ICONS, STATUS_COLORS, STATUS_LABELS, useAppMenu } from './components/AppMenu.jsx'
 import BackupModal from './components/BackupModal.jsx'
 import FinnhubKeyModal from './components/FinnhubKeyModal.jsx'
@@ -8,11 +8,16 @@ import ResetModal from './components/ResetModal.jsx'
 import { BACKUP_TEXTS, backupCounts } from './components/backupTexts.js'
 import { downloadBackup, downloadFullBackup, lastBackups } from './services/backupLog.js'
 import { CONNECTION_CHECKS, runConnectionChecks } from './services/connectionChecks.js'
-import { resetData, restoreBackup, saveSettings } from './services/dataStore.js'
+import { resetData, restoreBackup, restoreStarterCategories, saveSettings } from './services/dataStore.js'
+import { LATEST_RELEASE_URL, fetchLatestVersion } from './services/releases.js'
 import { getFinnhubKey, isFinnhubKeyAccepted, setFinnhubKey } from './services/finnhubQuotes.js'
 import { APP_NAME, SCREENS } from './screens.js'
 import { BACKUP_KINDS, backupFingerprint } from './utils/backup.js'
+import { missingStarters } from './utils/categories.js'
 import { formatDate } from './utils/format.js'
+import { compareVersions } from './utils/version.js'
+import { STARTER_CATEGORIES } from '../server/starterCategories.js'
+import { listed } from './components/backupTexts.js'
 
 // What `open` holds while the backup of the whole app, the form of the key or the one to
 // start over is the one open.
@@ -43,6 +48,17 @@ function fullStatus(statuses) {
   if (statuses.every(({ state }) => state === 'fresh')) return { state: 'fresh', text: 'Al día · todas las pantallas tienen su último backup' }
   if (statuses.every(({ state }) => state === 'never')) return { state: 'never', text: 'Nunca se descargó' }
   return { state: 'stale', text: 'Hay cambios que no están en ningún backup' }
+}
+
+// How this copy of the app (`version`, null in the dev server) stands against the last
+// release published (`latest`: undefined while asking, null when GitHub didn't answer).
+function versionStatus(version, latest) {
+  if (latest === undefined) return { state: 'never', text: 'Buscando la última versión publicada…' }
+  if (latest === null) return { state: 'never', text: 'No se pudo consultar la última versión publicada' }
+  if (!version) return { state: 'never', text: `Última publicada: ${latest}` }
+  return compareVersions(version, latest) < 0
+    ? { state: 'stale', text: `Hay una más nueva: ${latest}`, newer: true }
+    : { state: 'fresh', text: 'Es la última publicada' }
 }
 
 // A row of the list of backups: what it is, how up to date, and its two buttons.
@@ -83,7 +99,13 @@ export default function SettingsApp({ initial }) {
   const [finnhubKey, setKey] = useState(getFinnhubKey)
   // What each service answered, by its id; the ones still missing are being asked.
   const [results, setResults] = useState({})
+  // The last release published: undefined while asking, null when GitHub didn't answer.
+  const [latest, setLatest] = useState(undefined)
+  const [restoring, setRestoring] = useState(false)
   const menu = useAppMenu()
+  useEffect(() => {
+    fetchLatestVersion().then(setLatest, () => setLatest(null))
+  }, [])
   // The modal downloads too: what it left is read again when it closes.
   const close = useCallback(() => {
     setOpen(null)
@@ -120,6 +142,19 @@ export default function SettingsApp({ initial }) {
     setData((prev) => ({ ...prev, ...full }))
   }
 
+  // Brings back the starter categories that were deleted, after the ones there are.
+  const restoreStarters = async () => {
+    setRestoring(true)
+    try {
+      const { categories } = await restoreStarterCategories()
+      setData((prev) => ({ ...prev, categories: { categories } }))
+      setError('')
+    } catch (restoreError) {
+      setError(restoreError.message)
+    }
+    setRestoring(false)
+  }
+
   // '' removes it. Throws with the reason when it can't be saved.
   const saveKey = async (key) => {
     if (key && !(await isFinnhubKeyAccepted(key))) {
@@ -135,6 +170,8 @@ export default function SettingsApp({ initial }) {
   const categorized = [...data.cards.expenses, ...data.movements.movements]
   const statuses = Object.fromEntries(BACKUP_KINDS.map((kind) => [kind, backupStatus(data[kind], last[kind])]))
   const overall = fullStatus(Object.values(statuses))
+  const missing = missingStarters(data.categories.categories, STARTER_CATEGORIES)
+  const release = versionStatus(data.version, latest)
   const connections = CONNECTION_CHECKS.map(({ id, name, source, use }) => ({
     id,
     name,
@@ -242,6 +279,47 @@ export default function SettingsApp({ initial }) {
                 <button type="button" className="ghost-button" onClick={() => setOpen(RESET)}>
                   <Eraser size={14} /> Elegir qué vaciar
                 </button>
+              </div>
+            </li>
+            <li className="settings__row">
+              <Shapes size={20} className="settings__icon" aria-hidden="true" />
+              <div className="settings__main">
+                <strong>Categorías de arranque</strong>
+                <span className="muted">Las {STARTER_CATEGORIES.length} que trae una app nueva. Las que tenés no se tocan.</span>
+                <span className={`settings__status muted is-${missing.length ? 'stale' : 'fresh'}`}>
+                  {missing.length
+                    ? `${missing.length === 1 ? 'Falta' : 'Faltan'} ${listed(missing.map((category) => category.name))}`
+                    : 'Están todas'}
+                </span>
+              </div>
+              {missing.length > 0 && (
+                <div className="settings__actions">
+                  <button type="button" className="ghost-button" disabled={restoring} onClick={restoreStarters}>
+                    <RefreshCw size={14} /> {missing.length === 1 ? 'Volver a crearla' : 'Volver a crearlas'}
+                  </button>
+                </div>
+              )}
+            </li>
+          </ul>
+        </section>
+
+        <section className="settings__section">
+          <div className="assets__toolbar">
+            <h3>Acerca de</h3>
+          </div>
+          <ul className="settings__list">
+            <li className="settings__row">
+              <ChartSpline size={20} className="settings__icon" aria-hidden="true" />
+              <div className="settings__main">
+                <strong>
+                  {APP_NAME} <span className="muted">· {data.version ?? 'copia de desarrollo'}</span>
+                </strong>
+                <span className={`settings__status muted is-${release.state}`}>{release.text}</span>
+              </div>
+              <div className="settings__actions">
+                <a className="ghost-button" href={LATEST_RELEASE_URL} target="_blank" rel="noreferrer">
+                  <ExternalLink size={14} /> {release.newer ? 'Descargar la nueva' : 'Ver la última'}
+                </a>
               </div>
             </li>
           </ul>

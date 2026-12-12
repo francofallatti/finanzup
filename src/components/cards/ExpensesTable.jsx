@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { Pencil, Plus, Repeat, Trash2 } from 'lucide-react'
 import ConfirmButton from '../ConfirmButton.jsx'
 import CategoryIcon from '../categories/CategoryIcon.jsx'
 import { dollarKind, expenseStatus } from '../../utils/cards.js'
@@ -12,6 +12,8 @@ import { formatARS, formatIsoDate, formatUSD } from '../../utils/format.js'
 // Each expense shows its category when it has one (`categories`: all of them).
 // An expense in dollars shows in dollars, with what it is in pesos at today's dollar of its
 // card on hover (`dollars`: `{ card, official }`, null without a rate).
+// `repeatingIds` are the rules of the expenses that still repeat: their charges carry a
+// mark, and deleting one asks first (`onDeleteRepeating`) whether it is to stop.
 export default function ExpensesTable({
   expenses,
   cards,
@@ -24,6 +26,8 @@ export default function ExpensesTable({
   onAdd,
   onEdit,
   onDelete,
+  repeatingIds,
+  onDeleteRepeating,
 }) {
   const [error, setError] = useState('')
   const cardOf = (expense) => cards.find((card) => card.id === expense.cardId)
@@ -113,7 +117,14 @@ export default function ExpensesTable({
               return (
                 <tr key={expense.id}>
                   <td>{formatIsoDate(expense.date)}</td>
-                  <td>{expense.description}</td>
+                  <td>
+                    {expense.description}
+                    {repeatingIds.has(expense.recurringId) && (
+                      <span className="expense-repeats" title="Se repite todos los meses">
+                        <Repeat size={12} aria-label="Se repite todos los meses" />
+                      </span>
+                    )}
+                  </td>
                   <td>
                     {category ? (
                       <span className="asset-name">
@@ -159,14 +170,25 @@ export default function ExpensesTable({
                       >
                         <Pencil size={14} />
                       </button>
-                      <ConfirmButton
-                        className="order__delete"
-                        ariaLabel={`Borrar ${expense.description}`}
-                        confirmLabel="¿Borrar?"
-                        onConfirm={() => remove(expense.id)}
-                      >
-                        <Trash2 size={14} />
-                      </ConfirmButton>
+                      {repeatingIds.has(expense.recurringId) ? (
+                        <button
+                          type="button"
+                          className="order__delete"
+                          aria-label={`Borrar ${expense.description}`}
+                          onClick={() => onDeleteRepeating(expense)}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      ) : (
+                        <ConfirmButton
+                          className="order__delete"
+                          ariaLabel={`Borrar ${expense.description}`}
+                          confirmLabel="¿Borrar?"
+                          onConfirm={() => remove(expense.id)}
+                        >
+                          <Trash2 size={14} />
+                        </ConfirmButton>
+                      )}
                     </div>
                   </td>
                 </tr>

@@ -2804,3 +2804,26 @@ tbody tr:hover {
   gap: 12px;
   font-size: 13px;
 }
+
+/* A link that looks like a button (the releases, in the settings). */
+a.ghost-button {
+  text-decoration: none;
+}
+
+/* The mark of an expense that repeats every month, next to its description. */
+.expense-repeats {
+  display: inline-flex;
+  margin-left: 6px;
+  color: var(--muted);
+  vertical-align: middle;
+}
+
+.modal__actions--stacked {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.ghost-button.danger {
+  color: var(--down);
+  border-color: var(--down);
+}

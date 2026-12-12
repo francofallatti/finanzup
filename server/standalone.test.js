@@ -453,6 +453,60 @@ describe('standalone server', () => {
     expect(await get('/api/targets')).toEqual([])
   })
 
+  it('brings back the starter categories that were deleted, after the ones there are', async () => {
+    const [first, second] = STARTER_CATEGORIES
+    const own = { id: 'k-own', name: 'Mascotas', color: '#60a5fa', icon: 'tag', kind: 'expense' }
+    await send('/api/categories', 'POST', own)
+    await send('/api/categories', 'DELETE', { ids: [first.id, second.id] })
+
+    const response = await send('/api/categories/starter', 'POST')
+    expect(response.status).toBe(200)
+    const { added, categories } = await response.json()
+    expect(added).toBe(2)
+    expect(categories).toEqual([...STARTER_CATEGORIES.slice(2), own, first, second])
+    expect(await get('/api/categories')).toEqual(categories)
+    expect((await (await send('/api/categories/starter', 'POST')).json()).added).toBe(0)
+
+    await send('/api/categories', 'DELETE', { ids: [own.id] })
+    await send('/api/categories', 'PUT', { ids: STARTER_CATEGORIES.map((category) => category.id) })
+    expect(await get('/api/categories')).toEqual(STARTER_CATEGORIES)
+  })
+
+  it('says which release it is: none when not built for one', async () => {
+    expect((await get('/api/ping')).version).toBeNull()
+  })
+
+  it('charges the expenses that repeat when the expenses are read', async () => {
+    const card = { id: 'c-rec', name: 'Visa', limit: 1000, color: '#60a5fa' }
+    await send('/api/cards', 'POST', card)
+    // Two months back: the charges of last month and of this one are due (the 1st has come).
+    const now = new Date()
+    const monthOf = (back) => {
+      const date = new Date(now.getFullYear(), now.getMonth() - back, 1)
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+    }
+    const rule = { id: 'r1', cardId: card.id, description: 'Nube', amount: 4.5, currency: 'USD', day: 1, last: monthOf(2) }
+    expect((await send('/api/card-recurring', 'POST', { ...rule, cardId: 'gone' })).status).toBe(400)
+    expect((await send('/api/card-recurring', 'POST', rule)).status).toBe(201)
+
+    const charges = await get('/api/card-expenses')
+    expect(charges.map((expense) => expense.id)).toEqual([`r1-${monthOf(1)}`, `r1-${monthOf(0)}`])
+    expect(charges[1]).toMatchObject({ date: `${monthOf(0)}-01`, amount: 4.5, currency: 'USD', installments: 1, recurringId: 'r1' })
+    expect(await get('/api/card-recurring')).toEqual([{ ...rule, last: monthOf(0) }])
+    // Read again, nothing is added; one deleted does not come back.
+    await send('/api/card-expenses', 'DELETE', { ids: [charges[0].id] })
+    expect(await get('/api/card-expenses')).toHaveLength(1)
+
+    // A new price is for what comes: the charge already made keeps its own.
+    expect((await send('/api/card-recurring', 'PATCH', { id: 'r1', changes: { amount: 5 } })).status).toBe(200)
+    expect((await get('/api/card-expenses'))[0].amount).toBe(4.5)
+
+    await send('/api/card-recurring', 'DELETE', { ids: ['r1'] })
+    await send('/api/card-expenses', 'DELETE', { ids: [charges[1].id] })
+    await send('/api/cards', 'DELETE', { ids: [card.id] })
+    expect(await get('/api/card-expenses')).toEqual([])
+  })
+
   it('starts over the screens it is told, keeping what they had', async () => {
     const card = { id: 'c1', name: 'Visa', limit: 1000, color: '#60a5fa' }
     await send('/api/cards', 'POST', card)

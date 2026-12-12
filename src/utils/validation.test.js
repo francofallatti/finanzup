@@ -5,6 +5,7 @@ import {
   isValidCard,
   isValidCardExpense,
   isValidBudget,
+  isValidRecurring,
   isValidTargets,
   isValidCategory,
   isValidMovement,
@@ -400,5 +401,23 @@ describe('isValidTargets', () => {
     expect(isValidTargets([byType[0], { ...byType[1], percent: '40' }])).toBe(false)
     expect(isValidTargets([{ ...byType[0], percent: 100, note: 'x' }])).toBe(false)
     expect(isValidTargets({ kind: 'type' })).toBe(false)
+  })
+})
+
+describe('isValidRecurring', () => {
+  const rule = { id: 'r1', cardId: 'c1', description: 'Nube', amount: 4.5, currency: 'USD', day: 31, last: '2026-10' }
+
+  it('accepts a rule in pesos or in dollars, with or without a category', () => {
+    expect(isValidRecurring(rule)).toBe(true)
+    expect(isValidRecurring({ ...rule, currency: undefined, categoryId: 'k1' })).toBe(true)
+  })
+
+  it('rejects a day or a month that is not one, and an amount of 0', () => {
+    expect(isValidRecurring({ ...rule, day: 0 })).toBe(false)
+    expect(isValidRecurring({ ...rule, day: 1.5 })).toBe(false)
+    expect(isValidRecurring({ ...rule, last: '2026-13' })).toBe(false)
+    expect(isValidRecurring({ ...rule, last: '2026-10-01' })).toBe(false)
+    expect(isValidRecurring({ ...rule, amount: 0 })).toBe(false)
+    expect(isValidRecurring({ ...rule, currency: 'EUR' })).toBe(false)
   })
 })

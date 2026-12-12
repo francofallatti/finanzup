@@ -35,10 +35,17 @@ export async function loadData() {
 
 // What the credit cards page starts with: its own two documents and the categories.
 export async function loadCardData() {
-  const [cards, expenses, categories, accounts] = await Promise.all(
-    ['/api/cards', '/api/card-expenses', '/api/categories', '/api/accounts'].map(read),
+  const [cards, expenses, recurring, categories, accounts] = await Promise.all(
+    ['/api/cards', '/api/card-expenses', '/api/card-recurring', '/api/categories', '/api/accounts'].map(read),
   )
-  return { cards, expenses, categories, accounts }
+  return { cards, expenses, recurring, categories, accounts }
+}
+
+// The expenses of the cards and the rules of the ones that repeat, read again: the server
+// adds the charges that are due as it reads them.
+export async function loadCardExpenses() {
+  const [expenses, recurring] = await Promise.all(['/api/card-expenses', '/api/card-recurring'].map(read))
+  return { expenses, recurring }
 }
 
 // What the budget page starts with: its document, and what it is measured against.
@@ -105,6 +112,9 @@ export const restoreBackup = (backup) => request('/api/backup', 'PUT', backup)
 // has them. Resolves to `{ full }`, what each one was left with, by its kind.
 export const resetData = (kinds) => request('/api/reset', 'POST', { kinds })
 
+// Brings back the starter categories that are gone: `{ categories, added }`.
+export const restoreStarterCategories = () => request('/api/categories/starter', 'POST')
+
 export const saveSettings = (settings) => request('/api/settings', 'PUT', settings)
 
 // What the categories page starts with: its one document, and what is filed under them
@@ -119,24 +129,28 @@ export async function loadCategoryData() {
 // What the settings screen starts with: everything that goes in a backup, by its kind, and
 // the settings (the Finnhub key).
 export async function loadSettingsData() {
-  const [assets, transactions, targets, cards, expenses, categories, accounts, transfers, movements, budget, settings] = await Promise.all(
+  const [assets, transactions, targets, cards, expenses, recurring, categories, accounts, transfers, movements, budget, settings, ping] = await Promise.all(
     [
       '/api/assets',
       '/api/transactions',
       '/api/targets',
       '/api/cards',
       '/api/card-expenses',
+      '/api/card-recurring',
       '/api/categories',
       '/api/accounts',
       '/api/transfers',
       '/api/movements',
       '/api/budget',
       '/api/settings',
+      '/api/ping',
     ].map(read),
   )
   return {
+    // The release this copy of the app is; null in the dev server.
+    version: ping.version ?? null,
     portfolio: { assets, transactions, targets },
-    cards: { cards, expenses },
+    cards: { cards, expenses, recurring },
     categories: { categories },
     accounts: { accounts, transfers },
     movements: { movements },

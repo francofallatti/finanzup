@@ -12,3 +12,6 @@ export const SCREENS = [
   { path: '/categories', label: 'Categorías' },
   { path: '/settings', label: 'Configuración' },
 ]
+
+// The public repository on GitHub: its releases carry the executable.
+export const APP_REPO = 'francofallatti/finanzup'

@@ -12,8 +12,9 @@ import { describeBackup, restoreData } from '../scripts/restoreData.js'
 import { APP_NAME } from '../src/screens.js'
 import { APP_ID } from './api.js'
 import { startServer } from './standalone.js'
-// Written by scripts/build-exe.js: the built app, each file in base64.
-import builtApp from './dist-assets.generated.js'
+// Written by scripts/build-exe.js: the built app, each file in base64, and the release it
+// was built for (null when built by hand).
+import builtApp, { version } from './dist-assets.generated.js'
 
 // Fixed, because the browser keeps preferences and the last quotes per address.
 const FIRST_PORT = 4783
@@ -64,7 +65,7 @@ async function main() {
   for (let port = FIRST_PORT; port < FIRST_PORT + PORT_ATTEMPTS; port++) {
     const url = `http://${HOST}:${port}`
     try {
-      await startServer({ dataDir, safetyDir, assets, port, host: HOST })
+      await startServer({ dataDir, safetyDir, assets, port, host: HOST, version })
     } catch (error) {
       if (error.code !== 'EADDRINUSE') throw error
       // Opened twice: the first copy is already serving, so just show it. Unless it has
@@ -75,7 +76,7 @@ async function main() {
       return
     }
 
-    console.log(`${APP_NAME} está corriendo en ${url}`)
+    console.log(`${APP_NAME}${version ? ` ${version}` : ''} está corriendo en ${url}`)
     console.log(`Tus datos se guardan en ${dataDir}`)
     console.log('\nDejá esta ventana abierta mientras lo usás. Para apagarlo, cerrala.')
     openBrowser(url)

@@ -28,11 +28,9 @@ Lo de abajo son sugerencias para ir eligiendo: nada está decidido.
 ### 4. Datos
 
 - [ ] **Dónde están los datos**: la carpeta (`src/data/` o `data/` al lado del ejecutable) y cuánto hay en cada documento.
-- [ ] **Categorías de arranque**: volver a crear las que vienen de fábrica si se borraron.
 
 ### 5. Acerca de
 
-- [ ] **Versión de la app** y enlace a la última publicada, para saber si hay un ejecutable más nuevo.
 - [ ] **Enlaces a los roadmaps** o a un resumen de lo que viene.
 
 ## Hecho
@@ -49,3 +47,8 @@ Lo de abajo son sugerencias para ir eligiendo: nada está decidido.
 ### 4. Datos
 
 - [x] **Empezar de cero**: vaciar una pantalla, varias o toda la app, que quedan como en una app recién instalada. Antes guarda una copia en `backups/`, como hace la restauración, y avisa si hay cambios que no están en ningún backup descargado.
+- [x] **Categorías de arranque**: la configuración dice cuáles de las de fábrica faltan y las vuelve a crear, sin tocar las que hay. Una que se renombró no vuelve duplicada.
+
+### 5. Acerca de
+
+- [x] **Versión de la app** y enlace a la última publicada: la configuración muestra la versión del ejecutable y avisa si en GitHub hay una más nueva. Cada Release lleva su versión adentro desde el próximo.

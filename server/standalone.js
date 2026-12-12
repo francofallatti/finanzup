@@ -17,8 +17,8 @@ const PAGES = SCREENS.map((screen) => screen.path)
 
 // `assets` maps each path of the built app ('/index.html') to `{ type, body }`.
 // Resolves with the server once it listens; rejects if the port is taken (`EADDRINUSE`).
-export function startServer({ dataDir, safetyDir, assets, port, host = '127.0.0.1' }) {
-  const api = createApi({ dataDir, safetyDir })
+export function startServer({ dataDir, safetyDir, assets, port, host = '127.0.0.1', version = null }) {
+  const api = createApi({ dataDir, safetyDir, version })
 
   const server = http.createServer((req, res) => {
     api(req, res, () => {

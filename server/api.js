@@ -4,9 +4,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { findTransferError } from '../src/utils/accounts.js'
-import { findParentError } from '../src/utils/categories.js'
+import { recurringCharges } from '../src/utils/cards.js'
+import { findParentError, missingStarters } from '../src/utils/categories.js'
 import { budgetToBackup } from '../src/utils/backup.js'
 import { usedSymbols } from '../src/utils/portfolio.js'
+import { localDay } from '../src/utils/validation.js'
 import {
   isValidAccount,
   isValidAsset,
@@ -15,6 +17,7 @@ import {
   isValidCardExpense,
   isValidCategory,
   isValidMovement,
+  isValidRecurring,
   isValidSettings,
   isValidTargets,
   isValidTransaction,
@@ -31,6 +34,7 @@ const YAHOO_URL = 'https://query1.finance.yahoo.com'
 const SETTINGS_FILE = 'settings.json'
 const BUDGET_FILE = 'budget.json'
 const TARGETS_FILE = 'targets.json'
+const RECURRING_FILE = 'card-recurring.json'
 // What each document holds before anything is saved.
 // The documents whose items are filed under a category (`categoryId`).
 const CATEGORIZED_FILES = ['card-expenses.json', 'movements.json']
@@ -42,6 +46,8 @@ const EMPTY_DOCUMENTS = {
   // The credit cards page (/credit-card) keeps its own documents.
   'cards.json': [],
   'card-expenses.json': [],
+  // The expenses of the cards that repeat every month.
+  [RECURRING_FILE]: [],
   // The categories of the whole app (/categories).
   'categories.json': STARTER_CATEGORIES,
   // The expense manager (/expenses): what came in and what went out.
@@ -56,12 +62,15 @@ const EMPTY_DOCUMENTS = {
 // Each kind of backup as a new app has it: what starting over leaves.
 const EMPTY_BACKUPS = {
   portfolio: { assets: STARTER_ASSETS, transactions: [], targets: [] },
-  cards: { cards: [], expenses: [] },
+  cards: { cards: [], expenses: [], recurring: [] },
   categories: { categories: STARTER_CATEGORIES },
   accounts: { accounts: [], transfers: [] },
   movements: { movements: [] },
   budget: budgetToBackup(EMPTY_DOCUMENTS[BUDGET_FILE]),
 }
+
+// Reading these adds first the charges that are due.
+const RECURRING_ROUTES = ['/api/card-expenses', '/api/card-recurring']
 
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'))
 
@@ -183,7 +192,8 @@ async function proxyYahoo(target, res) {
 // Returns a middleware `(req, res, next)` for everything under `/api/`.
 // `dataDir` holds the JSON documents (created empty if missing) and `safetyDir` keeps what
 // a restore replaces. `finnhubKey` is the key to use while none was saved from the app.
-export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
+// `version` is the release the executable was built for; null in the dev server.
+export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null }) {
   fs.mkdirSync(dataDir, { recursive: true })
   for (const [name, content] of Object.entries(EMPTY_DOCUMENTS)) {
     if (!fs.existsSync(path.join(dataDir, name))) writeJson(path.join(dataDir, name), content)
@@ -201,6 +211,17 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
       ...readJson(dataFile('cards.json')).flatMap((card) => (card.payments ?? []).map((payment) => payment.accountId)),
       ...readJson(dataFile('movements.json')).map((movement) => movement.accountId),
     ])
+
+  // Adds the charges the expenses that repeat owe up to today, before they are read: every
+  // screen that lists the expenses of the cards sees them, whichever opens first.
+  const chargeRecurring = () => {
+    const rules = readJson(dataFile(RECURRING_FILE))
+    if (!rules.length) return
+    const expenses = readJson(dataFile('card-expenses.json'))
+    const charges = recurringCharges(rules, expenses, readJson(dataFile('cards.json')), localDay())
+    if (charges.added.length) writeJson(dataFile('card-expenses.json'), [...expenses, ...charges.added])
+    if (charges.changed) writeJson(dataFile(RECURRING_FILE), charges.rules)
+  }
 
   // GET returns the whole array and POST appends the request body to it.
   // `uniqueKey` rejects items whose value for that field already exists.
@@ -260,8 +281,20 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
       idKey: 'id',
       editable: {
         key: 'id',
-        fields: ['cardId', 'date', 'description', 'amount', 'installments', 'currency', 'categoryId'],
+        fields: ['cardId', 'date', 'description', 'amount', 'installments', 'currency', 'categoryId', 'recurringId'],
       },
+    },
+    // The expenses that repeat: each rule charges a plain expense every month (`chargeRecurring`).
+    '/api/card-recurring': {
+      file: dataFile(RECURRING_FILE),
+      validate: (rule) =>
+        isValidRecurring(rule) &&
+        readJson(dataFile('cards.json')).some((card) => card.id === rule.cardId) &&
+        (rule.categoryId === undefined ||
+          readJson(dataFile('categories.json')).some((category) => category.id === rule.categoryId)),
+      uniqueKey: 'id',
+      idKey: 'id',
+      editable: { key: 'id', fields: ['cardId', 'description', 'amount', 'currency', 'categoryId', 'day'] },
     },
     '/api/accounts': {
       file: dataFile('accounts.json'),
@@ -338,7 +371,8 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
         return fits ? null : 'Los gastos solo pueden pasar a otra categoría del mismo tipo'
       },
       beforeDelete: (ids, { moveTo }) => {
-        for (const file of CATEGORIZED_FILES.map(dataFile)) {
+        // The rules of the expenses that repeat follow their category too.
+        for (const file of [...CATEGORIZED_FILES, RECURRING_FILE].map(dataFile)) {
           const items = readJson(file)
           if (!items.some((item) => ids.includes(item.categoryId))) continue
           writeJson(
@@ -360,7 +394,7 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
   async function handle(route, target, req, res, next) {
     const { method } = req
 
-    if (route === '/api/ping' && method === 'GET') return sendJson(res, 200, { app: APP_ID, startedAt })
+    if (route === '/api/ping' && method === 'GET') return sendJson(res, 200, { app: APP_ID, startedAt, version })
 
     if (route.startsWith('/api/yahoo/') && method === 'GET') {
       return proxyYahoo(target.slice('/api/yahoo'.length), res)
@@ -424,8 +458,17 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
       return sendJson(res, 200, { full })
     }
 
+    // POST brings back the starter categories that are gone, after the ones there are.
+    if (route === '/api/categories/starter' && method === 'POST') {
+      const categories = readJson(dataFile('categories.json'))
+      const added = missingStarters(categories, STARTER_CATEGORIES)
+      if (added.length) writeJson(dataFile('categories.json'), [...categories, ...added])
+      return sendJson(res, 200, { categories: [...categories, ...added], added: added.length })
+    }
+
     const store = stores[route]
     if (!store) return next()
+    if (method === 'GET' && RECURRING_ROUTES.includes(route)) chargeRecurring()
     if (method === 'GET') return sendJson(res, 200, readJson(store.file))
 
     const write = writerFor(store, method)

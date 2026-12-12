@@ -15,6 +15,7 @@ import {
   isValidCardExpense,
   isValidCategory,
   isValidMovement,
+  isValidRecurring,
   isValidTargets,
   isValidTransaction,
   isValidTransfer,
@@ -45,7 +46,9 @@ const TRANSACTION_FIELDS = [
 // The target allocation of the portfolio goes with it.
 const TARGET_FIELDS = ['kind', 'key', 'percent']
 const CARD_FIELDS = ['id', 'name', 'limit', 'color', 'last4', 'closingDay', 'dueDay', 'statements', 'payments', 'dollar']
-const EXPENSE_FIELDS = ['id', 'cardId', 'date', 'description', 'amount', 'installments', 'currency', 'categoryId']
+const EXPENSE_FIELDS = ['id', 'cardId', 'date', 'description', 'amount', 'installments', 'currency', 'categoryId', 'recurringId']
+// The expenses that repeat go with the cards.
+const RECURRING_FIELDS = ['id', 'cardId', 'description', 'amount', 'currency', 'categoryId', 'day', 'last']
 const CATEGORY_FIELDS = ['id', 'name', 'color', 'icon', 'kind', 'parentId']
 const ACCOUNT_FIELDS = ['id', 'name', 'color', 'currency', 'balance', 'reserved', 'icon', 'portfolio', 'dollar']
 const TRANSFER_FIELDS = ['id', 'date', 'fromId', 'toId', 'amount', 'received']
@@ -73,11 +76,12 @@ const KINDS = {
     records: {
       card: { key: 'cards', id: 'id', fields: CARD_FIELDS },
       expense: { key: 'expenses', id: 'id', fields: EXPENSE_FIELDS },
+      recurring: { key: 'recurring', id: 'id', fields: RECURRING_FIELDS },
     },
-    columns: ['record', ...new Set([...EXPENSE_FIELDS, ...CARD_FIELDS])],
+    columns: ['record', ...new Set([...EXPENSE_FIELDS, ...CARD_FIELDS, ...RECURRING_FIELDS])],
     // A file from before the payments of the statements, the dollar of the card or the
     // categories: every release since the first one with cards can still be restored.
-    optional: ['payments', 'dollar', 'categoryId'],
+    optional: ['payments', 'dollar', 'categoryId', 'recurringId', 'day', 'last'],
     file: 'cards-backup',
   },
   categories: {
@@ -139,6 +143,7 @@ const NUMERIC = new Set([
   'ratio',
   'limit',
   'installments',
+  'day',
   'closingDay',
   'dueDay',
   'balance',
@@ -359,7 +364,7 @@ export const parseAnyBackupCsv = (text) => (isFullBackupCsv(text) ? parseFullBac
 
 const firstRepeated = (values) => values.find((value, index) => values.indexOf(value) !== index)
 
-function findCardsError({ cards, expenses }, today) {
+function findCardsError({ cards, expenses, recurring = [] }, today) {
   if (!Array.isArray(cards) || !Array.isArray(expenses)) return 'el backup no tiene las tarjetas con sus gastos'
   const badCard = cards.find((card) => !isValidCard(card))
   if (badCard) return `la tarjeta ${badCard.name ?? '(sin nombre)'} tiene datos inválidos`
@@ -369,7 +374,11 @@ function findCardsError({ cards, expenses }, today) {
   if (firstRepeated(expenses.map((expense) => expense.id))) return 'hay un gasto repetido'
   const cardIds = new Set(cards.map((card) => card.id))
   const lost = expenses.find((expense) => !cardIds.has(expense.cardId))
-  return lost ? `el gasto ${lost.description} es de una tarjeta que no está en el backup` : null
+  if (lost) return `el gasto ${lost.description} es de una tarjeta que no está en el backup`
+  if (!Array.isArray(recurring) || !recurring.every(isValidRecurring)) return 'hay un gasto que se repite con datos inválidos'
+  if (firstRepeated(recurring.map((rule) => rule.id))) return 'hay un gasto que se repite cargado dos veces'
+  const adrift = recurring.find((rule) => !cardIds.has(rule.cardId))
+  return adrift ? `el gasto que se repite ${adrift.description} es de una tarjeta que no está en el backup` : null
 }
 
 function findCategoriesError({ categories }) {

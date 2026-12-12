@@ -1,10 +1,14 @@
 import { useMemo, useState } from 'react'
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { readPreference, savePreference } from '../../services/preferences.js'
 import { SPENDING_VIEWS, spendingSeries } from '../../utils/cards.js'
 import { formatARS, formatAxisARS, formatIsoDate, formatMonth } from '../../utils/format.js'
 import { THEME } from '../../utils/theme.js'
 
 const COLOR = THEME.accent2
+// The view is remembered between visits.
+const VIEW_KEY = 'spending-view'
+const isView = (key) => SPENDING_VIEWS.some((view) => view.key === key)
 
 // A point's key ('2026-11-27', '2026-11' or '2026') the way the axis shows it.
 const labelOf = (key) => {
@@ -32,7 +36,11 @@ const SUMMARY = { day: 'Comprado en 30 días', month: 'Vencido hasta este mes', 
 // installments already committed. `cards` say when each one is paid (closing and due day)
 // and `scope` names the card when it's not all of them.
 export default function SpendingChart({ expenses, cards, today, dollars, scope }) {
-  const [view, setView] = useState('month')
+  const [view, setView] = useState(() => readPreference(VIEW_KEY, 'month', isView))
+  const changeView = (next) => {
+    setView(next)
+    savePreference(VIEW_KEY, next)
+  }
   const data = useMemo(
     () =>
       spendingSeries(expenses, view, today, cards, dollars).map((point, index, points) => {
@@ -59,7 +67,7 @@ export default function SpendingChart({ expenses, cards, today, dollars, scope }
         </h3>
         <div className="segmented" role="group" aria-label="Agrupar los gastos">
           {SPENDING_VIEWS.map((item) => (
-            <button key={item.key} type="button" aria-pressed={view === item.key} onClick={() => setView(item.key)}>
+            <button key={item.key} type="button" aria-pressed={view === item.key} onClick={() => changeView(item.key)}>
               {item.label}
             </button>
           ))}
