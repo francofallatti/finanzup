@@ -3,6 +3,11 @@ import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import { createApi } from './server/api.js'
 
+// The port of `npm run dev`, apart from the one of the executable (4783, in server/exe.js), so
+// both can be open at once. It is fixed: if it is taken, the dev server says so instead of
+// moving to the next one, where the browser would not have what it remembers for this address.
+const DEV_PORT = 5173
+
 const at = (dir) => fileURLToPath(new URL(dir, import.meta.url))
 
 // The local API (server/api.js) inside the dev server, over the documents in src/data.
@@ -19,6 +24,7 @@ function jsonStore(finnhubKey) {
 
 export default defineConfig(({ mode }) => ({
   plugins: [react(), jsonStore(loadEnv(mode, process.cwd()).VITE_FINNHUB_API_KEY)],
+  server: { port: DEV_PORT, strictPort: true },
   build: {
     // The charts library is most of the bundle and changes far less often than the app.
     rolldownOptions: {

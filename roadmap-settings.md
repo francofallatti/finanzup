@@ -1,6 +1,6 @@
 # Roadmap: configuración
 
-Qué va a tener la pantalla de configuración (`/settings`) y en qué orden. La idea: un solo lugar para lo que hoy está repartido por la app (la key de Finnhub en el menú, un botón "Backup" en cada pantalla, las preferencias que cada pantalla recuerda por su lado) y para lo que vale para toda la app. Por ahora tiene los backups, el de cada pantalla y el de toda la app; lo demás sigue repartido. Arriba va lo pendiente y al final lo hecho.
+Qué va a tener la pantalla de configuración (`/settings`) y en qué orden. La idea: un solo lugar para lo que hoy está repartido por la app (la key de Finnhub en el menú, un botón "Backup" en cada pantalla, las preferencias que cada pantalla recuerda por su lado) y para lo que vale para toda la app. Por ahora tiene los backups (el de cada pantalla y el de toda la app), las conexiones y la key de Finnhub; lo demás sigue repartido. Arriba va lo pendiente y al final lo hecho.
 
 Lo de abajo son sugerencias para ir eligiendo: nada está decidido.
 
@@ -8,9 +8,7 @@ Lo de abajo son sugerencias para ir eligiendo: nada está decidido.
 
 ### 1. Lo que ya existe, en un solo lugar
 
-- [ ] **La key de Finnhub**: cargarla, cambiarla o quitarla desde acá. Hoy se hace desde "Conexiones" en el menú del portfolio (`FinnhubKeyModal`); el menú puede quedar solo con el estado y un enlace.
 - [ ] **Lo que reemplazó cada restauración** (`backups/`): ver la lista y volver a una.
-- [ ] **Estado de las conexiones** (Binance, Finnhub, dolarapi, argentinadatos, Yahoo): todas juntas, no solo las de la pantalla abierta.
 
 ### 2. Monedas y dólar
 
@@ -45,3 +43,6 @@ Lo de abajo son sugerencias para ir eligiendo: nada está decidido.
 - [x] **La pantalla en el menú** ("Configuración", `/settings`), con el aviso de que todavía no está implementada.
 - [x] **Los backups juntos**: exportar y restaurar el de cada pantalla (portfolio, tarjetas, categorías, cuentas, gestor de gastos) desde una sola lista, con la fecha del último que se descargó y un aviso si los datos cambiaron desde entonces. Los botones "Backup" de cada pantalla quedaron.
 - [x] **Un backup de toda la app**: "Descargar todo" baja un solo archivo con las seis pantallas y "Restaurar todo" lo restaura, mostrando antes qué cambia en cada una. El presupuesto, que no entraba en ninguno, tiene su fila en la lista.
+- [x] **La key de Finnhub**: cargarla, cambiarla o quitarla desde acá, en la fila de Finnhub. El botón del menú del portfolio quedó.
+- [x] **Estado de las conexiones** (Binance, Finnhub, Yahoo, dolarapi, argentinadatos): todas juntas, con para qué se usa cada una y si responde ahora; "Probar de nuevo" las vuelve a consultar.
+- [x] **Sin recuadro**: las secciones son listas apoyadas sobre el fondo, como la tabla del portfolio, y el backup completo es la primera fila de la lista.

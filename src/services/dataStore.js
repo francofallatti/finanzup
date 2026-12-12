@@ -109,9 +109,10 @@ export async function loadCategoryData() {
   return { categories, expenses: [...cardExpenses, ...movements] }
 }
 
-// What the settings screen starts with: everything that goes in a backup, by its kind.
+// What the settings screen starts with: everything that goes in a backup, by its kind, and
+// the settings (the Finnhub key).
 export async function loadSettingsData() {
-  const [assets, transactions, cards, expenses, categories, accounts, transfers, movements, budget] = await Promise.all(
+  const [assets, transactions, cards, expenses, categories, accounts, transfers, movements, budget, settings] = await Promise.all(
     [
       '/api/assets',
       '/api/transactions',
@@ -122,6 +123,7 @@ export async function loadSettingsData() {
       '/api/transfers',
       '/api/movements',
       '/api/budget',
+      '/api/settings',
     ].map(read),
   )
   return {
@@ -131,5 +133,6 @@ export async function loadSettingsData() {
     accounts: { accounts, transfers },
     movements: { movements },
     budget: budgetToBackup(budget),
+    settings,
   }
 }

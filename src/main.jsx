@@ -49,14 +49,21 @@ const LOADERS = {
     return <CategoriesApp initial={data} />
   },
   '/settings': async () => {
-    const [{ default: SettingsApp }, data] = await Promise.all([import('./SettingsApp.jsx'), loadSettingsData()])
+    const [{ default: SettingsApp }, { settings, ...data }] = await Promise.all([
+      import('./SettingsApp.jsx'),
+      loadSettingsData(),
+    ])
+    setFinnhubKey(settings.finnhubKey)
     return <SettingsApp initial={data} />
   },
 }
 // Any other address shows the portfolio.
 const address = window.location.pathname.replace(/\/+$/, '') || '/'
 const path = LOADERS[address] ? address : '/'
-document.title = `${SCREENS.find((screen) => screen.path === path).label} · ${APP_NAME}`
+// The dev server marks its tabs ('CI · Categorías · FinanzUp'), to tell them from the ones of
+// the executable when both are open. A build never has the mark: `DEV` is false in it.
+const mark = import.meta.env.DEV ? 'CI · ' : ''
+document.title = `${mark}${SCREENS.find((screen) => screen.path === path).label} · ${APP_NAME}`
 
 // The data is read from the local server on start, not built into the app: the same
 // build works for any portfolio and carries none.

@@ -13,7 +13,7 @@ export const SCREEN_ICONS = {
   '/settings': Settings,
 }
 
-const LABELS = {
+export const STATUS_LABELS = {
   live: 'En vivo',
   connecting: 'Conectando…',
   idle: 'Sin activos',
@@ -23,7 +23,7 @@ const LABELS = {
   disabled: 'Sin key',
 }
 
-const COLORS = {
+export const STATUS_COLORS = {
   live: 'var(--up)',
   connecting: 'var(--accent)',
   idle: 'var(--muted)',
@@ -37,8 +37,8 @@ const COLORS = {
 // is down, amber when it works in part, none (null) while all is well.
 const alertColor = (connections) => {
   const statuses = connections.map((connection) => connection.status)
-  if (statuses.some((status) => status === 'error' || status === 'offline')) return COLORS.error
-  return statuses.includes('partial') ? COLORS.partial : null
+  if (statuses.some((status) => status === 'error' || status === 'offline')) return STATUS_COLORS.error
+  return statuses.includes('partial') ? STATUS_COLORS.partial : null
 }
 
 // In a wide window the menu pushes the page aside; in a narrow one it opens over it.
@@ -107,11 +107,11 @@ function Connection({ name, source, status, label, detail, hint, action }) {
   const Icon = action?.icon
   return (
     <li className="connection" title={hint}>
-      <span className="connection__dot" style={{ background: COLORS[status] }} />
+      <span className="connection__dot" style={{ background: STATUS_COLORS[status] }} />
       <span className="connection__name">
         {name} <span className="muted">· {source}</span>
       </span>
-      <span className="connection__status">{label ?? LABELS[status]}</span>
+      <span className="connection__status">{label ?? STATUS_LABELS[status]}</span>
       {detail && <span className="connection__detail">{detail}</span>}
       {action && (
         <button type="button" className="connection__action" onClick={action.onClick}>
@@ -124,7 +124,7 @@ function Connection({ name, source, status, label, detail, hint, action }) {
 
 // The side menu of every screen: the screens to go to (`current` is the path of this one)
 // and, at the bottom, the `connections` of this screen:
-// `[{ name, source, status, label?, detail?, hint?, action? }]`, with `status` one of LABELS.
+// `[{ name, source, status, label?, detail?, hint?, action? }]`, with `status` one of STATUS_LABELS.
 // `menu` comes from useAppMenu.
 export default function AppMenu({ menu, current, connections = [] }) {
   return (

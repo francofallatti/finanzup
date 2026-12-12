@@ -2283,23 +2283,47 @@ tbody tr:hover {
   font-size: 12px;
 }
 
-/* Settings (/settings) */
+/* Settings (/settings): lists laid on the page, like the table of the portfolio. */
 
 .settings {
   display: flex;
   flex-direction: column;
-  gap: 24px;
-  max-width: 900px;
-  margin: 0 auto;
+  gap: 40px;
+}
+
+.settings__section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.settings__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--border);
 }
 
 .settings__row {
+  display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 4px;
+  border-bottom: 1px solid var(--border);
 }
 
 .settings__icon {
   flex-shrink: 0;
   color: var(--muted);
+}
+
+/* As wide as an icon, so the names of both lists line up. */
+.settings__dot {
+  flex-shrink: 0;
+  margin: 0 6px;
 }
 
 .settings__main {
@@ -2312,6 +2336,11 @@ tbody tr:hover {
 
 .settings__main span {
   font-size: 13px;
+}
+
+.settings__main strong span {
+  font-size: inherit;
+  font-weight: 400;
 }
 
 .settings__status.is-fresh {
@@ -2328,7 +2357,7 @@ tbody tr:hover {
   gap: 8px;
 }
 
-.settings__restore-all,
+.settings__small,
 .settings__actions .ghost-button {
   display: inline-flex;
   align-items: center;
