@@ -5,13 +5,21 @@ import CategoryIcon from './CategoryIcon.jsx'
 import IconField from './IconField.jsx'
 import IconPickerModal from './IconPickerModal.jsx'
 import { useCloseOnEscape } from '../../hooks/useCloseOnEscape.js'
-import { MAIN_ICONS, KIND_LABELS, isNameTaken, subcategoriesOf } from '../../utils/categories.js'
+import {
+  MAIN_ICONS,
+  KIND_LABELS,
+  findKeywordError,
+  isNameTaken,
+  parseKeywords,
+  subcategoriesOf,
+} from '../../utils/categories.js'
 import { pickColor } from '../../utils/colors.js'
 
 // Adds a category of `kind`, or edits `editing` (its kind stays). `categories` are all the
 // existing ones: they keep a name from repeating inside its kind and let a new one start
 // with a color of its own. `parentId` is the category a new one starts under, as its
-// subcategory, with its icon and color. `onSubmit` gets the whole category and throws with the reason
+// subcategory, with its icon and color. Its keywords are the rules that file an expense
+// under it on their own. `onSubmit` gets the whole category and throws with the reason
 // when it can't be saved.
 export default function CategoryModal({ editing = null, kind, parentId, categories, onSubmit, onClose }) {
   const startsUnder = categories.find((category) => category.id === parentId)
@@ -24,6 +32,8 @@ export default function CategoryModal({ editing = null, kind, parentId, categori
       pickColor(`category-${categories.length}`, categories.map((category) => category.color)),
     // '' is a main category.
     parentId: editing?.parentId ?? parentId ?? '',
+    // As they are typed: 'YPF, Shell'.
+    keywords: (editing?.keywords ?? []).join(', '),
   }))
   // The main categories of the kind it can hang from. One that has subcategories stays a main one.
   const parents = categories.filter(
@@ -50,17 +60,23 @@ export default function CategoryModal({ editing = null, kind, parentId, categori
       )
     }
 
+    const keywords = parseKeywords(form.keywords)
+    const category = {
+      id: editing?.id ?? crypto.randomUUID(),
+      name,
+      color: form.color,
+      icon: form.icon,
+      kind,
+      ...(under && { parentId: under }),
+      ...(keywords.length > 0 && { keywords }),
+    }
+    const taken = findKeywordError(category, categories)
+    if (taken) return setError(`${taken}: una palabra clave va en una sola categoría.`)
+
     setError('')
     setSaving(true)
     try {
-      await onSubmit({
-        id: editing?.id ?? crypto.randomUUID(),
-        name,
-        color: form.color,
-        icon: form.icon,
-        kind,
-        ...(under && { parentId: under }),
-      })
+      await onSubmit(category)
     } catch (saveError) {
       setError(saveError.message)
       setSaving(false)
@@ -138,6 +154,21 @@ export default function CategoryModal({ editing = null, kind, parentId, categori
             Color
             <ColorPicker inline value={form.color} onChange={(color) => setForm((prev) => ({ ...prev, color }))} />
           </div>
+
+          <label>
+            Palabras clave (opcional)
+            <input
+              type="text"
+              value={form.keywords}
+              onChange={(event) => setForm((prev) => ({ ...prev, keywords: event.target.value }))}
+              placeholder={kind === 'income' ? 'Haberes, honorarios…' : 'YPF, Shell, Axion…'}
+              autoComplete="off"
+            />
+          </label>
+          <p className="modal__hint">
+            Separadas por comas. Al cargar {kind === 'income' ? 'un ingreso' : 'un gasto'} cuya descripción tenga
+            alguna, se propone esta categoría.
+          </p>
 
           <div className="category-preview">
             <CategoryIcon icon={form.icon} color={form.color} />

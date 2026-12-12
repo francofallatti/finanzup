@@ -133,6 +133,22 @@ describe('standalone server', () => {
     expect((await fetch(`${url}/api/transactions`)).status).toBe(500)
   })
 
+  it('keeps the keywords of a category, each in one category of its kind', async () => {
+    const fuel = { id: 'k1', name: 'Nafta', color: '#4ade80', icon: 'fuel', kind: 'expense', keywords: ['YPF', 'Shell'] }
+    const gas = { id: 'k2', name: 'Gas', color: '#4ade80', icon: 'flame', kind: 'expense' }
+    expect((await send('/api/categories', 'POST', fuel)).status).toBe(201)
+    expect((await send('/api/categories', 'POST', { ...gas, keywords: ['ypf'] })).status).toBe(400)
+    expect((await send('/api/categories', 'POST', { ...gas, id: 'k3', kind: 'income', icon: 'banknote', keywords: ['ypf'] })).status).toBe(201)
+    expect((await send('/api/categories', 'POST', gas)).status).toBe(201)
+    expect((await send('/api/categories', 'PATCH', { id: 'k2', changes: { keywords: ['Shell'] } })).status).toBe(400)
+    expect((await send('/api/categories', 'PATCH', { id: 'k2', changes: { keywords: ['Metrogas'] } })).status).toBe(200)
+    expect((await send('/api/categories', 'PATCH', { id: 'k1', changes: { keywords: ['YPF'] } })).status).toBe(200)
+    expect((await send('/api/categories', 'PATCH', { id: 'k2', changes: { keywords: null } })).status).toBe(200)
+    const saved = await get('/api/categories')
+    expect(saved.find((category) => category.id === 'k1').keywords).toEqual(['YPF'])
+    expect(saved.find((category) => category.id === 'k2')).toEqual(gas)
+  })
+
   it('starts with the usual categories and keeps changes: kind fixed, name, color and icon editable', async () => {
     const category = { id: 'k1', name: 'Supermercado', color: '#4ade80', icon: 'shopping-cart', kind: 'expense' }
     expect(await get('/api/categories')).toEqual(STARTER_CATEGORIES)

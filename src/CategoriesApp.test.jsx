@@ -1,7 +1,16 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import CategoriesApp from './CategoriesApp.jsx'
+import { updateItem } from './services/dataStore.js'
+
+vi.mock('./services/dataStore.js', () => ({
+  deleteItems: vi.fn(),
+  reorderItems: vi.fn(),
+  restoreBackup: vi.fn(),
+  saveItem: vi.fn(),
+  updateItem: vi.fn().mockResolvedValue(),
+}))
 
 // The screen shows the month of today: the tests stand on a fixed day.
 beforeEach(() => {
@@ -33,7 +42,7 @@ const movements = [
   { id: 'm4', date: '2026-12-01', type: 'income', amount: 900000, description: 'Sueldo', categoryId: 'k4' },
   { id: 'm5', date: '2026-11-01', type: 'income', amount: 750000, description: 'Sueldo', categoryId: 'k4' },
 ]
-const setup = () => render(<CategoriesApp initial={{ categories, cards, cardExpenses, movements }} />)
+const setup = (initial = {}) => render(<CategoriesApp initial={{ categories, cards, cardExpenses, movements, ...initial }} />)
 const rowOf = (name) => screen.getByText(name, { selector: '.categories__name' }).closest('li')
 const spentOf = (name) => rowOf(name).querySelector('.categories__spent')
 
@@ -77,5 +86,44 @@ describe('CategoriesApp: the month of each category', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Mes siguiente' }))
     // January: nothing yet, against December.
     expect(spentOf('Comida').textContent).toMatch(/\$\s0−100%/)
+  })
+})
+
+describe('CategoriesApp: the keywords of the categories', () => {
+  const withRules = categories.map((category) =>
+    category.id === 'k3' ? { ...category, keywords: ['Nafta', 'Colectivo'] } : category,
+  )
+  const loose = [
+    { id: 'e3', cardId: 'c1', date: '2026-12-04', description: 'NAFTA ruta 9', amount: 40000, installments: 1 },
+    { id: 'e4', cardId: 'c1', date: '2026-12-06', description: 'Kiosco', amount: 900, installments: 1 },
+  ]
+  const looseMovement = { id: 'm6', date: '2026-12-07', type: 'expense', amount: 1500, description: 'Colectivo 60' }
+
+  it('says how many rules a category has, and nothing about applying them when all is filed', () => {
+    setup({ categories: withRules })
+    expect(rowOf('Transporte').textContent).toMatch(/2 reglas/)
+    expect(rowOf('Comida').textContent).not.toMatch(/regla/)
+    expect(screen.queryByRole('button', { name: 'Revisar y aplicar' })).toBeNull()
+  })
+
+  it('files what has no category and matches a keyword, after showing it', async () => {
+    setup({ categories: withRules, cardExpenses: [...cardExpenses, ...loose], movements: [...movements, looseMovement] })
+    expect(screen.getByText(/Hay 2 movimientos sin categoría/)).toBeTruthy()
+    expect(spentOf('Transporte').textContent).toMatch(/20\.000/)
+    fireEvent.click(screen.getByRole('button', { name: 'Revisar y aplicar' }))
+    const dialog = screen.getByRole('dialog')
+    expect(dialog.textContent).toMatch(/NAFTA ruta 9.*por «Nafta».*Transporte/)
+    expect(dialog.textContent).toMatch(/Colectivo 60.*por «Colectivo»/)
+    expect(dialog.textContent).not.toMatch(/Kiosco/)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }))
+    expect(updateItem).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '¿Categorizar 2?' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(updateItem).toHaveBeenCalledWith('/api/card-expenses', 'e3', { categoryId: 'k3' })
+    expect(updateItem).toHaveBeenCalledWith('/api/movements', 'm6', { categoryId: 'k3' })
+    // They count in the category now, and there is nothing left to apply.
+    expect(spentOf('Transporte').textContent).toMatch(/61\.500/)
+    expect(screen.queryByText(/sin categoría que coincide/)).toBeNull()
   })
 })

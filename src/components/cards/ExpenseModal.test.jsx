@@ -12,7 +12,7 @@ const cards = [
 ]
 const categories = [
   { id: 'k1', name: 'Servicios', color: '#facc15', icon: 'zap', kind: 'expense' },
-  { id: 'k2', name: 'Luz', color: '#facc15', icon: 'zap', kind: 'expense', parentId: 'k1' },
+  { id: 'k2', name: 'Luz', color: '#facc15', icon: 'zap', kind: 'expense', parentId: 'k1', keywords: ['Edesur'] },
 ]
 
 const setup = (props = {}) => {
@@ -92,6 +92,31 @@ describe('ExpenseModal', () => {
     const [expense, options] = onSubmit.mock.calls[0]
     expect(expense).toEqual({ id: 'e1', cardId: 'c2', date: '2026-10-05', description: 'Internet', amount: 26000, installments: 1 })
     expect(options).toEqual({ repeats: false })
+  })
+
+  it('proposes the category of a keyword in the description, until one is chosen by hand', async () => {
+    const { onSubmit } = setup()
+    type('Descripción', 'Pago EDESUR noviembre')
+    expect(screen.getByLabelText('Categoría (opcional)').value).toBe('k2')
+    expect(screen.getByText(/Sugerida por «Edesur»/)).toBeTruthy()
+    type('Descripción', 'Kiosco')
+    expect(screen.getByLabelText('Categoría (opcional)').value).toBe('')
+
+    type('Categoría (opcional)', 'k1')
+    type('Descripción', 'Edesur')
+    expect(screen.getByLabelText('Categoría (opcional)').value).toBe('k1')
+    expect(screen.queryByText(/Sugerida por/)).toBeNull()
+    type('Monto total (ARS)', '15000')
+    save()
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled())
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ description: 'Edesur', categoryId: 'k1' })
+  })
+
+  it('leaves the category of an expense being edited as it is', () => {
+    const editing = { id: 'e1', cardId: 'c1', date: '2026-11-02', description: 'Gas', amount: 9000, installments: 1, categoryId: 'k1' }
+    setup({ editing })
+    type('Descripción', 'Edesur')
+    expect(screen.getByLabelText('Categoría (opcional)').value).toBe('k1')
   })
 
   it('shows why it could not be saved and lets try again', async () => {

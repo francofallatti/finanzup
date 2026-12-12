@@ -5,7 +5,7 @@
 // the expense manager's (its movements) and the budget's (the income of the month and its
 // parts).
 import { findTransferError } from './accounts.js'
-import { findParentError } from './categories.js'
+import { findKeywordError, findParentError } from './categories.js'
 import { findLedgerError } from './portfolio.js'
 import {
   isValidAccount,
@@ -49,7 +49,7 @@ const CARD_FIELDS = ['id', 'name', 'limit', 'color', 'last4', 'closingDay', 'due
 const EXPENSE_FIELDS = ['id', 'cardId', 'date', 'description', 'amount', 'installments', 'currency', 'categoryId', 'recurringId']
 // The expenses that repeat go with the cards.
 const RECURRING_FIELDS = ['id', 'cardId', 'description', 'amount', 'currency', 'categoryId', 'day', 'last']
-const CATEGORY_FIELDS = ['id', 'name', 'color', 'icon', 'kind', 'parentId']
+const CATEGORY_FIELDS = ['id', 'name', 'color', 'icon', 'kind', 'parentId', 'keywords']
 const ACCOUNT_FIELDS = ['id', 'name', 'color', 'currency', 'balance', 'reserved', 'icon', 'portfolio', 'dollar']
 const TRANSFER_FIELDS = ['id', 'date', 'fromId', 'toId', 'amount', 'received']
 const MOVEMENT_FIELDS = ['id', 'date', 'type', 'amount', 'description', 'categoryId', 'accountId', 'currency']
@@ -87,7 +87,7 @@ const KINDS = {
   categories: {
     records: { category: { key: 'categories', id: 'id', fields: CATEGORY_FIELDS } },
     columns: ['record', ...CATEGORY_FIELDS],
-    optional: ['parentId'],
+    optional: ['parentId', 'keywords'],
     file: 'categories-backup',
   },
   accounts: {
@@ -154,7 +154,7 @@ const NUMERIC = new Set([
 // Fields that are either `true` or missing: they go as `true` in their cell.
 const FLAGS = new Set(['reserved'])
 // Fields that hold a list: they go as JSON in their cell.
-const LISTS = new Set(['statements', 'payments', 'categoryIds'])
+const LISTS = new Set(['statements', 'payments', 'categoryIds', 'keywords'])
 const NUMBER = /^-?\d+(\.\d+)?(e[+-]?\d+)?$/i
 // The mark some editors put at the start of a UTF-8 file.
 const BOM = 0xfeff
@@ -387,7 +387,8 @@ function findCategoriesError({ categories }) {
   if (bad) return `la categoría ${bad.name ?? '(sin nombre)'} tiene datos inválidos`
   if (firstRepeated(categories.map((category) => category.id))) return 'hay una categoría repetida'
   const misplaced = categories.find((category) => findParentError(category, categories))
-  return misplaced ? `la categoría ${misplaced.name} no puede ser subcategoría: ${findParentError(misplaced, categories)}` : null
+  if (misplaced) return `la categoría ${misplaced.name} no puede ser subcategoría: ${findParentError(misplaced, categories)}`
+  return categories.map((category) => findKeywordError(category, categories)).find(Boolean) ?? null
 }
 
 function findAccountsError({ accounts, transfers }, today) {

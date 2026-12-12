@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { findTransferError } from '../src/utils/accounts.js'
 import { recurringCharges } from '../src/utils/cards.js'
-import { findParentError, missingStarters } from '../src/utils/categories.js'
+import { findKeywordError, findParentError, missingStarters } from '../src/utils/categories.js'
 import { budgetToBackup } from '../src/utils/backup.js'
 import { usedSymbols } from '../src/utils/portfolio.js'
 import { localDay } from '../src/utils/validation.js'
@@ -343,9 +343,12 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null 
     },
     '/api/categories': {
       file: dataFile('categories.json'),
-      // A subcategory hangs from a main category of its kind.
-      validate: (category) =>
-        isValidCategory(category) && !findParentError(category, readJson(dataFile('categories.json'))),
+      // A subcategory hangs from a main category of its kind, and a keyword is of one category.
+      validate: (category) => {
+        if (!isValidCategory(category)) return false
+        const categories = readJson(dataFile('categories.json'))
+        return !findParentError(category, categories) && !findKeywordError(category, categories)
+      },
       uniqueKey: 'id',
       idKey: 'id',
       // A category with expenses or movements stays, unless the request says where they go (`moveTo`):
@@ -387,7 +390,7 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null 
         }
       },
       // The kind stays fixed: an expense category can't turn into an income one.
-      editable: { key: 'id', fields: ['name', 'color', 'icon', 'parentId'] },
+      editable: { key: 'id', fields: ['name', 'color', 'icon', 'parentId', 'keywords'] },
     },
   }
 

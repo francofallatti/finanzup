@@ -1,10 +1,11 @@
 import { useCallback, useMemo, useState } from 'react'
-import { ChevronDown, ChevronLeft, ChevronRight, GripHorizontal, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, GripHorizontal, Pencil, Plus, Trash2, WandSparkles } from 'lucide-react'
 import AppMenu, { MenuButton, useAppMenu } from './components/AppMenu.jsx'
 import BackupModal from './components/BackupModal.jsx'
 import ConfirmButton from './components/ConfirmButton.jsx'
 import CategoryIcon from './components/categories/CategoryIcon.jsx'
 import CategoryModal from './components/categories/CategoryModal.jsx'
+import ApplyRulesModal from './components/categories/ApplyRulesModal.jsx'
 import DeleteCategoryModal from './components/categories/DeleteCategoryModal.jsx'
 import { deleteItems, reorderItems, restoreBackup, saveItem, updateItem } from './services/dataStore.js'
 import { useCardDollars } from './hooks/useCardDollars.js'
@@ -19,6 +20,7 @@ import {
   categoryMonth,
   categoryTree,
   monthByCategory,
+  pendingByRules,
   placeCategory,
   subcategoriesOf,
 } from './utils/categories.js'
@@ -69,6 +71,26 @@ export default function CategoriesApp({ initial }) {
       ),
     [month, cardExpenses, cards, movements, today, dollars],
   )
+  // What the keywords of the categories would file among what has none.
+  const pending = useMemo(() => pendingByRules(categories, cardExpenses, movements), [categories, cardExpenses, movements])
+  const [applying, setApplying] = useState(false)
+  const closeApplying = useCallback(() => setApplying(false), [])
+  // Files each one under the category its description proposes. What was saved stays saved
+  // if one of them fails.
+  const applyRules = async () => {
+    const filed = new Map()
+    try {
+      for (const { item, source, category } of pending) {
+        await updateItem(source === 'card' ? '/api/card-expenses' : '/api/movements', item.id, { categoryId: category.id })
+        filed.set(item.id, category.id)
+      }
+    } finally {
+      const file = (list) => list.map((item) => (filed.has(item.id) ? { ...item, categoryId: filed.get(item.id) } : item))
+      setCardExpenses(file)
+      setMovements(file)
+    }
+    setApplying(false)
+  }
   const missingRate = withDollars && dollarKinds.some((kind) => !dollars[kind])
   // How many expenses each category has, by its id.
   const usage = useMemo(() => {
@@ -104,8 +126,8 @@ export default function CategoriesApp({ initial }) {
   const save = async (category) => {
     if (modal.category) {
       // The kind stays: the server doesn't edit it. Without a parent, it is a main category again.
-      const { id, name, color, icon, parentId } = category
-      await updateItem('/api/categories', id, { name, color, icon, parentId: parentId ?? null })
+      const { id, name, color, icon, parentId, keywords } = category
+      await updateItem('/api/categories', id, { name, color, icon, parentId: parentId ?? null, keywords: keywords ?? null })
       setCategories((prev) => prev.map((item) => (item.id === id ? category : item)))
     } else {
       await saveItem('/api/categories', category)
@@ -222,6 +244,20 @@ export default function CategoriesApp({ initial }) {
 
       {error && <p className="modal__error">{error}</p>}
 
+      {pending.length > 0 && (
+        <p className="categories__pending">
+          <WandSparkles size={14} />
+          <span>
+            {pending.length === 1
+              ? 'Hay 1 movimiento sin categoría que coincide con tus palabras clave.'
+              : `Hay ${pending.length} movimientos sin categoría que coinciden con tus palabras clave.`}
+          </span>
+          <button type="button" className="statement__reset" onClick={() => setApplying(true)}>
+            Revisar y aplicar
+          </button>
+        </p>
+      )}
+
       <section className="categories">
         {CATEGORY_KINDS.map((kind) => {
           const ofKind = categoriesOfKind(categories, kind)
@@ -316,6 +352,11 @@ export default function CategoriesApp({ initial }) {
                             {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                           </button>
                         )}
+                        {category.keywords?.length > 0 && !isSorting && (
+                          <span className="categories__count" title={`Palabras clave: ${category.keywords.join(', ')}`}>
+                            {category.keywords.length} {category.keywords.length === 1 ? 'regla' : 'reglas'}
+                          </span>
+                        )}
                         {!isSorting && (
                           <MonthAmount
                             spent={categoryMonth(category, ofKind, current, previous)}
@@ -405,6 +446,10 @@ export default function CategoriesApp({ initial }) {
           onConfirm={removeUsed}
           onClose={closeRemoving}
         />
+      )}
+
+      {applying && (
+        <ApplyRulesModal pending={pending} categories={categories} onConfirm={applyRules} onClose={closeApplying} />
       )}
 
       {backupOpen && (

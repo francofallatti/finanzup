@@ -9,9 +9,15 @@ import {
   categoryLabel,
   categoryTree,
   findParentError,
+  areValidKeywords,
   categoryMonth,
+  findKeywordError,
   isNameTaken,
   monthByCategory,
+  normalizeText,
+  parseKeywords,
+  pendingByRules,
+  suggestCategory,
   missingStarters,
   placeCategory,
 } from './categories.js'
@@ -174,5 +180,74 @@ describe('what went through each category in a month', () => {
     expect(categoryMonth(pay, all, november, october)).toEqual({ pesos: 900000, usd: 0, previous: { pesos: 0, usd: 0 }, change: null })
     expect(categoryMonth(pay, all, october, november).change).toBe(-100)
     expect(categoryMonth(pay, all, new Map(), new Map())).toEqual({ pesos: 0, usd: 0, previous: { pesos: 0, usd: 0 }, change: null })
+  })
+})
+
+describe('the rules that file an expense on their own', () => {
+  const base = { color: '#4ade80', icon: 'car', kind: 'expense' }
+  const transport = { ...base, id: 'k1', name: 'Transporte', keywords: ['YPF', 'Estación'] }
+  const services = { ...base, id: 'k2', name: 'Servicios', keywords: ['YPF Gas'] }
+  const light = { ...base, id: 'k3', name: 'Luz', parentId: 'k2', keywords: ['edesur'] }
+  const pay = { ...base, id: 'k4', name: 'Sueldo', kind: 'income', keywords: ['haberes', 'YPF'] }
+  const plain = { ...base, id: 'k5', name: 'Hogar' }
+  const all = [transport, services, light, pay, plain]
+  const forExpenses = all.filter((category) => category.kind === 'expense')
+
+  it('compares texts without minding capitals, accents or spaces', () => {
+    expect(normalizeText('  Estación   de  Servicio ')).toBe('estacion de servicio')
+    expect(parseKeywords(' YPF, shell ,, ypf,  Estación  Sur ')).toEqual(['YPF', 'shell', 'Estación Sur'])
+    expect(parseKeywords(' , ')).toEqual([])
+  })
+
+  it('accepts a list of keywords with something in each, none twice', () => {
+    expect(areValidKeywords(['YPF', 'Shell'])).toBe(true)
+    expect(areValidKeywords([])).toBe(false)
+    expect(areValidKeywords(['YPF', 'ypf'])).toBe(false)
+    expect(areValidKeywords(['YPF', ' '])).toBe(false)
+    expect(areValidKeywords([' YPF'])).toBe(false)
+    expect(areValidKeywords(['YPF', 5])).toBe(false)
+    expect(areValidKeywords('YPF')).toBe(false)
+  })
+
+  it('proposes the category whose keyword is in the description', () => {
+    expect(suggestCategory('ypf full pilar', forExpenses)).toEqual({ category: transport, keyword: 'YPF' })
+    expect(suggestCategory('ESTACION del sol', forExpenses)).toEqual({ category: transport, keyword: 'Estación' })
+    expect(suggestCategory('Pago Edesur', forExpenses).category).toBe(light)
+    expect(suggestCategory('Verdulería', forExpenses)).toBeNull()
+    expect(suggestCategory('', forExpenses)).toBeNull()
+    expect(suggestCategory('ypf', [plain])).toBeNull()
+  })
+
+  it('lets the longest keyword win, as the most specific one', () => {
+    expect(suggestCategory('YPF GAS factura', forExpenses)).toEqual({ category: services, keyword: 'YPF Gas' })
+    expect(suggestCategory('YPF GAS factura', [services, transport]).category).toBe(services)
+  })
+
+  it('keeps a keyword in one category of its kind', () => {
+    expect(findKeywordError(transport, all)).toBeNull()
+    // The same word in a category of the other kind is another rule.
+    expect(findKeywordError(pay, all)).toBeNull()
+    expect(findKeywordError({ ...plain, keywords: ['edesur', 'ypf'] }, all)).toBe('"YPF" ya es una palabra clave de Transporte')
+    expect(findKeywordError({ ...plain, keywords: ['EDESUR'] }, all)).toBe('"edesur" ya es una palabra clave de Servicios › Luz')
+    expect(findKeywordError(plain, all)).toBeNull()
+  })
+
+  it('finds what the rules would file among what has no category', () => {
+    const cardExpenses = [
+      { id: 'e1', cardId: 'c1', date: '2026-11-02', description: 'YPF Pilar', amount: 30000, installments: 1 },
+      { id: 'e2', cardId: 'c1', date: '2026-11-03', description: 'YPF Ruta 8', amount: 28000, installments: 1, categoryId: 'k5' },
+      { id: 'e3', cardId: 'c1', date: '2026-11-04', description: 'Edesur', amount: 15000, installments: 1, categoryId: 'gone' },
+      { id: 'e4', cardId: 'c1', date: '2026-11-05', description: 'Kiosco', amount: 900, installments: 1 },
+    ]
+    const movements = [
+      { id: 'm1', date: '2026-11-01', type: 'income', amount: 900000, description: 'Haberes YPF' },
+      { id: 'm2', date: '2026-11-06', type: 'expense', amount: 5000, description: 'haberes de un amigo' },
+    ]
+    expect(pendingByRules(all, cardExpenses, movements)).toEqual([
+      { item: cardExpenses[0], source: 'card', category: transport, keyword: 'YPF' },
+      { item: cardExpenses[2], source: 'card', category: light, keyword: 'edesur' },
+      { item: movements[0], source: 'movement', category: pay, keyword: 'haberes' },
+    ])
+    expect(pendingByRules([plain], cardExpenses, movements)).toEqual([])
   })
 })

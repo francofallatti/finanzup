@@ -1,6 +1,6 @@
 // What the write endpoints (server/api.js) accept in each JSON document.
 import { ACCOUNT_CURRENCIES, PORTFOLIO_DOLLARS, PORTFOLIO_LINKS } from './accounts.js'
-import { CATEGORY_ICONS, CATEGORY_KINDS } from './categories.js'
+import { CATEGORY_ICONS, CATEGORY_KINDS, areValidKeywords } from './categories.js'
 
 // Local date, with the time of day when it's known.
 const TRANSACTION_DATE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/
@@ -302,10 +302,12 @@ export const isValidTransfer = (transfer, today = localDay()) =>
 
 // A category (categories.json): `kind` says whether it is for expenses or for income, and
 // `icon` is one of CATEGORY_ICONS. A subcategory has `parentId`; the API checks that it fits.
+// `keywords` are the texts that file an expense under it on their own (see suggestCategory).
 export const isValidCategory = (category) =>
   isText(category.id) &&
   isText(category.name) &&
   HEX_COLOR.test(category.color) &&
   CATEGORY_ICONS.includes(category.icon) &&
   CATEGORY_KINDS.includes(category.kind) &&
-  isOptional(category.parentId, isText)
+  isOptional(category.parentId, isText) &&
+  isOptional(category.keywords, areValidKeywords)

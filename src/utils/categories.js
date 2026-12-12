@@ -458,3 +458,80 @@ export function categoryMonth(category, categories, current, previous) {
   const before = total(previous)
   return { ...now, previous: before, change: before.pesos > 0 ? ((now.pesos - before.pesos) / before.pesos) * 100 : null }
 }
+
+// Rules to file an expense on its own: a category can have `keywords` ("YPF", "Shell"), and
+// a description that has one of them proposes that category. Texts are compared without
+// minding capitals, accents or the spaces around.
+export const normalizeText = (text) =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim()
+
+// What a form's "YPF, Shell , ypf" becomes: each keyword trimmed, once.
+export function parseKeywords(text) {
+  const seen = new Set()
+  return text
+    .split(',')
+    .map((keyword) => keyword.replace(/\s+/g, ' ').trim())
+    .filter((keyword) => {
+      const key = normalizeText(keyword)
+      if (!key || seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+}
+
+// A list of keywords as a category keeps it: texts with something in them, none twice.
+export const areValidKeywords = (keywords) =>
+  Array.isArray(keywords) &&
+  keywords.length > 0 &&
+  keywords.every((keyword) => typeof keyword === 'string' && normalizeText(keyword) !== '' && keyword === keyword.trim()) &&
+  new Set(keywords.map(normalizeText)).size === keywords.length
+
+// Why `category` can't keep its keywords among `categories`, or null: a keyword belongs to
+// one category of its kind, or a description would have two places to go.
+export function findKeywordError(category, categories) {
+  const own = new Set((category.keywords ?? []).map(normalizeText))
+  for (const other of categories) {
+    if (other.id === category.id || other.kind !== category.kind) continue
+    const taken = (other.keywords ?? []).find((keyword) => own.has(normalizeText(keyword)))
+    if (taken) return `"${taken}" ya es una palabra clave de ${categoryLabel(other, categories)}`
+  }
+  return null
+}
+
+// The category a description proposes among `categories` (all of one kind), with the keyword
+// that did it: `{ category, keyword }`, or null. The longest keyword wins, as the most
+// specific one ("YPF Gas" over "YPF").
+export function suggestCategory(description, categories) {
+  const text = normalizeText(description ?? '')
+  if (!text) return null
+  let best = null
+  for (const category of categories) {
+    for (const keyword of category.keywords ?? []) {
+      const key = normalizeText(keyword)
+      if (key && text.includes(key) && (!best || key.length > best.length)) best = { category, keyword, length: key.length }
+    }
+  }
+  return best && { category: best.category, keyword: best.keyword }
+}
+
+// What the rules would file among what has no category (or one that is gone): the card
+// expenses under a category for expenses, each movement under one of its type.
+// `[{ item, source: 'card' | 'movement', category, keyword }]`.
+export function pendingByRules(categories, cardExpenses, movements) {
+  const known = new Set(categories.map((category) => category.id))
+  const ofKind = { expense: categoriesOfKind(categories, 'expense'), income: categoriesOfKind(categories, 'income') }
+  const match = (item, source, kind) => {
+    if (known.has(item.categoryId)) return []
+    const found = suggestCategory(item.description, ofKind[kind])
+    return found ? [{ item, source, ...found }] : []
+  }
+  return [
+    ...cardExpenses.flatMap((expense) => match(expense, 'card', 'expense')),
+    ...movements.flatMap((movement) => match(movement, 'movement', movement.type)),
+  ]
+}

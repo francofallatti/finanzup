@@ -8,7 +8,7 @@ Las categorías son de toda la app: las usa el gestor de gastos (`roadmap-expens
 
 ### 3. Más adelante
 
-- [ ] **Reglas para categorizar solo**: si la descripción dice "YPF", va a Transporte. Sirve sobre todo al importar un resumen.
+- [ ] **Aprender las reglas del uso**: al elegir una categoría a mano, ofrecer guardar la palabra clave.
 - [ ] **Unir dos categorías** en una.
 - [ ] **Archivar** una categoría que ya no se usa, sin perder su historia.
 - [ ] **Buscar un ícono** por nombre en la lista completa.
@@ -35,4 +35,5 @@ Las categorías son de toda la app: las usa el gestor de gastos (`roadmap-expens
 ### 3. Más adelante
 
 - [x] **Presupuesto por categoría**: pasó a su propia pantalla (`/budget`, ver `roadmap-budget.md`), donde las categorías se agrupan en partes del ingreso. El tope por categoría quedó pendiente ahí.
+- [x] **Reglas para categorizar solo**: cada categoría tiene sus palabras clave ("YPF", "Shell"); al cargar un gasto de tarjeta o un movimiento, la descripción propone la categoría, y "Revisar y aplicar" categoriza lo que ya estaba cargado sin categoría. Falta usarlas al importar un resumen, cuando exista.
 - [x] **Subcategorías** (Servicios → Luz, Gas, Internet): un nivel, con su nombre, ícono y color. Se agregan con el "+" de la categoría, se mueven con "Dentro de" y un gasto se puede cargar en la categoría o en una de sus subcategorías.

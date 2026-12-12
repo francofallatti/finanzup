@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { useCloseOnEscape } from '../../hooks/useCloseOnEscape.js'
-import { categoriesOfKind, categoryTree } from '../../utils/categories.js'
+import { categoriesOfKind, categoryTree, suggestCategory } from '../../utils/categories.js'
 
 const TYPES = [
   { key: 'expense', label: 'Gasto' },
@@ -49,7 +49,29 @@ export default function MovementModal({
 
   const update = (field) => (event) => setForm((prev) => ({ ...prev, [field]: event.target.value }))
   // The categories are of one kind: changing the type leaves the movement without one.
-  const changeType = (type) => setForm((prev) => (prev.type === type ? prev : { ...prev, type, categoryId: '' }))
+  // The category follows the description (the keywords of the categories of that type) until
+  // one is chosen by hand; a movement being edited keeps the one it has.
+  const [picked, setPicked] = useState(editing !== null)
+  const suggestFor = (description, type) => suggestCategory(description, categoriesOfKind(categories, type))
+  const changeType = (type) => {
+    if (form.type === type) return
+    // The one chosen was of the other type: the description proposes again.
+    setPicked(false)
+    setForm((prev) => ({ ...prev, type, categoryId: suggestFor(prev.description, type)?.category.id ?? '' }))
+  }
+  const changeDescription = (event) => {
+    const description = event.target.value
+    setForm((prev) => ({
+      ...prev,
+      description,
+      ...(!picked && { categoryId: suggestFor(description, prev.type)?.category.id ?? '' }),
+    }))
+  }
+  const changeCategory = (event) => {
+    setPicked(true)
+    setForm((prev) => ({ ...prev, categoryId: event.target.value }))
+  }
+  const suggested = picked ? null : suggestFor(form.description, form.type)
   const isIncome = form.type === 'income'
   const options = categoryTree(categoriesOfKind(categories, form.type))
   // The amount is in the currency of the account; until one is chosen, in the one it was saved in.
@@ -132,14 +154,14 @@ export default function MovementModal({
             <input
               type="text"
               value={form.description}
-              onChange={update('description')}
+              onChange={changeDescription}
               placeholder={isIncome ? 'Sueldo, un trabajo, una venta…' : 'Verdulería, alquiler, un café…'}
             />
           </label>
 
           <label>
             Categoría
-            <select value={form.categoryId} onChange={update('categoryId')}>
+            <select value={form.categoryId} onChange={changeCategory}>
               <option value="">Elegí una categoría</option>
               {options.map((category) => (
                 <option key={category.id} value={category.id}>
@@ -148,6 +170,7 @@ export default function MovementModal({
               ))}
             </select>
           </label>
+          {suggested && <p className="modal__hint">Sugerida por «{suggested.keyword}», una palabra clave de la categoría.</p>}
 
           <label>
             {isIncome ? 'Entra a la cuenta' : 'Sale de la cuenta'}

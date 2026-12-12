@@ -369,6 +369,10 @@ describe('isValidCategory', () => {
     expect(isValidCategory(category)).toBe(true)
     expect(isValidCategory({ ...category, kind: 'income', icon: 'banknote' })).toBe(true)
     expect(isValidCategory({ ...category, parentId: 'k0' })).toBe(true)
+    expect(isValidCategory({ ...category, keywords: ['YPF', 'Shell'] })).toBe(true)
+    expect(isValidCategory({ ...category, keywords: [] })).toBe(false)
+    expect(isValidCategory({ ...category, keywords: ['YPF', 'ypf'] })).toBe(false)
+    expect(isValidCategory({ ...category, keywords: 'YPF' })).toBe(false)
     expect(isValidCategory({ ...category, parentId: '' })).toBe(false)
   })
 
