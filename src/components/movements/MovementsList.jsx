@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { CreditCard, Pencil, Plus, Trash2 } from 'lucide-react'
 import ConfirmButton from '../ConfirmButton.jsx'
 import CategoryIcon from '../categories/CategoryIcon.jsx'
 import { categoryLabel } from '../../utils/categories.js'
@@ -18,6 +18,8 @@ const signed = (amount, currency) => `${amount < 0 ? '−' : '+'}${formatIn(Math
 // left, in each currency it has movements in. The tabs narrow the list to the expenses or the income. `categories` are all of them,
 // and `accounts` the ones a movement can name. One saved without its category or its account
 // (from before they had to be chosen, or left without by deleting them) carries an amber dot.
+// One that comes from the payment of a card statement (`card`) names its card and is not
+// changed here: it links to the cards screen.
 export default function MovementsList({ movements, categories, accounts = [], onAdd, onEdit, onDelete, onBackup }) {
   const [filter, setFilter] = useState('all')
   const [error, setError] = useState('')
@@ -85,19 +87,22 @@ export default function MovementsList({ movements, categories, accounts = [], on
               const category = categoryOf(movement)
               const account = accounts.find((candidate) => candidate.id === movement.accountId)
               const isIncome = movement.type === 'income'
-              const missing = [!category && 'la categoría', !account && 'la cuenta'].filter(Boolean).join(' y ')
+              const { card } = movement
+              const missing = card ? '' : [!category && 'la categoría', !account && 'la cuenta'].filter(Boolean).join(' y ')
               return (
                 <li key={movement.id} className="movements__item">
                   {category ? (
                     <CategoryIcon icon={category.icon} color={category.color} />
                   ) : (
-                    <span className="movements__none" />
+                      <span className="movements__none" />
                   )}
                   <div className="movements__main">
                     <span className="movements__description">{movement.description}</span>
                     <span className="muted">
                       {category ? categoryLabel(category, categories) : 'Sin categoría'}
-                      {` · ${account ? account.name : 'Sin cuenta'}`}
+                      {card
+                        ? [account?.name, card.name].filter(Boolean).map((name) => ` · ${name}`)
+                        : ` · ${account ? account.name : 'Sin cuenta'}`}
                     </span>
                   </div>
                   {missing && (
@@ -106,24 +111,37 @@ export default function MovementsList({ movements, categories, accounts = [], on
                   <strong className={isIncome ? 'up' : undefined}>
                     {signed(isIncome ? movement.amount : -movement.amount, currencyOf(movement))}
                   </strong>
-                  <div className="order__actions">
-                    <button
-                      type="button"
-                      className="order__edit"
-                      aria-label={`Editar ${movement.description}`}
-                      onClick={() => onEdit(movement)}
-                    >
-                      <Pencil size={14} />
-                    </button>
-                    <ConfirmButton
-                      className="order__delete"
-                      ariaLabel={`Borrar ${movement.description}`}
-                      confirmLabel="¿Borrar?"
-                      onConfirm={() => remove(movement.id)}
-                    >
-                      <Trash2 size={14} />
-                    </ConfirmButton>
-                  </div>
+                  {card ? (
+                    <div className="order__actions">
+                      <a
+                        className="order__edit"
+                        href="/credit-card"
+                        aria-label="Ir a las tarjetas de crédito"
+                        title="Viene del pago de un resumen: se cambia en Tarjetas de crédito"
+                      >
+                        <CreditCard size={14} />
+                      </a>
+                    </div>
+                  ) : (
+                    <div className="order__actions">
+                      <button
+                        type="button"
+                        className="order__edit"
+                        aria-label={`Editar ${movement.description}`}
+                        onClick={() => onEdit(movement)}
+                      >
+                        <Pencil size={14} />
+                      </button>
+                      <ConfirmButton
+                        className="order__delete"
+                        ariaLabel={`Borrar ${movement.description}`}
+                        confirmLabel="¿Borrar?"
+                        onConfirm={() => remove(movement.id)}
+                      >
+                        <Trash2 size={14} />
+                      </ConfirmButton>
+                    </div>
+                  )}
                 </li>
               )
             })}

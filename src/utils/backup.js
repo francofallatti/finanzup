@@ -63,6 +63,9 @@ const KINDS = {
       expense: { key: 'expenses', id: 'id', fields: EXPENSE_FIELDS },
     },
     columns: ['record', ...new Set([...EXPENSE_FIELDS, ...CARD_FIELDS])],
+    // A file from before the payments of the statements, the dollar of the card or the
+    // categories: every release since the first one with cards can still be restored.
+    optional: ['payments', 'dollar', 'categoryId'],
     file: 'cards-backup',
   },
   categories: {

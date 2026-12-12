@@ -7,7 +7,8 @@ import DailyChart from './components/movements/DailyChart.jsx'
 import MovementModal from './components/movements/MovementModal.jsx'
 import MovementsList from './components/movements/MovementsList.jsx'
 import { deleteItems, restoreBackup, saveItem, updateItem } from './services/dataStore.js'
-import { addMonths, monthOf } from './utils/cards.js'
+import { useCardDollars } from './hooks/useCardDollars.js'
+import { addMonths, monthOf, paymentMovements } from './utils/cards.js'
 import { formatIn, formatMonth } from './utils/format.js'
 import { MOVEMENT_CURRENCIES, inCurrency, monthMovements, totalsByCurrency } from './utils/movements.js'
 import { localDay } from './utils/validation.js'
@@ -17,10 +18,12 @@ const monthLabel = (month) => formatMonth(new Date(`${month}-15T12:00`))
 
 // The expense manager (/expenses): what came in and what went out in a month, day by day
 // and by category, in pesos and in dollars, each on its own. It keeps its own document
-// (movements.json); the categories and the accounts are only read.
+// (movements.json); the categories and the accounts are only read. The payments of card
+// statements that were sent here (`expenses` in the payment) show as expenses too: they are
+// not saved as movements, and are changed from the cards screen.
 export default function ExpensesApp({ initial }) {
   const [movements, setMovements] = useState(initial.movements)
-  const { categories, accounts } = initial
+  const { categories, accounts, cards, cardExpenses } = initial
   const today = localDay()
   const currentMonth = monthOf(today)
   // The month on screen, as 'YYYY-MM'.
@@ -34,7 +37,22 @@ export default function ExpensesApp({ initial }) {
   // The currency the charts show, when the month has movements in both.
   const [chartCurrency, setChartCurrency] = useState('ARS')
 
-  const shown = useMemo(() => monthMovements(movements, month), [movements, month])
+  const { dollars } = useCardDollars(cards, cardExpenses)
+  const fromCards = useMemo(
+    () =>
+      paymentMovements(cards, cardExpenses, today, dollars).map((movement) => ({
+        ...movement,
+        description: movement.expense
+          ? `${movement.expense.description}${
+              movement.expense.installments > 1 ? ` · cuota ${movement.number}/${movement.expense.installments}` : ''
+            }`
+          : movement.carried
+            ? `Saldo del resumen anterior de ${movement.card.name}`
+            : `Pago ${movement.card.name} · resumen de ${monthLabel(movement.month)}`,
+      })),
+    [cards, cardExpenses, today, dollars],
+  )
+  const shown = useMemo(() => monthMovements([...movements, ...fromCards], month), [movements, fromCards, month])
   const totals = useMemo(() => totalsByCurrency(shown), [shown])
   // The currencies the month has movements in: pesos alone when it has none.
   const used = MOVEMENT_CURRENCIES.filter((currency) => inCurrency(shown, currency).length > 0)

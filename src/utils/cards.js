@@ -295,6 +295,49 @@ export function accountPayments(cards, expenses, today, dollars = null) {
   )
 }
 
+// How the payment of a statement goes to the expense manager (`expenses` in the payment): as
+// one expense for everything paid, or as each expense of the statement. Without it, it doesn't.
+export const PAYMENT_EXPENSES = ['total', 'detail']
+
+// The payments of statements that go to the expense manager, up to `today`, as the expenses
+// they are there: `{ id, date, type: 'expense', amount, card, month, accountId?, categoryId? }`,
+// dated on the day of the payment and in pesos, the dollars at the rate they were paid at
+// (as in accountPayments). With `expenses: 'total'` a payment is one expense for everything
+// paid. With `'detail'`, one per installment of the statement (`expense` and `number`), under
+// the category of its expense, plus what came from the statement before (`carried: true`).
+// A payment of a part is always one expense: its installments would add up to more than was paid.
+export function paymentMovements(cards, expenses, today, dollars = null) {
+  return cards.flatMap((card) =>
+    (card.payments ?? [])
+      .filter((payment) => payment.expenses !== undefined && payment.date <= today)
+      .flatMap((payment) => {
+        const { month, date, accountId } = payment
+        const { pesos, usd, rate, carried } = statementSummary(card, expenses, month, today, dollars)
+        const inPesos = (amount, dollarAmount) => Math.round((amount + dollarAmount * (rate ?? 0)) * 100) / 100
+        const id = `payment-${card.id}-${month}`
+        const base = { date, type: 'expense', card, month, ...(accountId !== undefined && { accountId }) }
+        if (payment.expenses !== 'detail' || isPartialPayment(payment))
+          return [{ ...base, id, amount: inPesos(payment.pesos ?? pesos, payment.usd ?? usd) }]
+        const installments = expenses
+          .filter((expense) => expense.cardId === card.id)
+          .flatMap((expense) =>
+            installmentPlan(expense, card, () => rate)
+              .filter((installment) => installment.month === month)
+              .map((installment) => ({
+                ...base,
+                id: `${id}-${expense.id}`,
+                amount: installment.amount,
+                expense,
+                number: installment.number,
+                ...(expense.categoryId !== undefined && { categoryId: expense.categoryId }),
+              })),
+          )
+        return [...installments, { ...base, id: `${id}-carried`, amount: inPesos(carried.pesos, carried.usd), carried: true }]
+      })
+      .filter((movement) => movement.amount > 0),
+  )
+}
+
 // The last statement of `card` that closed before `today`, the one that is paid next.
 export const closedStatement = (card, expenses, today, dollars = null) =>
   statementSummary(card, expenses, addMonths(statementMonth(today, card), -1), today, dollars)

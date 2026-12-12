@@ -68,12 +68,13 @@ export async function loadAccountData() {
   return { accounts, transfers, cards, cardExpenses, movements, assets, transactions, settings }
 }
 
-// What the expense manager starts with: its movements and the categories they are filed under.
+// What the expense manager starts with: its movements, the categories and the accounts they
+// name, and the cards with their expenses, for the payments of statements that go to it.
 export async function loadMovementData() {
-  const [movements, categories, accounts] = await Promise.all(
-    ['/api/movements', '/api/categories', '/api/accounts'].map(read),
+  const [movements, categories, accounts, cards, cardExpenses] = await Promise.all(
+    ['/api/movements', '/api/categories', '/api/accounts', '/api/cards', '/api/card-expenses'].map(read),
   )
-  return { movements, categories, accounts }
+  return { movements, categories, accounts, cards, cardExpenses }
 }
 
 // Replaces the whole budget: `{ income, groups }`.

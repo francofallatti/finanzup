@@ -192,6 +192,29 @@ describe('the backup of the expense manager', () => {
   })
 })
 
+describe('a backup of the cards exported by an older version', () => {
+  it('is read without the columns that came later: payments, the dollar of the card and the category', () => {
+    const first = [
+      'record,id,cardId,date,description,amount,installments,currency,name,limit,color,last4,closingDay,dueDay,statements',
+      'card,c1,,,,,,,Visa,1000000,#f87171,1234,25,5,',
+      'expense,e1,c1,2026-10-10,Súper,30000.5,3,,,,,,,,',
+      'end,2,,,,,,,,,,,,,',
+      '',
+    ].join('\r\n')
+    const backup = parseBackupCsv(first)
+    expect(backup).toEqual({
+      cards: [{ id: 'c1', name: 'Visa', limit: 1000000, color: '#f87171', last4: '1234', closingDay: 25, dueDay: 5 }],
+      expenses: [{ id: 'e1', cardId: 'c1', date: '2026-10-10', description: 'Súper', amount: 30000.5, installments: 3 }],
+    })
+    expect(findBackupError(backup, '2026-11-12')).toBeNull()
+
+    // With the payments and the dollar, from before the categories.
+    const header = 'record,id,cardId,date,description,amount,installments,currency,name,limit,color,last4,closingDay,dueDay,statements,payments,dollar'
+    const later = [header, 'card,c1,,,,,,,Visa,1000000,#f87171,,,,,,official', 'end,1,,,,,,,,,,,,,,,', ''].join('\r\n')
+    expect(parseBackupCsv(later).cards[0].dollar).toBe('official')
+  })
+})
+
 describe('the backup of the accounts', () => {
   it('rebuilds exactly the accounts and their transfers, in a file of its own', () => {
     const csv = toBackupCsv(accountData)

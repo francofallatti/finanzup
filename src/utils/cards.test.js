@@ -12,6 +12,7 @@ import {
   hasDollars,
   installmentPlan,
   openStatement,
+  paymentMovements,
   rateOn,
   spendingSeries,
   statementBalance,
@@ -584,6 +585,53 @@ describe('accountPayments', () => {
     expect(accountPayments(paying({ accountId: undefined }), expenses, TODAY)).toEqual([])
     expect(accountPayments(paying(), expenses, '2026-10-30')).toEqual([])
     expect(accountPayments(CARDS, expenses, TODAY)).toEqual([])
+  })
+})
+
+describe('paymentMovements', () => {
+  const TODAY = '2026-11-10'
+  // A statement with 600 pesos in a category, and US$10.
+  const expenses = [expense({ categoryId: 'c1' }), expense({ id: 'e2', amount: 10, currency: 'USD', installments: 2 })]
+  const payment = { month: '2026-10', date: '2026-10-31', dollar: 'other', rate: 1000, accountId: 'a1' }
+  const paying = (extra) => [{ ...CARDS[0], payments: [{ ...payment, ...extra }] }, CARDS[1]]
+  const base = { date: '2026-10-31', type: 'expense', card: expect.anything(), month: '2026-10', accountId: 'a1' }
+
+  it('leaves out the payments that were not sent to the expense manager', () => {
+    expect(paymentMovements(paying(), expenses, TODAY)).toEqual([])
+    expect(paymentMovements(paying({ expenses: 'total' }), expenses, '2026-10-30')).toEqual([])
+  })
+
+  it('gives one expense for everything that was paid, in pesos', () => {
+    expect(paymentMovements(paying({ expenses: 'total' }), expenses, TODAY)).toEqual([
+      { ...base, id: 'payment-visa-2026-10', amount: 5600 },
+    ])
+  })
+
+  it('gives each installment of the statement under its category', () => {
+    expect(paymentMovements(paying({ expenses: 'detail' }), expenses, TODAY)).toEqual([
+      { ...base, id: 'payment-visa-2026-10-e1', amount: 600, expense: expenses[0], number: 1, categoryId: 'c1' },
+      { ...base, id: 'payment-visa-2026-10-e2', amount: 5000, expense: expenses[1], number: 1 },
+    ])
+  })
+
+  it('gives a payment of a part as one expense, for what was paid', () => {
+    const [part] = paymentMovements(paying({ expenses: 'detail', pesos: 200, usd: 1 }), expenses, TODAY)
+    expect(part).toEqual({ ...base, id: 'payment-visa-2026-10', amount: 1200 })
+    expect(paymentMovements(paying({ expenses: 'total', pesos: 0, usd: 0 }), expenses, TODAY)).toEqual([])
+  })
+
+  it('adds what came from the statement before to the detail', () => {
+    const card = {
+      ...CARDS[0],
+      payments: [
+        { month: '2026-10', date: '2026-10-31', pesos: 100, usd: 5, rate: 1000 },
+        { month: '2026-11', date: '2026-11-05', rate: 1000, expenses: 'detail' },
+      ],
+    }
+    expect(paymentMovements([card], expenses, TODAY).map(({ id, amount }) => [id, amount])).toEqual([
+      ['payment-visa-2026-11-e2', 5000],
+      ['payment-visa-2026-11-carried', 500],
+    ])
   })
 })
 
