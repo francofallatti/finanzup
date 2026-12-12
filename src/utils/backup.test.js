@@ -128,14 +128,14 @@ describe('the backup of the cards', () => {
 
 const categories = [
   { id: 'k1', name: 'Supermercado', color: '#4ade80', icon: 'shopping-cart', kind: 'expense', keywords: ['Coto', 'Día, "el chino"'] },
-  { id: 'k2', name: 'Sueldo, "el fijo"', color: '#60a5fa', icon: 'banknote', kind: 'income' },
+  { id: 'k2', name: 'Sueldo, "el fijo"', color: '#60a5fa', icon: 'banknote', kind: 'income', archived: true },
   { id: 'k3', name: 'Verdulería', color: '#4ade80', icon: 'shopping-cart', kind: 'expense', parentId: 'k1' },
 ]
 
 describe('the backup of the categories', () => {
   it('rebuilds exactly the categories, in a file of its own', () => {
     const csv = toBackupCsv({ categories })
-    expect(csv.split('\r\n')[0]).toBe('record,id,name,color,icon,kind,parentId,keywords')
+    expect(csv.split('\r\n')[0]).toBe('record,id,name,color,icon,kind,parentId,keywords,archived')
     expect(parseBackupCsv(csv)).toEqual({ categories })
     expect(parseBackupCsv(toBackupCsv({ categories: [] }))).toEqual({ categories: [] })
     expect(backupKind({ categories })).toBe('categories')
@@ -145,7 +145,7 @@ describe('the backup of the categories', () => {
     expect(backupKind(parseBackupCsv(toBackupCsv(data)))).toBe('portfolio')
   })
 
-  it('reads a file exported before there were subcategories or keywords', () => {
+  it('reads a file exported before there were subcategories, keywords or archived ones', () => {
     const [{ keywords, ...main }] = categories
     const old = ['record,id,name,color,icon,kind', 'category,k1,Supermercado,#4ade80,shopping-cart,expense', 'end,1,,,,', '']
     expect(parseBackupCsv(old.join('\n'))).toEqual({ categories: [main] })

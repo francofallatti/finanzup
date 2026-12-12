@@ -2,14 +2,14 @@ import { useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import CategoryIcon from './CategoryIcon.jsx'
 import { useCloseOnEscape } from '../../hooks/useCloseOnEscape.js'
-import { categoryLabel, categoryTree } from '../../utils/categories.js'
+import { activeCategories, categoryLabel, categoryTree } from '../../utils/categories.js'
 
 // Removes a category that has expenses: asks where they go first. `count` is how many it
-// has and `categories` all the ones of its kind: they can move to any other. `onConfirm`
+// has and `categories` all the ones of its kind: they can move to any other that is not archived. `onConfirm`
 // gets the id of the chosen one, or null to leave them without a category, and throws with
 // the reason when it can't be removed.
 export default function DeleteCategoryModal({ category, count, categories, onConfirm, onClose }) {
-  const others = categoryTree(categories).filter((other) => other.id !== category.id)
+  const others = categoryTree(activeCategories(categories)).filter((other) => other.id !== category.id)
   // '' is "without a category". The expenses of a subcategory start going to its parent.
   const [moveTo, setMoveTo] = useState(() =>
     others.some((other) => other.id === category.parentId) ? category.parentId : '',

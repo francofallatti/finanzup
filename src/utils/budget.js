@@ -79,3 +79,18 @@ export function budgetSummary(budget, categories, spending) {
 // The part that already lists each category, by the category's id.
 export const groupsByCategory = (budget) =>
   new Map(budget.groups.flatMap((group) => group.categoryIds.map((id) => [id, group])))
+
+// The budget after the category `fromId` was merged into `toId`: the first one is gone from
+// its part. The second one stays where it was; if no part listed it, it takes the place the
+// first one had.
+export function mergeInBudget(budget, fromId, toId) {
+  const listed = budget.groups.some((group) => group.categoryIds.includes(toId))
+  return {
+    ...budget,
+    groups: budget.groups.map((group) =>
+      group.categoryIds.includes(fromId)
+        ? { ...group, categoryIds: group.categoryIds.flatMap((id) => (id !== fromId ? [id] : listed ? [] : [toId])) }
+        : group,
+    ),
+  }
+}

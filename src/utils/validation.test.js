@@ -373,6 +373,10 @@ describe('isValidCategory', () => {
     expect(isValidCategory({ ...category, keywords: [] })).toBe(false)
     expect(isValidCategory({ ...category, keywords: ['YPF', 'ypf'] })).toBe(false)
     expect(isValidCategory({ ...category, keywords: 'YPF' })).toBe(false)
+    // Archived is a mark: it is there, as true, or it is not.
+    expect(isValidCategory({ ...category, archived: true })).toBe(true)
+    expect(isValidCategory({ ...category, archived: false })).toBe(false)
+    expect(isValidCategory({ ...category, archived: 'yes' })).toBe(false)
     expect(isValidCategory({ ...category, parentId: '' })).toBe(false)
   })
 

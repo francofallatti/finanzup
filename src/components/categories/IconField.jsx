@@ -1,6 +1,7 @@
 import { LayoutGrid } from 'lucide-react'
 import { CATEGORY_ICON_COMPONENTS } from './categoryIcons.js'
 import { ICON_GROUPS } from '../../utils/categories.js'
+import { iconLabel } from '../../utils/iconLabels.js'
 
 // The "Ícono" field of a form: the `icons` offered at hand, plus the chosen one (`value`) when
 // it came from the whole list, and "Más", which asks for that list (`onMore`).
@@ -13,7 +14,7 @@ export default function IconField({ value, icons, onChange, onMore }) {
         {shown.map((icon) => {
           const Icon = CATEGORY_ICON_COMPONENTS[icon]
           // The main icon of a theme stands for it.
-          const label = ICON_GROUPS.find((group) => group.icons[0] === icon)?.label ?? icon
+          const label = ICON_GROUPS.find((group) => group.icons[0] === icon)?.label ?? iconLabel(icon)
           return (
             <button
               key={icon}

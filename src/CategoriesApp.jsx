@@ -1,5 +1,15 @@
 import { useCallback, useMemo, useState } from 'react'
-import { ChevronDown, ChevronLeft, ChevronRight, GripHorizontal, Pencil, Plus, Trash2, WandSparkles } from 'lucide-react'
+import {
+  ArchiveRestore,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  GripHorizontal,
+  Pencil,
+  Plus,
+  Trash2,
+  WandSparkles,
+} from 'lucide-react'
 import AppMenu, { MenuButton, useAppMenu } from './components/AppMenu.jsx'
 import BackupModal from './components/BackupModal.jsx'
 import ConfirmButton from './components/ConfirmButton.jsx'
@@ -7,7 +17,8 @@ import CategoryIcon from './components/categories/CategoryIcon.jsx'
 import CategoryModal from './components/categories/CategoryModal.jsx'
 import ApplyRulesModal from './components/categories/ApplyRulesModal.jsx'
 import DeleteCategoryModal from './components/categories/DeleteCategoryModal.jsx'
-import { deleteItems, reorderItems, restoreBackup, saveItem, updateItem } from './services/dataStore.js'
+import MergeCategoryModal from './components/categories/MergeCategoryModal.jsx'
+import { deleteItems, mergeCategory, reorderItems, restoreBackup, saveItem, updateItem } from './services/dataStore.js'
 import { useCardDollars } from './hooks/useCardDollars.js'
 import { monthSpending } from './utils/budget.js'
 import { addMonths, monthOf } from './utils/cards.js'
@@ -17,8 +28,10 @@ import {
   CATEGORY_KINDS,
   KIND_LABELS,
   categoriesOfKind,
+  categoryLabel,
   categoryMonth,
   categoryTree,
+  isArchived,
   monthByCategory,
   pendingByRules,
   placeCategory,
@@ -113,6 +126,10 @@ export default function CategoriesApp({ initial }) {
   const [drag, setDrag] = useState(null)
   // The category in use that is being removed, while it asks where its expenses go.
   const [removing, setRemoving] = useState(null)
+  // The category being merged into another one, while it asks which.
+  const [merging, setMerging] = useState(null)
+  // The kinds whose archived categories are in sight: they start folded.
+  const [archivedOpen, setArchivedOpen] = useState(() => new Set())
   const [backupOpen, setBackupOpen] = useState(false)
   // null when closed; `kind` is the list it was opened from, `category` the one being edited
   // and `parentId` the category a new subcategory goes under.
@@ -121,6 +138,7 @@ export default function CategoriesApp({ initial }) {
   const menu = useAppMenu()
   const closeModal = useCallback(() => setModal(null), [])
   const closeRemoving = useCallback(() => setRemoving(null), [])
+  const closeMerging = useCallback(() => setMerging(null), [])
   const closeBackup = useCallback(() => setBackupOpen(false), [])
 
   const save = async (category) => {
@@ -204,6 +222,54 @@ export default function CategoriesApp({ initial }) {
     setRemoving(null)
   }
 
+  // Merges the category being merged into `toId`: its expenses follow it there.
+  const merge = async (toId) => {
+    const { id } = merging
+    const { categories: merged } = await mergeCategory(id, toId)
+    const move = (list) => list.map((item) => (item.categoryId === id ? { ...item, categoryId: toId } : item))
+    setCardExpenses(move)
+    setMovements(move)
+    setCategories(merged)
+    setMerging(null)
+  }
+
+  // Archives a category, or brings it back: nothing filed under it changes.
+  const setArchived = async (category, archived) => {
+    setError('')
+    setModal(null)
+    try {
+      await updateItem('/api/categories', category.id, { archived: archived ? true : null })
+      setCategories((prev) =>
+        prev.map((item) => {
+          if (item.id !== category.id) return item
+          const next = { ...item, archived: true }
+          if (!archived) delete next.archived
+          return next
+        }),
+      )
+      if (archived) setArchivedOpen((prev) => new Set(prev).add(category.kind))
+    } catch (archiveError) {
+      setError(archiveError.message)
+    }
+  }
+
+  // The bin of a row. One with expenses of its own asks first where they go.
+  const removeButton = (category) =>
+    (usage.get(category.id) ?? 0) > 0 ? (
+      <button type="button" className="order__delete" aria-label={`Quitar ${category.name}`} onClick={() => setRemoving(category)}>
+        <Trash2 size={16} />
+      </button>
+    ) : (
+      <ConfirmButton
+        className="order__delete"
+        ariaLabel={`Quitar ${category.name}`}
+        confirmLabel="¿Quitar?"
+        onConfirm={() => remove(category.id)}
+      >
+        <Trash2 size={16} />
+      </ConfirmButton>
+    )
+
   // Replaces every category with the ones in a backup.
   const restore = async (backup) => {
     await restoreBackup(backup)
@@ -262,8 +328,14 @@ export default function CategoriesApp({ initial }) {
         {CATEGORY_KINDS.map((kind) => {
           const ofKind = categoriesOfKind(categories, kind)
           const isSorting = sorting === kind
+          // The archived ones go apart, below the list, with the subcategories of an archived one.
+          const active = ofKind.filter((category) => !isArchived(category, ofKind))
+          const archived = categoryTree(ofKind.filter((category) => isArchived(category, ofKind)))
+          const showsArchived = archivedOpen.has(kind)
+          const countLabel = (count) =>
+            `${count} ${kind === 'income' ? (count === 1 ? 'ingreso' : 'ingresos') : count === 1 ? 'gasto' : 'gastos'}`
           // While putting them in order, every subcategory is in sight.
-          const list = categoryTree(ofKind).filter(
+          const list = categoryTree(active).filter(
             (category) =>
               isSorting || !ofKind.some((parent) => parent.id === category.parentId) || expanded.has(category.parentId),
           )
@@ -285,7 +357,7 @@ export default function CategoriesApp({ initial }) {
                   {KIND_LABELS[kind]} <MonthAmount spent={whole} kind={kind} previousLabel={previousLabel} />
                 </h3>
                 <div className="assets__actions">
-                  {ofKind.length > 1 && (
+                  {active.length > 1 && (
                     <button
                       type="button"
                       className="ghost-button categories__sort"
@@ -309,15 +381,18 @@ export default function CategoriesApp({ initial }) {
               </div>
 
               {list.length === 0 ? (
-                <p className="categories__empty">Todavía no hay categorías de {KIND_LABELS[kind].toLowerCase()}.</p>
+                archived.length === 0 && (
+                  <p className="categories__empty">Todavía no hay categorías de {KIND_LABELS[kind].toLowerCase()}.</p>
+                )
               ) : (
                 <ul className="categories__list">
                   {list.map((category) => {
                     // `own` are the expenses filed right under it; a main category shows them
                     // together with the ones of its subcategories.
                     const own = usage.get(category.id) ?? 0
-                    const subcategories = subcategoriesOf(ofKind, category.id)
-                    const inSubcategories = subcategories.reduce((sum, sub) => sum + (usage.get(sub.id) ?? 0), 0)
+                    // An archived subcategory still counts in its category, but is listed apart.
+                    const subcategories = subcategoriesOf(active, category.id)
+                    const inSubcategories = subcategoriesOf(ofKind, category.id).reduce((sum, sub) => sum + (usage.get(sub.id) ?? 0), 0)
                     const count = own + inSubcategories
                     const open = isSorting || expanded.has(category.id)
                     const landing = drag?.over === category.id ? (drag.after ? ' is-drop-after' : ' is-drop-before') : ''
@@ -371,7 +446,7 @@ export default function CategoriesApp({ initial }) {
                               inSubcategories > 0 ? `${own} en la categoría y ${inSubcategories} en sus subcategorías` : undefined
                             }
                           >
-                            {count} {kind === 'income' ? (count === 1 ? 'ingreso' : 'ingresos') : count === 1 ? 'gasto' : 'gastos'}
+                            {countLabel(count)}
                           </span>
                         )}
                         {isSorting ? null : (
@@ -395,32 +470,70 @@ export default function CategoriesApp({ initial }) {
                             >
                               <Pencil size={16} />
                             </button>
-                            {own > 0 ? (
-                              // One in use asks first where its expenses go.
-                              <button
-                                type="button"
-                                className="order__delete"
-                                aria-label={`Quitar ${category.name}`}
-                                onClick={() => setRemoving(category)}
-                              >
-                                <Trash2 size={16} />
-                              </button>
-                            ) : (
-                              <ConfirmButton
-                                className="order__delete"
-                                ariaLabel={`Quitar ${category.name}`}
-                                confirmLabel="¿Quitar?"
-                                onConfirm={() => remove(category.id)}
-                              >
-                                <Trash2 size={16} />
-                              </ConfirmButton>
-                            )}
+                            {removeButton(category)}
                           </>
                         )}
                       </li>
                     )
                   })}
                 </ul>
+              )}
+
+              {archived.length > 0 && !isSorting && (
+                <div className="categories__archived">
+                  <button
+                    type="button"
+                    className="categories__toggle"
+                    aria-expanded={showsArchived}
+                    onClick={() =>
+                      setArchivedOpen((prev) => {
+                        const next = new Set(prev)
+                        if (!next.delete(kind)) next.add(kind)
+                        return next
+                      })
+                    }
+                  >
+                    {archived.length === 1 ? '1 archivada' : `${archived.length} archivadas`}
+                    {showsArchived ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                  </button>
+                  {showsArchived && (
+                    <ul className="categories__list">
+                      {archived.map((category) => {
+                        const count = [category, ...subcategoriesOf(ofKind, category.id)].reduce(
+                          (sum, each) => sum + (usage.get(each.id) ?? 0),
+                          0,
+                        )
+                        return (
+                          <li key={category.id} className="categories__item categories__item--archived">
+                            <CategoryIcon icon={category.icon} color={category.color} />
+                            <span className="categories__name">{categoryLabel(category, ofKind)}</span>
+                            <MonthAmount
+                              spent={categoryMonth(category, ofKind, current, previous)}
+                              kind={kind}
+                              previousLabel={previousLabel}
+                            />
+                            {count > 0 && <span className="categories__count">{countLabel(count)}</span>}
+                            {category.archived ? (
+                              <button
+                                type="button"
+                                className="order__delete order__edit"
+                                title="Desarchivar"
+                                aria-label={`Desarchivar ${category.name}`}
+                                onClick={() => setArchived(category, false)}
+                              >
+                                <ArchiveRestore size={16} />
+                              </button>
+                            ) : (
+                              // Archived with its category: it comes back with it.
+                              <span className="categories__count">con su categoría</span>
+                            )}
+                            {removeButton(category)}
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  )}
+                </div>
               )}
             </div>
           )
@@ -434,6 +547,11 @@ export default function CategoriesApp({ initial }) {
           parentId={modal.parentId}
           categories={categories}
           onSubmit={save}
+          onMerge={() => {
+            setMerging(modal.category)
+            setModal(null)
+          }}
+          onArchive={() => setArchived(modal.category, true)}
           onClose={closeModal}
         />
       )}
@@ -445,6 +563,16 @@ export default function CategoriesApp({ initial }) {
           categories={categoriesOfKind(categories, removing.kind)}
           onConfirm={removeUsed}
           onClose={closeRemoving}
+        />
+      )}
+
+      {merging && (
+        <MergeCategoryModal
+          category={merging}
+          count={usage.get(merging.id) ?? 0}
+          categories={categoriesOfKind(categories, merging.kind)}
+          onConfirm={merge}
+          onClose={closeMerging}
         />
       )}
 

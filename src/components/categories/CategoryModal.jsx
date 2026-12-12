@@ -9,6 +9,7 @@ import {
   MAIN_ICONS,
   KIND_LABELS,
   findKeywordError,
+  isArchived,
   isNameTaken,
   parseKeywords,
   subcategoriesOf,
@@ -20,8 +21,9 @@ import { pickColor } from '../../utils/colors.js'
 // with a color of its own. `parentId` is the category a new one starts under, as its
 // subcategory, with its icon and color. Its keywords are the rules that file an expense
 // under it on their own. `onSubmit` gets the whole category and throws with the reason
-// when it can't be saved.
-export default function CategoryModal({ editing = null, kind, parentId, categories, onSubmit, onClose }) {
+// when it can't be saved. `onMerge` and `onArchive` (optional, for one being edited) leave
+// the form to merge it into another one or to archive it.
+export default function CategoryModal({ editing = null, kind, parentId, categories, onSubmit, onMerge, onArchive, onClose }) {
   const startsUnder = categories.find((category) => category.id === parentId)
   const [form, setForm] = useState(() => ({
     name: editing?.name ?? '',
@@ -35,9 +37,14 @@ export default function CategoryModal({ editing = null, kind, parentId, categori
     // As they are typed: 'YPF, Shell'.
     keywords: (editing?.keywords ?? []).join(', '),
   }))
-  // The main categories of the kind it can hang from. One that has subcategories stays a main one.
+  // The main categories of the kind it can hang from, without the archived ones (but the one
+  // it is under). One that has subcategories stays a main one.
   const parents = categories.filter(
-    (category) => category.kind === kind && category.parentId === undefined && category.id !== editing?.id,
+    (category) =>
+      category.kind === kind &&
+      category.parentId === undefined &&
+      category.id !== editing?.id &&
+      (!isArchived(category, categories) || category.id === editing?.parentId),
   )
   const hasSubcategories = editing ? subcategoriesOf(categories, editing.id).length > 0 : false
   const [error, setError] = useState('')
@@ -174,6 +181,21 @@ export default function CategoryModal({ editing = null, kind, parentId, categori
             <CategoryIcon icon={form.icon} color={form.color} />
             <span>{form.name.trim() || 'Vista previa'}</span>
           </div>
+
+          {editing && (onMerge || onArchive) && (
+            <p className="modal__hint category-more">
+              {onMerge && (
+                <button type="button" className="statement__reset" onClick={onMerge}>
+                  Unir con otra categoría…
+                </button>
+              )}
+              {onArchive && (
+                <button type="button" className="statement__reset" onClick={onArchive}>
+                  Archivar
+                </button>
+              )}
+            </p>
+          )}
 
           {error && <p className="modal__error">{error}</p>}
 

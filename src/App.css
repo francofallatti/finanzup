@@ -2907,3 +2907,29 @@ h3 .categories__spent {
   gap: 6px;
   font-size: 13px;
 }
+
+/* The archived categories of a list, folded below it, and what else an edited one can do. */
+.categories__archived {
+  margin-top: 8px;
+}
+
+.categories__item--archived {
+  opacity: 0.7;
+}
+
+.category-more {
+  display: flex;
+  gap: 16px;
+}
+
+/* The search of the whole list of icons. */
+.icon-search {
+  width: 100%;
+  margin-bottom: 4px;
+  padding: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 14px;
+}

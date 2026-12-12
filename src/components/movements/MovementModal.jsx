@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { useCloseOnEscape } from '../../hooks/useCloseOnEscape.js'
-import { categoriesOfKind, categoryTree, suggestCategory } from '../../utils/categories.js'
+import { activeCategories, categoriesOfKind, categoryTree, suggestCategory } from '../../utils/categories.js'
 
 const TYPES = [
   { key: 'expense', label: 'Gasto' },
@@ -52,7 +52,9 @@ export default function MovementModal({
   // The category follows the description (the keywords of the categories of that type) until
   // one is chosen by hand; a movement being edited keeps the one it has.
   const [picked, setPicked] = useState(editing !== null)
-  const suggestFor = (description, type) => suggestCategory(description, categoriesOfKind(categories, type))
+  // An archived category is not offered, unless the movement being edited is already in it.
+  const offered = activeCategories(categories, editing?.categoryId)
+  const suggestFor = (description, type) => suggestCategory(description, categoriesOfKind(offered, type))
   const changeType = (type) => {
     if (form.type === type) return
     // The one chosen was of the other type: the description proposes again.
@@ -73,7 +75,7 @@ export default function MovementModal({
   }
   const suggested = picked ? null : suggestFor(form.description, form.type)
   const isIncome = form.type === 'income'
-  const options = categoryTree(categoriesOfKind(categories, form.type))
+  const options = categoryTree(categoriesOfKind(offered, form.type))
   // The amount is in the currency of the account; until one is chosen, in the one it was saved in.
   const account = accounts.find((candidate) => candidate.id === form.accountId)
   const currency = account?.currency ?? editing?.currency ?? 'ARS'

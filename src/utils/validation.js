@@ -310,4 +310,5 @@ export const isValidCategory = (category) =>
   CATEGORY_ICONS.includes(category.icon) &&
   CATEGORY_KINDS.includes(category.kind) &&
   isOptional(category.parentId, isText) &&
-  isOptional(category.keywords, areValidKeywords)
+  isOptional(category.keywords, areValidKeywords) &&
+  isOptional(category.archived, (archived) => archived === true)

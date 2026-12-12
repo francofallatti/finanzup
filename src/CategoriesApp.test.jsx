@@ -2,10 +2,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import CategoriesApp from './CategoriesApp.jsx'
-import { updateItem } from './services/dataStore.js'
+import { mergeCategory, updateItem } from './services/dataStore.js'
 
 vi.mock('./services/dataStore.js', () => ({
   deleteItems: vi.fn(),
+  mergeCategory: vi.fn(),
   reorderItems: vi.fn(),
   restoreBackup: vi.fn(),
   saveItem: vi.fn(),
@@ -125,5 +126,68 @@ describe('CategoriesApp: the keywords of the categories', () => {
     // They count in the category now, and there is nothing left to apply.
     expect(spentOf('Transporte').textContent).toMatch(/61\.500/)
     expect(screen.queryByText(/sin categoría que coincide/)).toBeNull()
+  })
+})
+
+describe('CategoriesApp: archiving a category', () => {
+  it('moves it below the list, with its history, and brings it back', async () => {
+    setup()
+    fireEvent.click(screen.getByRole('button', { name: 'Editar Transporte' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Archivar' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: /1 archivada/ })).toBeTruthy())
+    expect(updateItem).toHaveBeenCalledWith('/api/categories', 'k3', { archived: true })
+    // It is in sight right after, with what it took and how many expenses it has, but can't be edited.
+    const row = rowOf('Transporte')
+    expect(row.className).toMatch(/archived/)
+    expect(row.textContent).toMatch(/20\.000.*2 gastos/)
+    expect(screen.queryByRole('button', { name: 'Editar Transporte' })).toBeNull()
+    // The list still adds it up.
+    expect(screen.getByRole('heading', { name: /Gastos/ }).textContent).toMatch(/56\.000/)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Desarchivar Transporte' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: /archivada/ })).toBeNull())
+    expect(updateItem).toHaveBeenLastCalledWith('/api/categories', 'k3', { archived: null })
+    expect(screen.getByRole('button', { name: 'Editar Transporte' })).toBeTruthy()
+  })
+
+  it('starts with the archived ones folded, and lists a subcategory archived on its own with its category', () => {
+    setup({ categories: categories.map((category) => (category.id === 'k2' ? { ...category, archived: true } : category)) })
+    expect(screen.queryByText('Comida › Panadería')).toBeNull()
+    // Its category has no subcategory to unfold any more, but still counts what it took.
+    expect(rowOf('Comida').textContent).not.toMatch(/subcategoría/)
+    expect(spentOf('Comida').textContent).toMatch(/36\.000/)
+    fireEvent.click(screen.getByRole('button', { name: /1 archivada/ }))
+    expect(rowOf('Comida › Panadería').textContent).toMatch(/6\.000/)
+  })
+})
+
+describe('CategoriesApp: merging two categories', () => {
+  it('asks which one it goes into and leaves one, with the expenses of both', async () => {
+    const merged = categories.filter((category) => category.id !== 'k3')
+    mergeCategory.mockResolvedValue({ categories: merged })
+    setup()
+    fireEvent.click(screen.getByRole('button', { name: 'Editar Transporte' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Unir con otra categoría…' }))
+    const dialog = screen.getByRole('dialog')
+    expect(dialog.textContent).toMatch(/Unir categoría/)
+    // Only the ones of its kind, without itself.
+    expect([...dialog.querySelectorAll('option')].map((option) => option.textContent)).toEqual([
+      'Elegí una categoría',
+      'Comida',
+      'Comida › Panadería',
+    ])
+    fireEvent.click(screen.getByRole('button', { name: 'Unir' }))
+    expect(dialog.textContent).toMatch(/Elegí con qué categoría/)
+    expect(mergeCategory).not.toHaveBeenCalled()
+
+    fireEvent.change(screen.getByLabelText('Unir con'), { target: { value: 'k1' } })
+    expect(dialog.textContent).toMatch(/Sus 2 gastos pasan a Comida\. Transporte se borra/)
+    fireEvent.click(screen.getByRole('button', { name: 'Unir' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(mergeCategory).toHaveBeenCalledWith('k3', 'k1')
+    expect(screen.queryByText('Transporte', { selector: '.categories__name' })).toBeNull()
+    // Comida had 30.000 and 6.000 in its subcategory; the 20.000 of Transporte are its own now.
+    expect(spentOf('Comida').textContent).toMatch(/56\.000/)
+    expect(rowOf('Comida').textContent).toMatch(/5 gastos/)
   })
 })

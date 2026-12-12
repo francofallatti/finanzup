@@ -361,6 +361,57 @@ describe('standalone server', () => {
     expect(await get('/api/movements')).toEqual([movement])
   })
 
+  it('archives a category and brings it back, without touching what is filed under it', async () => {
+    const [first] = STARTER_CATEGORIES
+    const movement = { id: 'm1', date: '2026-01-06', type: first.kind, amount: 300, description: 'Verdulería', categoryId: first.id }
+    const patch = (changes) => send('/api/categories', 'PATCH', { id: first.id, changes })
+    await send('/api/movements', 'POST', movement)
+
+    expect((await patch({ archived: false })).status).toBe(400)
+    expect((await patch({ archived: true })).status).toBe(200)
+    expect((await get('/api/categories'))[0]).toEqual({ ...first, archived: true })
+    expect(await get('/api/movements')).toEqual([movement])
+    expect((await patch({ archived: null })).status).toBe(200)
+    expect(await get('/api/categories')).toEqual(STARTER_CATEGORIES)
+  })
+
+  it('merges a category into another: its expenses, rules, keywords, subcategories and place in the budget', async () => {
+    const [first, second, third] = STARTER_CATEGORIES.filter((category) => category.kind === 'expense')
+    const income = STARTER_CATEGORIES.find((category) => category.kind === 'income')
+    const sub = { id: 'k9', name: 'Almacén', color: '#4ade80', icon: 'store', kind: 'expense', parentId: first.id }
+    const card = { id: 'c1', name: 'Visa', limit: 500000, color: '#60a5fa' }
+    const expense = { id: 'e1', cardId: 'c1', date: '2026-01-06', description: 'Compra', amount: 900, installments: 1, categoryId: first.id }
+    const movement = { id: 'm1', date: '2026-01-06', type: 'expense', amount: 300, description: 'Feria', categoryId: 'k9' }
+    const other = { id: 'm2', date: '2026-01-07', type: 'expense', amount: 100, description: 'Otro', categoryId: third.id }
+    const group = { id: 'g1', name: 'Fijos', color: '#60a5fa', percent: 50, categoryIds: [first.id, third.id] }
+    const merge = (fromId, toId) => send('/api/categories/merge', 'POST', { fromId, toId })
+    await send('/api/categories', 'POST', sub)
+    await send('/api/categories', 'PATCH', { id: first.id, changes: { keywords: ['Feria'] } })
+    await send('/api/categories', 'PATCH', { id: second.id, changes: { keywords: ['Mercado'] } })
+    await send('/api/cards', 'POST', card)
+    await send('/api/card-expenses', 'POST', expense)
+    await send('/api/movements', 'POST', movement)
+    await send('/api/movements', 'POST', other)
+    await send('/api/budget', 'PUT', { income: 1000, groups: [group] })
+
+    expect((await merge(first.id, income.id)).status).toBe(409)
+    expect((await merge(first.id, first.id)).status).toBe(409)
+    expect((await merge(first.id, 'k9')).status).toBe(409)
+    expect(await get('/api/card-expenses')).toEqual([expense])
+
+    const response = await merge(first.id, second.id)
+    expect(response.status).toBe(200)
+    const saved = await get('/api/categories')
+    expect(await response.json()).toEqual({ categories: saved })
+    expect(saved.map((category) => category.id)).not.toContain(first.id)
+    expect(saved.find((category) => category.id === second.id).keywords).toEqual(['Mercado', 'Feria'])
+    expect(saved.find((category) => category.id === 'k9').parentId).toBe(second.id)
+    expect(await get('/api/card-expenses')).toEqual([{ ...expense, categoryId: second.id }])
+    // What was under the subcategory stays there, and so does what is under any other.
+    expect(await get('/api/movements')).toEqual([movement, other])
+    expect((await get('/api/budget')).groups[0].categoryIds).toEqual([second.id, third.id])
+  })
+
   it('keeps subcategories under a main category of their kind, which then can not be deleted', async () => {
     const [parent, other] = STARTER_CATEGORIES.filter((category) => category.kind === 'expense')
     const income = STARTER_CATEGORIES.find((category) => category.kind === 'income')

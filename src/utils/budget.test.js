@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { budgetSummary, groupAmount, groupsByCategory, monthSpending } from './budget.js'
+import { budgetSummary, groupAmount, groupsByCategory, mergeInBudget, monthSpending } from './budget.js'
 
 const TODAY = '2026-11-12'
 // Closes on the 25th and is paid on the 5th of the next month.
@@ -102,5 +102,25 @@ describe('budgetSummary', () => {
     const taken = groupsByCategory(budget)
     expect(taken.get('gas').name).toBe('Ocio')
     expect(taken.has('power')).toBe(false)
+  })
+})
+
+describe('mergeInBudget', () => {
+  const budget = {
+    income: 1000,
+    groups: [
+      { id: 'g1', name: 'Fijos', color: '#60a5fa', percent: 50, categoryIds: ['services', 'gas'] },
+      { id: 'g2', name: 'Ocio', color: '#f87171', amount: 200, categoryIds: ['fun'] },
+    ],
+  }
+
+  it('gives the place of the merged category to the one that stays, if it had none', () => {
+    expect(mergeInBudget(budget, 'gas', 'food').groups.map((group) => group.categoryIds)).toEqual([['services', 'food'], ['fun']])
+  })
+
+  it('leaves the one that stays where it was, and takes the merged one out', () => {
+    expect(mergeInBudget(budget, 'gas', 'fun').groups.map((group) => group.categoryIds)).toEqual([['services'], ['fun']])
+    expect(mergeInBudget(budget, 'gas', 'services').groups.map((group) => group.categoryIds)).toEqual([['services'], ['fun']])
+    expect(mergeInBudget(budget, 'food', 'fun')).toEqual(budget)
   })
 })

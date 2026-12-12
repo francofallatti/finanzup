@@ -524,7 +524,9 @@ export function suggestCategory(description, categories) {
 // `[{ item, source: 'card' | 'movement', category, keyword }]`.
 export function pendingByRules(categories, cardExpenses, movements) {
   const known = new Set(categories.map((category) => category.id))
-  const ofKind = { expense: categoriesOfKind(categories, 'expense'), income: categoriesOfKind(categories, 'income') }
+  // An archived category proposes nothing.
+  const active = activeCategories(categories)
+  const ofKind = { expense: categoriesOfKind(active, 'expense'), income: categoriesOfKind(active, 'income') }
   const match = (item, source, kind) => {
     if (known.has(item.categoryId)) return []
     const found = suggestCategory(item.description, ofKind[kind])
@@ -534,4 +536,46 @@ export function pendingByRules(categories, cardExpenses, movements) {
     ...cardExpenses.flatMap((expense) => match(expense, 'card', 'expense')),
     ...movements.flatMap((movement) => match(movement, 'movement', movement.type)),
   ]
+}
+
+// An archived category (`archived: true`) is one no longer in use: what was filed under it
+// stays there, with its name and its totals, but the forms don't offer it and its keywords
+// propose nothing. Archiving a main category takes its subcategories with it.
+export const isArchived = (category, categories) =>
+  category.archived === true ||
+  categories.some((parent) => parent.id === category.parentId && parent.archived === true)
+
+// The categories a form offers: the ones that are not archived, and `keepId`, the one an
+// item being edited already has.
+export const activeCategories = (categories, keepId) =>
+  categories.filter((category) => category.id === keepId || !isArchived(category, categories))
+
+// Why the category `fromId` can't be merged into `toId`, or null. They are two categories of
+// one kind. One with subcategories only goes into a main one, which takes them: there is one
+// level only, and two of them can't end up with the same name.
+export function findMergeError(categories, fromId, toId) {
+  const from = categories.find((category) => category.id === fromId)
+  const to = categories.find((category) => category.id === toId)
+  if (!from || !to) return 'la categoría no existe'
+  if (from === to) return 'una categoría no se une con ella misma'
+  if (from.kind !== to.kind) return 'solo se unen categorías del mismo tipo'
+  const moving = subcategoriesOf(categories, fromId)
+  if (moving.length === 0) return null
+  if (to.parentId !== undefined) return 'una categoría con subcategorías solo se une a una categoría principal'
+  const clash = moving.find((sub) => isNameTaken(categories, { name: sub.name, kind: sub.kind, parentId: toId }))
+  return clash ? `las dos tienen una subcategoría "${clash.name}": unilas primero` : null
+}
+
+// The categories with `fromId` merged into `toId`: the first one is gone, and the second
+// one has the keywords and the subcategories of both. What was filed under the first one
+// moves apart, where it is kept. It takes a merge findMergeError lets through.
+export function mergeCategories(categories, fromId, toId) {
+  const from = categories.find((category) => category.id === fromId)
+  return categories
+    .filter((category) => category !== from)
+    .map((category) => {
+      if (category.parentId === fromId) return { ...category, parentId: toId }
+      if (category.id !== toId || !from.keywords) return category
+      return { ...category, keywords: parseKeywords([...(category.keywords ?? []), ...from.keywords].join(',')) }
+    })
 }

@@ -49,7 +49,7 @@ const CARD_FIELDS = ['id', 'name', 'limit', 'color', 'last4', 'closingDay', 'due
 const EXPENSE_FIELDS = ['id', 'cardId', 'date', 'description', 'amount', 'installments', 'currency', 'categoryId', 'recurringId']
 // The expenses that repeat go with the cards.
 const RECURRING_FIELDS = ['id', 'cardId', 'description', 'amount', 'currency', 'categoryId', 'day', 'last']
-const CATEGORY_FIELDS = ['id', 'name', 'color', 'icon', 'kind', 'parentId', 'keywords']
+const CATEGORY_FIELDS = ['id', 'name', 'color', 'icon', 'kind', 'parentId', 'keywords', 'archived']
 const ACCOUNT_FIELDS = ['id', 'name', 'color', 'currency', 'balance', 'reserved', 'icon', 'portfolio', 'dollar']
 const TRANSFER_FIELDS = ['id', 'date', 'fromId', 'toId', 'amount', 'received']
 const MOVEMENT_FIELDS = ['id', 'date', 'type', 'amount', 'description', 'categoryId', 'accountId', 'currency']
@@ -87,7 +87,7 @@ const KINDS = {
   categories: {
     records: { category: { key: 'categories', id: 'id', fields: CATEGORY_FIELDS } },
     columns: ['record', ...CATEGORY_FIELDS],
-    optional: ['parentId', 'keywords'],
+    optional: ['parentId', 'keywords', 'archived'],
     file: 'categories-backup',
   },
   accounts: {
@@ -152,7 +152,7 @@ const NUMERIC = new Set([
   'income',
 ])
 // Fields that are either `true` or missing: they go as `true` in their cell.
-const FLAGS = new Set(['reserved'])
+const FLAGS = new Set(['reserved', 'archived'])
 // Fields that hold a list: they go as JSON in their cell.
 const LISTS = new Set(['statements', 'payments', 'categoryIds', 'keywords'])
 const NUMBER = /^-?\d+(\.\d+)?(e[+-]?\d+)?$/i

@@ -4,7 +4,7 @@ import ColorPicker from '../ColorPicker.jsx'
 import CategoryIcon from '../categories/CategoryIcon.jsx'
 import { useCloseOnEscape } from '../../hooks/useCloseOnEscape.js'
 import { groupAmount, groupsByCategory } from '../../utils/budget.js'
-import { categoryTree } from '../../utils/categories.js'
+import { categoryTree, isArchived } from '../../utils/categories.js'
 import { pickColor } from '../../utils/colors.js'
 import { formatARS } from '../../utils/format.js'
 
@@ -138,6 +138,7 @@ export default function BudgetGroupModal({ editing = null, budget, categories, o
                         />
                         <CategoryIcon icon={category.icon} color={category.color} small />
                         <span>{category.name}</span>
+                        {isArchived(category, categories) && <span className="muted">archivada</span>}
                         {other && <span className="muted">en {other.name}</span>}
                       </label>
                     </li>

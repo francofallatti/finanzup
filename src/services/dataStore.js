@@ -112,6 +112,9 @@ export const restoreBackup = (backup) => request('/api/backup', 'PUT', backup)
 // has them. Resolves to `{ full }`, what each one was left with, by its kind.
 export const resetData = (kinds) => request('/api/reset', 'POST', { kinds })
 
+// Merges a category into another one; resolves to `{ categories }`, how they are left.
+export const mergeCategory = (fromId, toId) => request('/api/categories/merge', 'POST', { fromId, toId })
+
 // Brings back the starter categories that are gone: `{ categories, added }`.
 export const restoreStarterCategories = () => request('/api/categories/starter', 'POST')
 

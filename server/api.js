@@ -5,7 +5,14 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { findTransferError } from '../src/utils/accounts.js'
 import { recurringCharges } from '../src/utils/cards.js'
-import { findKeywordError, findParentError, missingStarters } from '../src/utils/categories.js'
+import { mergeInBudget } from '../src/utils/budget.js'
+import {
+  findKeywordError,
+  findMergeError,
+  findParentError,
+  mergeCategories,
+  missingStarters,
+} from '../src/utils/categories.js'
 import { budgetToBackup } from '../src/utils/backup.js'
 import { usedSymbols } from '../src/utils/portfolio.js'
 import { localDay } from '../src/utils/validation.js'
@@ -223,6 +230,24 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null 
     if (charges.changed) writeJson(dataFile(RECURRING_FILE), charges.rules)
   }
 
+  // Moves what is filed under the categories `ids` to `moveTo`, or leaves it without one
+  // (null). The rules of the expenses that repeat follow their category too.
+  function moveCategorized(ids, moveTo) {
+    for (const file of [...CATEGORIZED_FILES, RECURRING_FILE].map(dataFile)) {
+      const items = readJson(file)
+      if (!items.some((item) => ids.includes(item.categoryId))) continue
+      writeJson(
+        file,
+        items.map((item) => {
+          if (!ids.includes(item.categoryId)) return item
+          const moved = { ...item, categoryId: moveTo }
+          if (!moveTo) delete moved.categoryId
+          return moved
+        }),
+      )
+    }
+  }
+
   // GET returns the whole array and POST appends the request body to it.
   // `uniqueKey` rejects items whose value for that field already exists.
   // `idKey` enables DELETE with a `{ ids }` body to remove items. `findDeleteError` (optional)
@@ -373,24 +398,9 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null 
           categories.every((category) => !ids.includes(category.id) || category.kind === target.kind)
         return fits ? null : 'Los gastos solo pueden pasar a otra categoría del mismo tipo'
       },
-      beforeDelete: (ids, { moveTo }) => {
-        // The rules of the expenses that repeat follow their category too.
-        for (const file of [...CATEGORIZED_FILES, RECURRING_FILE].map(dataFile)) {
-          const items = readJson(file)
-          if (!items.some((item) => ids.includes(item.categoryId))) continue
-          writeJson(
-            file,
-            items.map((item) => {
-              if (!ids.includes(item.categoryId)) return item
-              const moved = { ...item, categoryId: moveTo }
-              if (!moveTo) delete moved.categoryId
-              return moved
-            }),
-          )
-        }
-      },
+      beforeDelete: (ids, { moveTo }) => moveCategorized(ids, moveTo),
       // The kind stays fixed: an expense category can't turn into an income one.
-      editable: { key: 'id', fields: ['name', 'color', 'icon', 'parentId', 'keywords'] },
+      editable: { key: 'id', fields: ['name', 'color', 'icon', 'parentId', 'keywords', 'archived'] },
     },
   }
 
@@ -459,6 +469,23 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null 
       const full = Object.fromEntries(kinds.map((kind) => [kind, EMPTY_BACKUPS[kind]]))
       restoreData({ full }, { dataDir, safetyDir, reason: 'reset' })
       return sendJson(res, 200, { full })
+    }
+
+    // POST merges the category `fromId` into `toId`: what was filed under the first one, its
+    // keywords and its subcategories go to the second one, and the first one is gone.
+    if (route === '/api/categories/merge' && method === 'POST') {
+      const { fromId, toId } = await readBody(req)
+      const categories = readJson(dataFile('categories.json'))
+      const mergeError = findMergeError(categories, fromId, toId)
+      if (mergeError) return sendJson(res, 409, { error: `No se pueden unir: ${mergeError}` })
+      moveCategorized([fromId], toId)
+      const budget = readJson(dataFile(BUDGET_FILE))
+      if (budget.groups.some((group) => group.categoryIds.includes(fromId))) {
+        writeJson(dataFile(BUDGET_FILE), mergeInBudget(budget, fromId, toId))
+      }
+      const merged = mergeCategories(categories, fromId, toId)
+      writeJson(dataFile('categories.json'), merged)
+      return sendJson(res, 200, { categories: merged })
     }
 
     // POST brings back the starter categories that are gone, after the ones there are.

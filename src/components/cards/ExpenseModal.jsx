@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { useCloseOnEscape } from '../../hooks/useCloseOnEscape.js'
 import { installmentPlan } from '../../utils/cards.js'
-import { categoryTree, suggestCategory } from '../../utils/categories.js'
+import { activeCategories, categoryTree, suggestCategory } from '../../utils/categories.js'
 import { formatARS, formatIsoDate, formatMonth, formatUSD } from '../../utils/format.js'
 
 const MAX_INSTALLMENTS = 120
@@ -42,13 +42,15 @@ export default function ExpenseModal({
   // The category follows the description (the keywords of the categories) until one is
   // chosen by hand; an expense being edited keeps the one it has.
   const [picked, setPicked] = useState(editing !== null)
-  const suggested = picked ? null : suggestCategory(form.description, categories)
+  // An archived category is not offered, unless the expense being edited is already in it.
+  const offered = activeCategories(categories, editing?.categoryId)
+  const suggested = picked ? null : suggestCategory(form.description, offered)
   const changeDescription = (event) => {
     const description = event.target.value
     setForm((prev) => ({
       ...prev,
       description,
-      ...(!picked && { categoryId: suggestCategory(description, categories)?.category.id ?? '' }),
+      ...(!picked && { categoryId: suggestCategory(description, offered)?.category.id ?? '' }),
     }))
   }
   const changeCategory = (event) => {
@@ -147,7 +149,7 @@ export default function ExpenseModal({
             Categoría (opcional)
             <select value={form.categoryId} onChange={changeCategory}>
               <option value="">Sin categoría</option>
-              {categoryTree(categories).map((category) => (
+              {categoryTree(offered).map((category) => (
                 <option key={category.id} value={category.id}>
                   {category.parentId ? `↳ ${category.name}` : category.name}
                 </option>

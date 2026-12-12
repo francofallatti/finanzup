@@ -4,6 +4,10 @@ import { CATEGORY_ICON_COMPONENTS } from '../components/categories/categoryIcons
 import {
   CATEGORY_ICONS,
   ICON_GROUPS,
+  activeCategories,
+  findMergeError,
+  isArchived,
+  mergeCategories,
   MAIN_ICONS,
   categoriesOfKind,
   categoryLabel,
@@ -249,5 +253,73 @@ describe('the rules that file an expense on their own', () => {
       { item: movements[0], source: 'movement', category: pay, keyword: 'haberes' },
     ])
     expect(pendingByRules([plain], cardExpenses, movements)).toEqual([])
+    // An archived category proposes nothing, and neither do the subcategories it took along.
+    const shelved = all.map((category) => (category.id === 'k2' ? { ...category, archived: true } : category))
+    expect(pendingByRules(shelved, cardExpenses, movements).map(({ item }) => item.id)).toEqual(['e1', 'm1'])
+  })
+})
+
+describe('archived categories', () => {
+  const base = { color: '#4ade80', icon: 'car', kind: 'expense' }
+  const services = { ...base, id: 'k1', name: 'Servicios', archived: true }
+  const light = { ...base, id: 'k2', name: 'Luz', parentId: 'k1' }
+  const home = { ...base, id: 'k3', name: 'Hogar' }
+  const rent = { ...base, id: 'k4', name: 'Alquiler', parentId: 'k3', archived: true }
+  const all = [services, light, home, rent]
+
+  it('takes the subcategories of an archived category along', () => {
+    expect(all.filter((category) => isArchived(category, all)).map((category) => category.id)).toEqual(['k1', 'k2', 'k4'])
+  })
+
+  it('offers the ones in use, and the one an item being edited already has', () => {
+    expect(activeCategories(all)).toEqual([home])
+    expect(activeCategories(all, 'k2')).toEqual([light, home])
+    expect(activeCategories(all, 'gone')).toEqual([home])
+  })
+})
+
+describe('merging two categories', () => {
+  const base = { color: '#4ade80', icon: 'car', kind: 'expense' }
+  const transport = { ...base, id: 'k1', name: 'Transporte', keywords: ['YPF'] }
+  const fuel = { ...base, id: 'k2', name: 'Nafta', keywords: ['Shell', 'ypf'] }
+  const services = { ...base, id: 'k3', name: 'Servicios' }
+  const light = { ...base, id: 'k4', name: 'Luz', parentId: 'k3' }
+  const home = { ...base, id: 'k5', name: 'Hogar' }
+  const homeLight = { ...base, id: 'k6', name: 'luz', parentId: 'k5' }
+  const pay = { ...base, id: 'k7', name: 'Sueldo', kind: 'income' }
+  const all = [transport, fuel, services, light, home, homeLight, pay]
+
+  it('merges two different categories of one kind', () => {
+    expect(findMergeError(all, 'k2', 'k1')).toBeNull()
+    expect(findMergeError(all, 'k4', 'k1')).toBeNull()
+    expect(findMergeError(all, 'k4', 'k3')).toBeNull()
+    expect(findMergeError(all, 'k2', 'k2')).toMatch(/ella misma/)
+    expect(findMergeError(all, 'k2', 'k7')).toMatch(/mismo tipo/)
+    expect(findMergeError(all, 'k2', 'gone')).toMatch(/no existe/)
+  })
+
+  it('sends one with subcategories only into a main one that has none by those names', () => {
+    expect(findMergeError(all, 'k3', 'k1')).toBeNull()
+    expect(findMergeError(all, 'k3', 'k4')).toMatch(/categoría principal/)
+    expect(findMergeError(all, 'k3', 'k6')).toMatch(/categoría principal/)
+    expect(findMergeError(all, 'k3', 'k5')).toBe('las dos tienen una subcategoría "Luz": unilas primero')
+  })
+
+  it('leaves one category with the keywords of both, each once', () => {
+    expect(mergeCategories(all, 'k2', 'k1')).toEqual([
+      { ...transport, keywords: ['YPF', 'Shell'] },
+      services,
+      light,
+      home,
+      homeLight,
+      pay,
+    ])
+    // The one that stays had none; the one that goes had none.
+    expect(mergeCategories(all, 'k1', 'k5').find((category) => category.id === 'k5').keywords).toEqual(['YPF'])
+    expect(mergeCategories(all, 'k5', 'k7').find((category) => category.id === 'k7')).toEqual(pay)
+  })
+
+  it('moves the subcategories to the one that stays', () => {
+    expect(mergeCategories(all, 'k3', 'k1')).toEqual([transport, fuel, { ...light, parentId: 'k1' }, home, homeLight, pay])
   })
 })

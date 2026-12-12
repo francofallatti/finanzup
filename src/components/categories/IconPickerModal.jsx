@@ -1,12 +1,15 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { CATEGORY_ICON_COMPONENTS } from './categoryIcons.js'
-import { ICON_GROUPS } from '../../utils/categories.js'
+import { iconLabel, searchIcons } from '../../utils/iconLabels.js'
 
 // Every icon a category can have, split by theme. `selected` is the current one; picking
 // another gives it to `onSelect`, which also closes the list. The caller closes it on Escape.
+// The search leaves the ones whose name, or whose theme, has what was typed.
 export default function IconPickerModal({ selected, onSelect, onClose }) {
   const pressedBackdrop = useRef(false)
+  const [query, setQuery] = useState('')
+  const groups = searchIcons(query)
 
   return (
     <div
@@ -24,7 +27,20 @@ export default function IconPickerModal({ selected, onSelect, onClose }) {
           </button>
         </div>
 
-        {ICON_GROUPS.map((group) => (
+        <input
+          type="search"
+          className="icon-search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Buscar: auto, café, mascota…"
+          aria-label="Buscar un ícono"
+          autoComplete="off"
+          autoFocus
+        />
+
+        {groups.length === 0 && <p className="modal__hint">Ningún ícono coincide con «{query.trim()}».</p>}
+
+        {groups.map((group) => (
           <section key={group.key} className="icon-group">
             <h4 className="icon-group__title">{group.label}</h4>
             <div className="icon-picker" role="group" aria-label={group.label}>
@@ -35,8 +51,8 @@ export default function IconPickerModal({ selected, onSelect, onClose }) {
                     key={icon}
                     type="button"
                     className="icon-picker__option"
-                    title={icon}
-                    aria-label={icon}
+                    title={iconLabel(icon)}
+                    aria-label={iconLabel(icon)}
                     aria-pressed={icon === selected}
                     onClick={() => onSelect(icon)}
                   >
