@@ -18,6 +18,7 @@ import {
   getTotals,
   toLocalUnits,
   quotedAssets,
+  rebalance,
   usedSymbols,
 } from './portfolio.js'
 
@@ -533,5 +534,69 @@ describe('getDayChange', () => {
 
   it('is zero without holdings', () => {
     expect(getDayChange([])).toEqual({ amount: 0, percent: 0 })
+  })
+})
+
+describe('rebalance', () => {
+  const assets = [
+    { symbol: 'BTC', type: 'crypto', value: 3000 },
+    { symbol: 'ETH', type: 'crypto', value: 2000 },
+    { symbol: 'SPY', type: 'stock', value: 4000 },
+    { symbol: 'USD', type: 'cash', value: 1000 },
+  ]
+  const byType = [
+    { kind: 'type', key: 'stock', percent: 60 },
+    { kind: 'type', key: 'crypto', percent: 40 },
+  ]
+
+  it('has nothing to say without a target', () => {
+    expect(rebalance(assets, [])).toBeNull()
+  })
+
+  it('says how far each type is and what to trade to come back', () => {
+    const { kind, total, rows, contribution } = rebalance(assets, byType)
+    expect(kind).toBe('type')
+    expect(total).toBe(10000)
+    expect(rows).toEqual([
+      { key: 'stock', value: 4000, share: 40, target: 60, drift: -20, trade: 2000 },
+      { key: 'crypto', value: 5000, share: 50, target: 40, drift: 10, trade: -1000 },
+      { key: 'cash', value: 1000, share: 10, target: 0, drift: 10, trade: -1000 },
+    ])
+    // The trades move money around: they add up to nothing.
+    expect(rows.reduce((sum, row) => sum + row.trade, 0)).toBe(0)
+    // The cash has no part in the target, so buying alone never gets there.
+    expect(contribution).toBeNull()
+  })
+
+  it('says how much to put in to come back without selling', () => {
+    const targets = [...byType.map((target) => ({ ...target, percent: target.percent - 5 })), { kind: 'type', key: 'cash', percent: 10 }]
+    const { contribution } = rebalance(assets, targets)
+    // Crypto is the furthest above: 5000 has to be 35% of the whole.
+    expect(contribution.amount).toBeCloseTo(5000 / 0.35 - 10000, 2)
+    expect(contribution.buys.map((buy) => buy.key)).toEqual(['stock', 'cash'])
+    expect(contribution.buys.reduce((sum, buy) => sum + buy.amount, 0)).toBeCloseTo(contribution.amount, 1)
+  })
+
+  it('goes asset by asset, with a target for one not held yet', () => {
+    const targets = [
+      { kind: 'asset', key: 'SPY', percent: 50 },
+      { kind: 'asset', key: 'BTC', percent: 30 },
+      { kind: 'asset', key: 'ETH', percent: 10 },
+      { kind: 'asset', key: 'USD', percent: 5 },
+      { kind: 'asset', key: 'SOL', percent: 5 },
+    ]
+    const { rows } = rebalance(assets, targets)
+    expect(rows.map((row) => row.key)).toEqual(['SPY', 'BTC', 'ETH', 'USD', 'SOL'])
+    expect(rows.at(-1)).toEqual({ key: 'SOL', value: 0, share: 0, target: 5, drift: -5, trade: 500 })
+    expect(rows[2].trade).toBe(-1000)
+  })
+
+  it('is on target when nothing is off, and needs no money', () => {
+    const { rows, contribution } = rebalance(assets.slice(0, 3), [
+      { kind: 'type', key: 'crypto', percent: 55.56 },
+      { kind: 'type', key: 'stock', percent: 44.44 },
+    ])
+    expect(Math.abs(rows[0].drift)).toBeLessThan(0.01)
+    expect(contribution.amount).toBeLessThan(1)
   })
 })

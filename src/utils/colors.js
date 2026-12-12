@@ -22,6 +22,9 @@ export const ASSET_COLORS = [
 
 export const CASH_COLOR = '#a3e635'
 
+// What has no color of its own: an account that is gone, the expenses without a category.
+export const NEUTRAL_COLOR = '#6b7280'
+
 // The color of what is drawn on top of `color` (a `#rrggbb`): dark, or light when the
 // background is too dark for it to show (black, navy, a deep red). It goes by how bright
 // the eye sees the color (green counts the most, blue the least), not by its numbers.

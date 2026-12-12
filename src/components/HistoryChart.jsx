@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Area, AreaChart, CartesianGrid, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import {
   formatDate,
   formatDateTime,
@@ -11,6 +11,7 @@ import {
 } from '../utils/format.js'
 import { useMoney } from '../hooks/useMoney.js'
 import { HISTORY_RANGES, contributedUntil, periodReturn } from '../utils/history.js'
+import { THEME, TOOLTIP_STYLE } from '../utils/theme.js'
 
 const DAY = 24 * 60 * 60 * 1000
 
@@ -20,27 +21,26 @@ const tickFormatter = (span) => {
   return span <= 120 * DAY ? formatDay : formatMonth
 }
 
-const tooltipStyle = {
-  background: '#1c1c24',
-  border: '1px solid #2a2a33',
-  borderRadius: 8,
-}
-
 // Plots the series for the selected range (`rangeKey`, one of HISTORY_RANGES; the series
 // comes with a point per hour or per day to match it), ending at the live value, next to the money
 // put in up to each point (the `flows` so far, the dashed "Aportado" line). The gap
 // between both is the gain, so the range's result leaves deposits and withdrawals out.
 // Its % is over the average capital at work in the range (periodReturn).
 // `scope` names the group being shown when it's not the whole portfolio.
-// Points before `estimatedUntil` (ms) are estimates: that stretch is shaded and explained.
+// `estimated` are the stocks without past prices, valued at today's price the whole way:
+// a note under the chart names them.
+// 'AAPL, MSFT y 2 más'
+const listSymbols = (symbols) =>
+  symbols.length > 3 ? `${symbols.slice(0, 3).join(', ')} y ${symbols.length - 3} más` : symbols.join(', ')
+
 export default function HistoryChart({
   rangeKey,
   onRangeChange,
-  snapshots,
+  history,
   currentValue,
   flows,
   loading = false,
-  estimatedUntil = null,
+  estimated = [],
   scope,
 }) {
   const money = useMoney()
@@ -50,11 +50,11 @@ export default function HistoryChart({
   // Only the last point follows the live value: the past ones are kept between quotes.
   const past = useMemo(() => {
     const from = Date.now() - range.duration
-    return snapshots
-      .map((snapshot) => ({ time: Date.parse(snapshot.timestamp), value: snapshot.value }))
+    return history
+      .map((point) => ({ time: Date.parse(point.timestamp), value: point.value }))
       .filter((point) => point.time >= from)
       .map((point) => ({ ...point, contributed: contributedUntil(flows, point.time) }))
-  }, [snapshots, flows, range.duration])
+  }, [history, flows, range.duration])
   const data = [...past, { time: now, value: currentValue, contributed: contributedUntil(flows, now) }]
   const hasHistory = data.length > 1
   const daily = range.resolution === 'day'
@@ -63,9 +63,8 @@ export default function HistoryChart({
   const rangeResult = gainOf(data.at(-1)) - gainOf(data[0])
   const rangeReturn = hasHistory ? periodReturn(data[0], data.at(-1), flows) : null
   const isUp = rangeResult >= 0
-  const color = isUp ? '#22c55e' : '#ef4444'
-  const estimateEnd = Math.min(estimatedUntil ?? 0, now)
-  const showEstimate = !loading && hasHistory && estimateEnd > data[0].time
+  const color = isUp ? THEME.up : THEME.down
+  const showEstimate = !loading && hasHistory && estimated.length > 0
 
   return (
     <div className="card">
@@ -115,14 +114,14 @@ export default function HistoryChart({
                   <stop offset="100%" stopColor={color} stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid stroke="#2a2a33" vertical={false} />
+              <CartesianGrid stroke={THEME.border} vertical={false} />
               <XAxis
                 dataKey="time"
                 type="number"
                 scale="time"
                 domain={['dataMin', 'dataMax']}
                 tickFormatter={formatTick}
-                stroke="#8b8b96"
+                stroke={THEME.muted}
                 tickLine={false}
                 axisLine={false}
                 fontSize={12}
@@ -130,7 +129,7 @@ export default function HistoryChart({
               />
               <YAxis
                 domain={['dataMin - 50', 'dataMax + 50']}
-                stroke="#8b8b96"
+                stroke={THEME.muted}
                 tickLine={false}
                 axisLine={false}
                 fontSize={12}
@@ -140,10 +139,9 @@ export default function HistoryChart({
               <Tooltip
                 formatter={(value) => money.format(value)}
                 labelFormatter={(time) => (daily && time !== now ? formatDate(time) : formatDateTime(time))}
-                contentStyle={tooltipStyle}
-                labelStyle={{ color: '#a1a1aa' }}
+                contentStyle={TOOLTIP_STYLE}
+                labelStyle={{ color: THEME.muted }}
               />
-              {showEstimate && <ReferenceArea x1={data[0].time} x2={estimateEnd} fill="#ffffff" fillOpacity={0.04} />}
               <Area
                 name="Valor"
                 type="monotone"
@@ -158,7 +156,7 @@ export default function HistoryChart({
                 name="Aportado"
                 type="stepAfter"
                 dataKey="contributed"
-                stroke="#8b8b96"
+                stroke={THEME.muted}
                 strokeWidth={1.5}
                 strokeDasharray="4 4"
                 fill="none"
@@ -167,16 +165,14 @@ export default function HistoryChart({
             </AreaChart>
           </ResponsiveContainer>
         ) : (
-          <p className="chart__empty">
-            Todavía no hay historial en este rango. Se guarda un punto por hora mientras la app está abierta.
-          </p>
+          <p className="chart__empty">Todavía no hay historial en este rango.</p>
         )}
       </div>
 
       {showEstimate && (
         <p className="chart__note">
-          No se pudieron cargar los precios históricos de las acciones: hasta el {formatDateTime(estimateEnd)}, el valor
-          se calcula con los precios de hoy (zona sombreada).
+          No se pudieron cargar los precios pasados de {listSymbols(estimated)}: esa parte del valor se calcula con el
+          precio de hoy en todo el rango.
         </p>
       )}
     </div>

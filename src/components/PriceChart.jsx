@@ -23,12 +23,13 @@ import {
   trendClass,
 } from '../utils/format.js'
 import { HISTORY_RANGES, firstTransactionTime, tradeMarkers } from '../utils/history.js'
+import { THEME } from '../utils/theme.js'
 
 const DAY = 24 * 60 * 60 * 1000
 // "Todo" starts a bit before the first trade, so its mark isn't stuck to the edge.
 const LEAD = 7 * DAY
-const UP = '#22c55e'
-const DOWN = '#ef4444'
+const UP = THEME.up
+const DOWN = THEME.down
 const TRADE_LABELS = { buy: 'Compra', sell: 'Venta' }
 
 // The X axis shows hours within a day, days up to a few months and months beyond that.
@@ -46,7 +47,7 @@ function TradeMark({ cx, cy, type }) {
     <polygon
       points={`${cx},${tip} ${cx - size},${base} ${cx + size},${base}`}
       fill={type === 'buy' ? UP : DOWN}
-      stroke="#15151c"
+      stroke={THEME.surface}
       strokeWidth={1.5}
     />
   )
@@ -165,14 +166,14 @@ export default function PriceChart({ asset, transactions }) {
                   <stop offset="100%" stopColor={color} stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid stroke="#2a2a33" vertical={false} />
+              <CartesianGrid stroke={THEME.border} vertical={false} />
               <XAxis
                 dataKey="time"
                 type="number"
                 scale="time"
                 domain={['dataMin', 'dataMax']}
                 tickFormatter={tickFormatter(now - start.time)}
-                stroke="#8b8b96"
+                stroke={THEME.muted}
                 tickLine={false}
                 axisLine={false}
                 fontSize={12}
@@ -180,7 +181,7 @@ export default function PriceChart({ asset, transactions }) {
               />
               <YAxis
                 domain={['auto', 'auto']}
-                stroke="#8b8b96"
+                stroke={THEME.muted}
                 tickLine={false}
                 axisLine={false}
                 fontSize={12}
@@ -194,7 +195,7 @@ export default function PriceChart({ asset, transactions }) {
               {showAvgCost && (
                 <ReferenceLine
                   y={asset.avgCost}
-                  stroke="#8b8b96"
+                  stroke={THEME.muted}
                   strokeWidth={1.5}
                   strokeDasharray="4 4"
                   ifOverflow="extendDomain"

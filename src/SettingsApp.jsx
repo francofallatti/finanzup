@@ -1,21 +1,24 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ChartSpline, Download, KeyRound, RefreshCw, Upload } from 'lucide-react'
+import { ChartSpline, Download, Eraser, KeyRound, RefreshCw, Upload } from 'lucide-react'
 import AppMenu, { MenuButton, SCREEN_ICONS, STATUS_COLORS, STATUS_LABELS, useAppMenu } from './components/AppMenu.jsx'
 import BackupModal from './components/BackupModal.jsx'
 import FinnhubKeyModal from './components/FinnhubKeyModal.jsx'
 import FullBackupModal from './components/FullBackupModal.jsx'
+import ResetModal from './components/ResetModal.jsx'
 import { BACKUP_TEXTS, backupCounts } from './components/backupTexts.js'
 import { downloadBackup, downloadFullBackup, lastBackups } from './services/backupLog.js'
 import { CONNECTION_CHECKS, runConnectionChecks } from './services/connectionChecks.js'
-import { restoreBackup, saveSettings } from './services/dataStore.js'
+import { resetData, restoreBackup, saveSettings } from './services/dataStore.js'
 import { getFinnhubKey, isFinnhubKeyAccepted, setFinnhubKey } from './services/finnhubQuotes.js'
 import { APP_NAME, SCREENS } from './screens.js'
 import { BACKUP_KINDS, backupFingerprint } from './utils/backup.js'
 import { formatDate } from './utils/format.js'
 
-// What `open` holds while the backup of the whole app, or the form of the key, is the one open.
+// What `open` holds while the backup of the whole app, the form of the key or the one to
+// start over is the one open.
 const FULL = 'full'
 const KEY = 'key'
+const RESET = 'reset'
 
 const screenLabel = (kind) => SCREENS.find((screen) => screen.path === BACKUP_TEXTS[kind].path).label
 
@@ -74,7 +77,7 @@ export default function SettingsApp({ initial }) {
   const [data, setData] = useState(initial)
   // When the last backup of each kind was downloaded in this browser.
   const [last, setLast] = useState(lastBackups)
-  // What is open: the kind whose backup is being restored, FULL or KEY.
+  // What is open: the kind whose backup is being restored, FULL, KEY or RESET.
   const [open, setOpen] = useState(null)
   const [error, setError] = useState('')
   const [finnhubKey, setKey] = useState(getFinnhubKey)
@@ -111,6 +114,12 @@ export default function SettingsApp({ initial }) {
     setData((prev) => ({ ...prev, ...(backup.full ?? { [open]: backup }) }))
   }
 
+  // Starts over the screens of `kinds`: they are left as the server says a new app has them.
+  const reset = async (kinds) => {
+    const { full } = await resetData(kinds)
+    setData((prev) => ({ ...prev, ...full }))
+  }
+
   // '' removes it. Throws with the reason when it can't be saved.
   const saveKey = async (key) => {
     if (key && !(await isFinnhubKeyAccepted(key))) {
@@ -125,6 +134,7 @@ export default function SettingsApp({ initial }) {
   // The categories' backup warns about what a restore leaves without a category.
   const categorized = [...data.cards.expenses, ...data.movements.movements]
   const statuses = Object.fromEntries(BACKUP_KINDS.map((kind) => [kind, backupStatus(data[kind], last[kind])]))
+  const overall = fullStatus(Object.values(statuses))
   const connections = CONNECTION_CHECKS.map(({ id, name, source, use }) => ({
     id,
     name,
@@ -160,7 +170,7 @@ export default function SettingsApp({ initial }) {
               icon={ChartSpline}
               name={`Completo · ${APP_NAME}`}
               holds="Toda la app en un solo archivo"
-              status={fullStatus(Object.values(statuses))}
+              status={overall}
               onDownload={() => download(FULL)}
               onRestore={() => setOpen(FULL)}
             />
@@ -214,12 +224,43 @@ export default function SettingsApp({ initial }) {
             ))}
           </ul>
         </section>
+
+        <section className="settings__section">
+          <div className="assets__toolbar">
+            <h3>Datos</h3>
+          </div>
+          <ul className="settings__list">
+            <li className="settings__row">
+              <Eraser size={20} className="settings__icon" aria-hidden="true" />
+              <div className="settings__main">
+                <strong>Empezar de cero</strong>
+                <span className="muted">
+                  Vacía una pantalla o toda la app. Lo que había queda guardado en la carpeta backups/.
+                </span>
+              </div>
+              <div className="settings__actions">
+                <button type="button" className="ghost-button" onClick={() => setOpen(RESET)}>
+                  <Eraser size={14} /> Elegir qué vaciar
+                </button>
+              </div>
+            </li>
+          </ul>
+        </section>
       </div>
 
+      {open === RESET && (
+        <ResetModal
+          current={data}
+          backedUp={overall.state === 'fresh'}
+          onDownload={() => download(FULL)}
+          onReset={reset}
+          onClose={close}
+        />
+      )}
       {open === FULL && <FullBackupModal current={data} onRestore={restore} onClose={close} />}
       {open === KEY && <FinnhubKeyModal currentKey={finnhubKey} onSave={saveKey} onClose={close} />}
 
-      {open && open !== FULL && open !== KEY && (
+      {open && open !== FULL && open !== KEY && open !== RESET && (
         <BackupModal
           {...data[open]}
           expenses={open === 'categories' ? categorized : data[open].expenses}

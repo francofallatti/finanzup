@@ -7,7 +7,7 @@ import { downloadBackup } from '../services/backupLog.js'
 import { backupKind, findBackupError, parseBackupCsv, summarizeRestore } from '../utils/backup.js'
 
 // Exports the data of a screen to a CSV and restores it from one: the catalog and the
-// transactions on the portfolio (`assets`, `transactions`), the credit cards and their
+// transactions on the portfolio (`assets`, `transactions`, with its target allocation, `targets`), the credit cards and their
 // expenses on the cards screen (`cards`, `expenses`) and the categories on theirs
 // (`categories`, which also passes the `expenses` that use them, only to warn about the
 // ones a restore leaves without a category) and the accounts and their transfers on theirs
@@ -17,6 +17,7 @@ import { backupKind, findBackupError, parseBackupCsv, summarizeRestore } from '.
 export default function BackupModal({
   assets,
   transactions,
+  targets,
   cards,
   expenses,
   categories,
@@ -38,7 +39,7 @@ export default function BackupModal({
         ? { categories }
         : accounts
           ? { accounts, transfers }
-          : { assets, transactions }
+          : { assets, transactions, targets: targets ?? [] }
   const kind = backupKind(current)
   const { title, lists, lost, holds, replaces } = BACKUP_TEXTS[kind]
   // The file chosen to restore: `{ name, backup, summary }`.

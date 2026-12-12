@@ -66,15 +66,6 @@ export function isValidTransaction(transaction, today = localDay()) {
   }
 }
 
-// `byType` (value per asset type) is optional: older snapshots only have the total.
-export const isValidSnapshot = (snapshot) =>
-  !Number.isNaN(Date.parse(snapshot.timestamp)) &&
-  isAmount(snapshot.value) &&
-  isOptional(
-    snapshot.byType,
-    (byType) => byType !== null && typeof byType === 'object' && Object.values(byType).every(isAmount),
-  )
-
 // A part of the budget: its categories count against its fixed `amount` or its `percent`
 // of the income, exactly one of the two.
 const isValidBudgetGroup = (group) =>
@@ -102,6 +93,26 @@ export const isValidBudget = (budget) =>
   budget.groups.every(isValidBudgetGroup) &&
   allDifferent(budget.groups.map((group) => group.id)) &&
   allDifferent(budget.groups.flatMap((group) => group.categoryIds))
+
+// The target allocation of the portfolio (targets.json): none (an empty list), or parts that
+// add up to 100%, all by asset type or all by asset, each one once.
+const TARGET_TYPES = ['crypto', 'stock', 'cash']
+export const isValidTargets = (targets) =>
+  Array.isArray(targets) &&
+  targets.every(
+    (target) =>
+      target !== null &&
+      typeof target === 'object' &&
+      Object.keys(target).sort().join() === 'key,kind,percent' &&
+      ['type', 'asset'].includes(target.kind) &&
+      target.kind === targets[0].kind &&
+      isText(target.key) &&
+      (target.kind === 'asset' || TARGET_TYPES.includes(target.key)) &&
+      isPositive(target.percent) &&
+      target.percent <= 100,
+  ) &&
+  allDifferent(targets.map((target) => target.key)) &&
+  (targets.length === 0 || Math.abs(targets.reduce((sum, target) => sum + target.percent, 0) - 100) < 0.01)
 
 // The Finnhub key as text; empty means there is none. Nothing else is kept in the settings.
 export const isValidSettings = (settings) =>

@@ -2,8 +2,9 @@ import { useMemo } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { dailySeries } from '../../utils/movements.js'
 import { formatAxisARS, formatAxisUSD, formatIn, formatIsoDate } from '../../utils/format.js'
+import { THEME } from '../../utils/theme.js'
 
-const COLOR = '#a855f7'
+const COLOR = THEME.accent2
 
 function DayTooltip({ active, payload, currency }) {
   if (!active || !payload?.length) return null
@@ -38,10 +39,10 @@ export default function DailyChart({ movements, month, currency = 'ARS', actions
         {data.some((point) => point.expense > 0) ? (
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-              <CartesianGrid stroke="#2a2a33" vertical={false} />
-              <XAxis dataKey="day" stroke="#8b8b96" tickLine={false} axisLine={false} fontSize={12} minTickGap={12} />
+              <CartesianGrid stroke={THEME.border} vertical={false} />
+              <XAxis dataKey="day" stroke={THEME.muted} tickLine={false} axisLine={false} fontSize={12} minTickGap={12} />
               <YAxis
-                stroke="#8b8b96"
+                stroke={THEME.muted}
                 tickLine={false}
                 axisLine={false}
                 fontSize={12}

@@ -18,7 +18,7 @@ const isLiveCrypto = (asset) => asset.type === 'crypto' && asset.symbol !== 'USD
 const isStock = (asset) => asset.type === 'stock'
 
 // `quotes` starts with the ones saved on the last visit and takes the live ones as they
-// arrive; `ready` only counts the live ones. Stocks are only quoted with a Finnhub key.
+// arrive. Stocks are only quoted with a Finnhub key.
 // `assets` are the ones to quote. The feeds follow their symbols, not the array: editing
 // a name or a color doesn't reconnect the stream or restart the polling.
 export function useLiveQuotes(assets, finnhubKey) {
@@ -109,11 +109,6 @@ export function useLiveQuotes(assets, finnhubKey) {
     saveQuotes(latestQuotes)
   }, [quotes, latestQuotes])
 
-  // True once every symbol with a live feed has received at least one quote.
-  const ready = assets
-    .filter((asset) => isLiveCrypto(asset) || (finnhubKey && isStock(asset)))
-    .every((asset) => quotes[asset.symbol])
-
   // Without crypto to follow, the stream never opens: there's nothing to wait for.
   const hasLiveCrypto = assets.some(isLiveCrypto)
 
@@ -122,6 +117,5 @@ export function useLiveQuotes(assets, finnhubKey) {
     cryptoStatus: hasLiveCrypto ? cryptoStatus : 'idle',
     stockStatus: finnhubKey ? stockStatus : 'disabled',
     failedStocks: finnhubKey ? failedStocks : [],
-    ready,
   }
 }

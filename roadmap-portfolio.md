@@ -14,16 +14,8 @@ Lo que es de toda la app (el ejecutable, el menú, las herramientas) está en `R
 
 - [ ] **Comparar contra un benchmark** (SPY o BTC en el mismo período).
 
-### 5. Calidad técnica
-
-Mantenimiento:
-
-- [ ] **Decidir qué hacer con los snapshots**: ya son el respaldo de un respaldo y arrastran bastante código (`useSnapshots`, `/api/history`, `getGroupHistory`, el tramo sombreado). Si quedan, podar los de más de 30 días: `history.json` crece siempre y la app lo pide entero al arrancar.
-- [ ] **Colores fijos en los componentes** (por ejemplo `HistoryChart.jsx`) que duplican los tokens de `App.css`.
-
 ### 6. Ideas extra
 
-- [ ] **Asignación objetivo y rebalanceo:** definir por ejemplo "60% acciones / 40% cripto" (o un % por activo) y mostrar cuánto se desvió el portfolio y qué comprar para volver.
 - [ ] **Alertas de precio.**
 
 ## Hecho
@@ -67,6 +59,7 @@ Mantenimiento:
 - [x] **"Sin API key (datos de ejemplo)" ya no aparece** en el estado de las cotizaciones: sin key, el menú dice "Sin key" y se usan los precios guardados.
 - [x] **`TransactionModal.jsx` partido por tipo de operación** (de 680 líneas a 410): los campos de compra y venta (en dólares y en pesos), renta, split y efectivo están en `components/transaction/`, y los textos de ayuda y los campos atados en `utils/transactionForm.js`, con tests. La validación sigue en el formulario.
 - [x] **Un solo snapshot por hora, aunque haya dos pestañas abiertas.** Antes cada pestaña guardaba el suyo. Ahora el servidor no agrega un punto a menos de una hora del último y le devuelve ese a la pestaña que llegó segunda.
+- [x] **Los snapshots se sacaron.** Eran el respaldo de un respaldo: solo se usaban cuando Yahoo no contestaba, tenían huecos y `history.json` crecía siempre. Se fueron `useSnapshots`, `/api/history`, `getGroupHistory` y el tramo sombreado; si faltan los precios pasados de una acción, se valúa al precio de hoy y el gráfico lo avisa.
 - [x] **El dólar ya no depende del MEP.** `fetchDollarRates` pide solo el CCL, que es el único que se usa (antes fallaba si dolarapi no traía el MEP), y los comentarios que lo nombraban quedaron al día.
 - [x] **Las acciones de posiciones cerradas no se cotizan hasta abrir la sección.** Cada una es una consulta a Finnhub por refresco (el plan gratis da 60 por minuto). Al desplegar "Posiciones cerradas" empiezan a cotizar y siguen actualizándose como las demás.
 - [x] **Las acciones del catálogo que no se tienen ya no se cotizan.** Solo cotizan en vivo las acciones con tenencia. Al elegir en el formulario una que no se tiene, su precio se pide una sola vez en ese momento.
@@ -79,7 +72,9 @@ Mantenimiento:
 - [x] **Tests de `utils/portfolio.js` y `utils/history.js`** con Vitest (`npm test`).
 - [x] **Límite de Finnhub:** con muchos símbolos el refresco se espacia (1.5 s por símbolo, como mucho 40 consultas por minuto). Sigue consultando con el mercado cerrado.
 - [x] **Decimales flotantes:** las cantidades llevan 8 decimales como máximo (`roundQuantity`), al guardar y en cada paso de `buildLedger`. Botón "Vender todo" en las ventas.
+- [x] **Colores fijos en los componentes.** Los gráficos leen los tokens de `App.css` por `utils/theme.js` (`THEME`, las variables CSS) en vez de repetir los hex, y el gris de lo que no tiene color propio es uno solo (`NEUTRAL_COLOR`).
 
 ### 6. Ideas extra
 
 - [x] **Ver los montos en pesos.** Selector "USD | ARS" en el encabezado, al dólar CCL de hoy de dolarapi.com (empezó con el MEP; el CCL coincide con los pesos del broker). Convierte los valores (total, tabla, gráficos, resúmenes); los registros de órdenes y movimientos quedan en dólares ("US$").
+- [x] **Asignación objetivo y rebalanceo.** Una tarjeta debajo de los gráficos: se define un % por tipo (acciones, cripto, efectivo) o por activo, y muestra cuánto tiene cada parte contra su objetivo, el desvío en puntos, qué comprar o vender para volver y cuánto aportar para volver sin vender (`rebalance` en `utils/portfolio.js`, `targets.json`). Va en el backup del portfolio.

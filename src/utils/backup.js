@@ -15,6 +15,7 @@ import {
   isValidCardExpense,
   isValidCategory,
   isValidMovement,
+  isValidTargets,
   isValidTransaction,
   isValidTransfer,
   localDay,
@@ -41,6 +42,8 @@ const TRANSACTION_FIELDS = [
   'oldShares',
   'source',
 ]
+// The target allocation of the portfolio goes with it.
+const TARGET_FIELDS = ['kind', 'key', 'percent']
 const CARD_FIELDS = ['id', 'name', 'limit', 'color', 'last4', 'closingDay', 'dueDay', 'statements', 'payments', 'dollar']
 const EXPENSE_FIELDS = ['id', 'cardId', 'date', 'description', 'amount', 'installments', 'currency', 'categoryId']
 const CATEGORY_FIELDS = ['id', 'name', 'color', 'icon', 'kind', 'parentId']
@@ -59,8 +62,11 @@ const KINDS = {
     records: {
       asset: { key: 'assets', id: 'symbol', fields: ASSET_FIELDS },
       transaction: { key: 'transactions', id: 'id', fields: TRANSACTION_FIELDS },
+      target: { key: 'targets', id: 'key', fields: TARGET_FIELDS },
     },
-    columns: ['record', ...new Set([...TRANSACTION_FIELDS, ...ASSET_FIELDS])],
+    columns: ['record', ...new Set([...TRANSACTION_FIELDS, ...ASSET_FIELDS, ...TARGET_FIELDS])],
+    // A file from before the target allocation; a backup without `targets` has none.
+    optional: TARGET_FIELDS,
     file: 'portfolio-backup',
   },
   cards: {
@@ -185,7 +191,7 @@ function toRow(record, item, { records, columns }) {
 export function toBackupCsv(backup) {
   const kind = KINDS[backupKind(backup)]
   const items = Object.entries(kind.records).flatMap(([record, { key }]) =>
-    backup[key].map((item) => toRow(record, item, kind)),
+    (backup[key] ?? []).map((item) => toRow(record, item, kind)),
   )
   const end = kind.columns.map((column) => ({ record: END, id: items.length })[column] ?? '').join(',')
   return [kind.columns.join(','), ...items, end].join('\r\n') + '\r\n'
@@ -428,8 +434,9 @@ export function findBackupError(backup, today = localDay()) {
   if (kind === 'movements') return findMovementsError(backup, today)
   if (kind === 'budget') return findBudgetError(backup)
 
-  const { assets, transactions } = backup
+  const { assets, transactions, targets } = backup
   if (!Array.isArray(assets) || !Array.isArray(transactions)) return 'el backup no tiene activos y transacciones'
+  if (targets !== undefined && !isValidTargets(targets)) return 'la asignación objetivo tiene datos inválidos'
 
   const badAsset = assets.find((asset) => !isValidAsset(asset))
   if (badAsset) return `el activo ${badAsset.symbol ?? '(sin símbolo)'} tiene datos inválidos`
@@ -467,7 +474,10 @@ function compare(current, restored, key) {
 // confirming.
 export const summarizeRestore = (current, backup) =>
   Object.fromEntries(
-    Object.values(KINDS[backupKind(backup)].records).map(({ key, id }) => [key, compare(current[key], backup[key], id)]),
+    Object.values(KINDS[backupKind(backup)].records).map(({ key, id }) => [
+      key,
+      compare(current[key] ?? [], backup[key] ?? [], id),
+    ]),
   )
 
 // The same for the one of the whole app, kind by kind: `current` holds each backup by its kind.

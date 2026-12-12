@@ -4,7 +4,6 @@ import { fetchStockPrices } from '../services/yahooChart.js'
 import {
   alignPrices,
   firstTransactionTime,
-  getGroupHistory,
   groupFlows,
   historyTimes,
   replayValue,
@@ -66,14 +65,12 @@ const tradedSymbols = (catalog, transactions, type) =>
 // stablecoin has no USDT pair and keeps its catalog price (1).
 // `catalog` is the saved one: live prices change with every quote, so the series only
 // follows them while some symbol has no past prices. Otherwise each quote would rebuild it.
-// Stocks are only rebuilt with prices for all of them. Otherwise (Yahoo down, or a
-// production build without the proxy) it falls back to the saved snapshots: "all" plots
-// them as they are; "stock" estimates with today's prices before the first one with
-// `byType` (`estimatedUntil` marks where that ends).
+// A stock without past prices (Yahoo down) is valued at today's price the whole way, like a
+// crypto without candles: `estimated` names those stocks, so the chart can say so.
 // `flows` is the money that came into the group, `{ time, amount }` (groupFlows).
 export function useGroupHistory(
   groupKey,
-  { snapshots, transactions: savedTransactions, catalog, pricedCatalog, resolution },
+  { transactions: savedTransactions, catalog, pricedCatalog, resolution },
 ) {
   // USDT paid out by sales counts as held from the time of the sale.
   const transactions = useMemo(() => expandTransactions(savedTransactions), [savedTransactions])
@@ -108,39 +105,24 @@ export function useGroupHistory(
   const priceSource = usesCurrentPrices ? pricedCatalog : catalog
 
   const series = useMemo(() => {
-    if (loading) return { history: [], loading: true, estimatedUntil: null }
+    if (loading) return { history: [], loading: true, estimated: [] }
 
     const times = historyTimes(resolution, firstTime)
     const currentPrices = new Map(priceSource.map((asset) => [asset.symbol, asset.price]))
     const currentPrice = (symbol) => currentPrices.get(symbol) ?? 0
 
-    if (!withStocks || stockSymbols.every((symbol) => stockPrices[symbol])) {
-      const prices = { ...cryptoPrices, ...stockPrices }
-      const priceAt = (symbol, time) => prices[symbol]?.get(time) ?? currentPrice(symbol)
-      const symbols = [...(withCrypto ? cryptoSymbols : []), ...(withStocks ? stockSymbols : [])]
-      const history = replayValue(transactions, { symbols, withCash }, times, priceAt)
-      return { history, loading: false, estimatedUntil: null }
-    }
-
-    if (groupKey === 'all') return { history: snapshots, loading: false, estimatedUntil: null }
-
-    const saved = getGroupHistory(snapshots, groupKey)
-    const estimatedUntil = saved.length ? Date.parse(saved[0].timestamp) : Date.now()
-    const estimated = replayValue(
-      transactions,
-      { symbols: stockSymbols, withCash },
-      times.filter((time) => time < estimatedUntil),
-      currentPrice,
-    )
-    return { history: [...estimated, ...saved], loading: false, estimatedUntil }
+    const prices = { ...cryptoPrices, ...stockPrices }
+    const priceAt = (symbol, time) => prices[symbol]?.get(time) ?? currentPrice(symbol)
+    const symbols = [...(withCrypto ? cryptoSymbols : []), ...(withStocks ? stockSymbols : [])]
+    const history = replayValue(transactions, { symbols, withCash }, times, priceAt)
+    const estimated = withStocks ? stockSymbols.filter((symbol) => !stockPrices[symbol]?.size) : []
+    return { history, loading: false, estimated }
   }, [
-    groupKey,
     resolution,
     firstTime,
     withCrypto,
     withStocks,
     withCash,
-    snapshots,
     transactions,
     priceSource,
     cryptoSymbols,

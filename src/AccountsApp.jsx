@@ -25,6 +25,7 @@ import {
   transferReceived,
 } from './utils/accounts.js'
 import { accountPayments } from './utils/cards.js'
+import { NEUTRAL_COLOR } from './utils/colors.js'
 import { formatARS, formatIsoDate, formatPesosAndDollars, formatUSD } from './utils/format.js'
 import {
   applyQuotes,
@@ -54,7 +55,7 @@ const moneyIn = (currency) => (currency === 'USD' ? dollars : formatARS)
 function AccountName({ account }) {
   return (
     <>
-      <CategoryIcon icon={account?.icon ?? DEFAULT_ACCOUNT_ICON} color={account?.color ?? '#6b7280'} small />
+      <CategoryIcon icon={account?.icon ?? DEFAULT_ACCOUNT_ICON} color={account?.color ?? NEUTRAL_COLOR} small />
       <span className="movements__description">{account?.name ?? 'Cuenta borrada'}</span>
     </>
   )

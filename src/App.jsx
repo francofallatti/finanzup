@@ -11,12 +11,13 @@ import CashDetail from './components/CashDetail.jsx'
 import CatalogPanel from './components/CatalogPanel.jsx'
 import CurrencyToggle from './components/CurrencyToggle.jsx'
 import FinnhubKeyModal from './components/FinnhubKeyModal.jsx'
+import TargetCard from './components/TargetCard.jsx'
+import TargetModal from './components/TargetModal.jsx'
 import TransactionModal from './components/TransactionModal.jsx'
 import { useGroupHistory } from './hooks/useGroupHistory.js'
 import { useLiveQuotes } from './hooks/useLiveQuotes.js'
 import { MoneyContext, useDollarRates } from './hooks/useMoney.js'
-import { useSnapshots } from './hooks/useSnapshots.js'
-import { deleteItems, restoreBackup, saveItem, saveSettings, updateItem } from './services/dataStore.js'
+import { deleteItems, restoreBackup, saveItem, saveSettings, saveTargets, updateItem } from './services/dataStore.js'
 import { getFinnhubKey, isFinnhubKeyAccepted, setFinnhubKey } from './services/finnhubQuotes.js'
 import { moneyFormatters } from './utils/format.js'
 import { HISTORY_RANGES, annualizedReturn, lifetimeReturn, portfolioFlows } from './utils/history.js'
@@ -32,6 +33,7 @@ import {
   getAssetsWithMetrics,
   getContributions,
   getDayChange,
+  rebalance,
   getResults,
   getTotals,
   quotedAssets,
@@ -49,7 +51,7 @@ const readCurrency = () => {
   }
 }
 
-// `initial` is what the local server has on start: `{ assets, transactions, snapshots }`.
+// `initial` is what the local server has on start: `{ assets, transactions, targets }`.
 // `keyAsked`: the Finnhub key form was already answered for this data, with a key or without.
 // Up to three symbols by name; the rest as a count.
 const listSymbols = (symbols) =>
@@ -58,6 +60,9 @@ const listSymbols = (symbols) =>
 export default function App({ initial, keyAsked }) {
   const [catalog, setCatalog] = useState(initial.assets)
   const [transactions, setTransactions] = useState(initial.transactions)
+  // The target allocation: `[{ kind, key, percent }]`, empty while there is none.
+  const [targets, setTargets] = useState(initial.targets)
+  const [targetOpen, setTargetOpen] = useState(false)
   // The key is also set in services/finnhubQuotes.js, which is what the requests use.
   const [finnhubKey, setFinnhubKeyState] = useState(getFinnhubKey)
   // The form opens by itself until it's answered once; after that, only from the header.
@@ -83,7 +88,7 @@ export default function App({ initial, keyAsked }) {
     () => quotedAssets(catalog, transactions, { closed: quoteClosed }),
     [quoteClosed, catalog, transactions],
   )
-  const { quotes, cryptoStatus, stockStatus, failedStocks, ready } = useLiveQuotes(quotedCatalog, finnhubKey)
+  const { quotes, cryptoStatus, stockStatus, failedStocks } = useLiveQuotes(quotedCatalog, finnhubKey)
   // Everything is kept in dollars; 'ARS' only shows values in pesos.
   const [currency, setCurrency] = useState(readCurrency)
   // Pesos at the CCL dollar: the one CEDEARs follow, so values match the broker's in pesos.
@@ -105,6 +110,7 @@ export default function App({ initial, keyAsked }) {
   const contributions = useMemo(() => getContributions(transactions), [transactions])
   const totals = useMemo(() => getTotals(assets, contributions), [assets, contributions])
   const dayChange = useMemo(() => getDayChange(assets), [assets])
+  const balance = useMemo(() => rebalance(assets, targets), [assets, targets])
   // The gain in %: over the most that was ever put in, and per year.
   const returns = useMemo(() => {
     const flows = portfolioFlows(transactions)
@@ -113,10 +119,9 @@ export default function App({ initial, keyAsked }) {
   }, [transactions, totals.value])
   const closedPositions = useMemo(() => buildClosedPositions(pricedCatalog, transactions), [pricedCatalog, transactions])
   const results = useMemo(() => getResults(assets, closedPositions), [assets, closedPositions])
-  const snapshots = useSnapshots(initial.snapshots, assets, ready)
 
   const groupAssets = useMemo(() => filterByGroup(assets, groupKey), [assets, groupKey])
-  const groupHistory = useGroupHistory(groupKey, { snapshots, transactions, catalog, pricedCatalog, resolution })
+  const groupHistory = useGroupHistory(groupKey, { transactions, catalog, pricedCatalog, resolution })
   const groupValue = groupAssets.reduce((sum, asset) => sum + asset.value, 0)
   // Shown next to the chart titles while they show only part of the portfolio.
   const groupLabel = groupKey === 'all' ? null : ASSET_GROUPS.find((group) => group.key === groupKey).label
@@ -139,6 +144,7 @@ export default function App({ initial, keyAsked }) {
   const closeModal = useCallback(() => setModal(null), [])
   const closeCatalog = useCallback(() => setCatalogPanel(null), [])
   const closeBackup = useCallback(() => setBackupOpen(false), [])
+  const closeTarget = useCallback(() => setTargetOpen(false), [])
   const closeKeyModal = useCallback(() => {
     setKeyModalOpen(false)
     // "Ahora no" is an answer too: saved with the data, so the form doesn't come back by itself.
@@ -227,6 +233,14 @@ export default function App({ initial, keyAsked }) {
     await restoreBackup(backup)
     setCatalog(backup.assets)
     setTransactions(backup.transactions)
+    setTargets(backup.targets ?? [])
+  }
+
+  // An empty list removes the target.
+  const changeTargets = async (next) => {
+    await saveTargets(next)
+    setTargets(next)
+    setTargetOpen(false)
   }
 
   // An empty key removes it. A key Finnhub doesn't accept isn't saved.
@@ -282,15 +296,17 @@ export default function App({ initial, keyAsked }) {
           <HistoryChart
             rangeKey={rangeKey}
             onRangeChange={setRangeKey}
-            snapshots={groupHistory.history}
+            history={groupHistory.history}
             currentValue={groupValue}
             flows={groupHistory.flows}
             loading={groupHistory.loading}
-            estimatedUntil={groupHistory.estimatedUntil}
+            estimated={groupHistory.estimated}
             scope={groupLabel}
           />
           <AllocationChart assets={groupAssets} scope={groupLabel} />
         </section>
+
+        <TargetCard balance={balance} catalog={catalog} onEdit={() => setTargetOpen(true)} />
 
         <AssetsTable
           assets={groupAssets}
@@ -342,7 +358,13 @@ export default function App({ initial, keyAsked }) {
         )}
 
         {backupOpen && (
-          <BackupModal assets={catalog} transactions={transactions} onRestore={restore} onClose={closeBackup} />
+          <BackupModal
+            assets={catalog}
+            transactions={transactions}
+            targets={targets}
+            onRestore={restore}
+            onClose={closeBackup}
+          />
         )}
 
         {modal && (
@@ -355,6 +377,16 @@ export default function App({ initial, keyAsked }) {
             editing={modal.transaction}
             onSubmit={modal.transaction ? editTransaction : addTransaction}
             onClose={closeModal}
+          />
+        )}
+
+        {targetOpen && (
+          <TargetModal
+            assets={assets}
+            catalog={catalog}
+            targets={targets}
+            onSave={changeTargets}
+            onClose={closeTarget}
           />
         )}
 

@@ -3,9 +3,10 @@ import { Pie, PieChart, ResponsiveContainer, Sector, Tooltip } from 'recharts'
 import CategoryIcon from '../categories/CategoryIcon.jsx'
 import { totalsByCategory } from '../../utils/movements.js'
 import { formatIn } from '../../utils/format.js'
+import { NEUTRAL_COLOR } from '../../utils/colors.js'
 
 // The slice of what has no category.
-const NO_CATEGORY_COLOR = '#6b7280'
+const NO_CATEGORY_COLOR = NEUTRAL_COLOR
 
 function SliceTooltip({ active, payload, currency }) {
   if (!active || !payload?.length) return null

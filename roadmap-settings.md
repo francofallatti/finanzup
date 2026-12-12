@@ -8,7 +8,7 @@ Lo de abajo son sugerencias para ir eligiendo: nada está decidido.
 
 ### 1. Lo que ya existe, en un solo lugar
 
-- [ ] **Lo que reemplazó cada restauración** (`backups/`): ver la lista y volver a una.
+- [ ] **Lo que reemplazó cada restauración** (`backups/`): ver la lista y volver a una. También las copias que deja "Empezar de cero" (`before-reset-…`), que hoy solo se recuperan a mano.
 
 ### 2. Monedas y dólar
 
@@ -28,7 +28,6 @@ Lo de abajo son sugerencias para ir eligiendo: nada está decidido.
 ### 4. Datos
 
 - [ ] **Dónde están los datos**: la carpeta (`src/data/` o `data/` al lado del ejecutable) y cuánto hay en cada documento.
-- [ ] **Empezar de cero**: vaciar una pantalla o toda la app, guardando antes una copia como hace la restauración.
 - [ ] **Categorías de arranque**: volver a crear las que vienen de fábrica si se borraron.
 
 ### 5. Acerca de
@@ -46,3 +45,7 @@ Lo de abajo son sugerencias para ir eligiendo: nada está decidido.
 - [x] **La key de Finnhub**: cargarla, cambiarla o quitarla desde acá, en la fila de Finnhub. El botón del menú del portfolio quedó.
 - [x] **Estado de las conexiones** (Binance, Finnhub, Yahoo, dolarapi, argentinadatos): todas juntas, con para qué se usa cada una y si responde ahora; "Probar de nuevo" las vuelve a consultar.
 - [x] **Sin recuadro**: las secciones son listas apoyadas sobre el fondo, como la tabla del portfolio, y el backup completo es la primera fila de la lista.
+
+### 4. Datos
+
+- [x] **Empezar de cero**: vaciar una pantalla, varias o toda la app, que quedan como en una app recién instalada. Antes guarda una copia en `backups/`, como hace la restauración, y avisa si hay cambios que no están en ningún backup descargado.

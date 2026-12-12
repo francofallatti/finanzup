@@ -42,22 +42,7 @@ describe('standalone server', () => {
   it('starts an empty portfolio: the stablecoin, no transactions and no key', async () => {
     expect(await get('/api/assets')).toEqual(STARTER_ASSETS)
     expect(await get('/api/transactions')).toEqual([])
-    expect(await get('/api/history')).toEqual([])
     expect(await get('/api/settings')).toEqual({ finnhubKey: '', keyAsked: false })
-  })
-
-  it('keeps one snapshot per hour, whoever sends it', async () => {
-    const first = { timestamp: '2026-11-05T14:00:00.000Z', value: 1000, byType: { crypto: 600, stock: 400, cash: 0 } }
-    const sameHour = { ...first, timestamp: '2026-11-05T14:59:59.000Z', value: 1010 }
-    const nextHour = { ...first, timestamp: '2026-11-05T15:00:00.000Z', value: 1020 }
-
-    expect((await send('/api/history', 'POST', first)).status).toBe(201)
-    // Another tab, a moment later: nothing is added and it gets the one that is saved.
-    const repeated = await send('/api/history', 'POST', sameHour)
-    expect(repeated.status).toBe(200)
-    expect(await repeated.json()).toEqual(first)
-    expect((await send('/api/history', 'POST', nextHour)).status).toBe(201)
-    expect(await get('/api/history')).toEqual([first, nextHour])
   })
 
   it('keeps what is saved in the data folder', async () => {
@@ -447,6 +432,54 @@ describe('standalone server', () => {
     expect(await get('/api/categories')).toEqual(STARTER_CATEGORIES)
     const kept = fs.readdirSync(path.join(root, 'backups'))
     expect(fs.existsSync(path.join(root, 'backups', kept.at(-1), 'budget.json'))).toBe(true)
+  })
+
+  it('keeps the target allocation whole, and a backup of the portfolio brings it back', async () => {
+    const targets = [
+      { kind: 'type', key: 'stock', percent: 60 },
+      { kind: 'type', key: 'crypto', percent: 40 },
+    ]
+    expect(await get('/api/targets')).toEqual([])
+    expect((await send('/api/targets', 'PUT', [targets[0]])).status).toBe(400)
+    expect((await send('/api/targets', 'PUT', targets)).status).toBe(200)
+    expect(await get('/api/targets')).toEqual(targets)
+
+    // A backup from before the targets leaves them as they are; one with them replaces them.
+    const portfolio = { assets: STARTER_ASSETS, transactions: [] }
+    expect((await send('/api/backup', 'PUT', portfolio)).status).toBe(200)
+    expect(await get('/api/targets')).toEqual(targets)
+    expect((await send('/api/backup', 'PUT', { ...portfolio, targets: [targets[0]] })).status).toBe(400)
+    expect((await send('/api/backup', 'PUT', { ...portfolio, targets: [] })).status).toBe(200)
+    expect(await get('/api/targets')).toEqual([])
+  })
+
+  it('starts over the screens it is told, keeping what they had', async () => {
+    const card = { id: 'c1', name: 'Visa', limit: 1000, color: '#60a5fa' }
+    await send('/api/cards', 'POST', card)
+    await send('/api/assets', 'POST', asset)
+    await send('/api/transactions', 'POST', buy)
+    await send('/api/categories', 'DELETE', { ids: [STARTER_CATEGORIES[0].id] })
+
+    expect((await send('/api/reset', 'POST', { kinds: [] })).status).toBe(400)
+    expect((await send('/api/reset', 'POST', { kinds: ['cards', 'other'] })).status).toBe(400)
+    expect((await send('/api/reset', 'POST', { kinds: ['cards', 'cards'] })).status).toBe(400)
+    expect(await get('/api/cards')).toEqual([card])
+
+    // Only the cards: the portfolio stays.
+    expect((await send('/api/reset', 'POST', { kinds: ['cards'] })).status).toBe(200)
+    expect(await get('/api/cards')).toEqual([])
+    expect(await get('/api/transactions')).toEqual([buy])
+    const [keptIn] = fs.readdirSync(path.join(root, 'backups'))
+    expect(keptIn).toMatch(/^before-reset-/)
+    expect(JSON.parse(fs.readFileSync(path.join(root, 'backups', keptIn, 'cards.json'), 'utf8'))).toEqual([card])
+
+    const response = await send('/api/reset', 'POST', { kinds: ['portfolio', 'categories', 'budget'] })
+    expect(response.status).toBe(200)
+    expect(Object.keys((await response.json()).full)).toEqual(['portfolio', 'categories', 'budget'])
+    expect(await get('/api/assets')).toEqual(STARTER_ASSETS)
+    expect(await get('/api/transactions')).toEqual([])
+    expect(await get('/api/categories')).toEqual(STARTER_CATEGORIES)
+    expect(await get('/api/budget')).toEqual({ income: 0, groups: [] })
   })
 
   it('restores a backup of the accounts and their transfers without touching the rest', async () => {

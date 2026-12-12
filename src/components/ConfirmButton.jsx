@@ -3,8 +3,8 @@ import { useEffect, useState } from 'react'
 const RESET_DELAY = 3000
 
 // Two-step button for destructive actions: the first click arms it and shows
-// `confirmLabel`, a second click within RESET_DELAY runs `onConfirm`.
-export default function ConfirmButton({ onConfirm, confirmLabel, ariaLabel, className = '', children }) {
+// `confirmLabel`, a second click within RESET_DELAY runs `onConfirm`. `disabled` turns it off.
+export default function ConfirmButton({ onConfirm, confirmLabel, ariaLabel, className = '', disabled = false, children }) {
   const [armed, setArmed] = useState(false)
 
   useEffect(() => {
@@ -24,6 +24,7 @@ export default function ConfirmButton({ onConfirm, confirmLabel, ariaLabel, clas
       type="button"
       className={`${className} ${armed ? 'is-armed' : ''}`}
       aria-label={armed ? confirmLabel : ariaLabel}
+      disabled={disabled}
       onClick={handleClick}
     >
       {armed ? confirmLabel : children}

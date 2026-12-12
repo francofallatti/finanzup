@@ -3,11 +3,9 @@ import {
   HISTORY_HOURS,
   alignPrices,
   annualizedReturn,
-  buildSnapshot,
   contributedUntil,
   dailyTimes,
   firstTransactionTime,
-  getGroupHistory,
   groupFlows,
   historyTimes,
   hourlyTimes,
@@ -23,37 +21,6 @@ const HOUR = 60 * 60 * 1000
 // Local time, like the start of day transactions count from.
 const at = (localDateTime) => new Date(localDateTime).getTime()
 const values = (series) => series.map((point) => point.value)
-
-describe('buildSnapshot', () => {
-  it('saves the total and its split by type, rounded to cents', () => {
-    const assets = [
-      { type: 'crypto', value: 100.004 },
-      { type: 'crypto', value: 50.5 },
-      { type: 'cash', value: 10 },
-    ]
-    expect(buildSnapshot(assets, '2026-10-28T12:00:00.000Z')).toEqual({
-      timestamp: '2026-10-28T12:00:00.000Z',
-      value: 160.5,
-      byType: { crypto: 150.5, stock: 0, cash: 10 },
-    })
-  })
-})
-
-describe('getGroupHistory', () => {
-  const snapshots = [
-    { timestamp: '2026-10-26T10:00:00.000Z', value: 900 },
-    { timestamp: '2026-10-27T10:00:00.000Z', value: 1000, byType: { crypto: 600, stock: 300, cash: 100 } },
-  ]
-
-  it('uses every snapshot for "all"', () => {
-    expect(getGroupHistory(snapshots, 'all')).toBe(snapshots)
-  })
-
-  it('sums the types of a group and skips snapshots without a split', () => {
-    expect(getGroupHistory(snapshots, 'stock')).toEqual([{ timestamp: '2026-10-27T10:00:00.000Z', value: 400 }])
-    expect(getGroupHistory(snapshots, 'crypto')).toEqual([{ timestamp: '2026-10-27T10:00:00.000Z', value: 600 }])
-  })
-})
 
 describe('hourlyTimes', () => {
   it('returns the last HISTORY_HOURS hour marks, oldest first', () => {

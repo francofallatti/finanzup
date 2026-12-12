@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { findTransferError } from '../src/utils/accounts.js'
 import { findParentError } from '../src/utils/categories.js'
-import { SNAPSHOT_INTERVAL } from '../src/utils/history.js'
+import { budgetToBackup } from '../src/utils/backup.js'
 import { usedSymbols } from '../src/utils/portfolio.js'
 import {
   isValidAccount,
@@ -16,7 +16,7 @@ import {
   isValidCategory,
   isValidMovement,
   isValidSettings,
-  isValidSnapshot,
+  isValidTargets,
   isValidTransaction,
   isValidTransfer,
 } from '../src/utils/validation.js'
@@ -30,13 +30,15 @@ export const APP_ID = 'finanzup'
 const YAHOO_URL = 'https://query1.finance.yahoo.com'
 const SETTINGS_FILE = 'settings.json'
 const BUDGET_FILE = 'budget.json'
+const TARGETS_FILE = 'targets.json'
 // What each document holds before anything is saved.
 // The documents whose items are filed under a category (`categoryId`).
 const CATEGORIZED_FILES = ['card-expenses.json', 'movements.json']
 const EMPTY_DOCUMENTS = {
   'assets.json': STARTER_ASSETS,
   'transactions.json': [],
-  'history.json': [],
+  // The target allocation of the portfolio: none until one is set.
+  [TARGETS_FILE]: [],
   // The credit cards page (/credit-card) keeps its own documents.
   'cards.json': [],
   'card-expenses.json': [],
@@ -49,6 +51,16 @@ const EMPTY_DOCUMENTS = {
   'transfers.json': [],
   // The budget (/budget): one object, not a list.
   [BUDGET_FILE]: { income: 0, groups: [] },
+}
+
+// Each kind of backup as a new app has it: what starting over leaves.
+const EMPTY_BACKUPS = {
+  portfolio: { assets: STARTER_ASSETS, transactions: [], targets: [] },
+  cards: { cards: [], expenses: [] },
+  categories: { categories: STARTER_CATEGORIES },
+  accounts: { accounts: [], transfers: [] },
+  movements: { movements: [] },
+  budget: budgetToBackup(EMPTY_DOCUMENTS[BUDGET_FILE]),
 }
 
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'))
@@ -79,12 +91,10 @@ const sendJson = (res, status, body) => {
   res.end(JSON.stringify(body))
 }
 
-function appendItem({ file, validate, uniqueKey, findSaved }, item, res) {
+function appendItem({ file, validate, uniqueKey }, item, res) {
   if (!validate(item)) return sendJson(res, 400, { error: 'Datos inválidos' })
 
   const items = readJson(file)
-  const saved = findSaved?.(item, items)
-  if (saved) return sendJson(res, 200, saved)
   if (uniqueKey && items.some((existing) => existing[uniqueKey] === item[uniqueKey])) {
     return sendJson(res, 409, { error: `Ya existe un registro con ${uniqueKey} = ${item[uniqueKey]}` })
   }
@@ -194,8 +204,6 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
 
   // GET returns the whole array and POST appends the request body to it.
   // `uniqueKey` rejects items whose value for that field already exists.
-  // `findSaved` (optional) gets the item and the saved ones, and returns the one that
-  // already stands for it: nothing is added and the answer is that one.
   // `idKey` enables DELETE with a `{ ids }` body to remove items. `findDeleteError` (optional)
   // gets the ids and the request, and returns why they can't be removed, if they can't.
   // `beforeDelete` (optional) fixes what points at them before they go.
@@ -213,16 +221,6 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
       editable: {
         key: 'id',
         fields: ['date', 'quantity', 'price', 'fee', 'funding', 'proceeds', 'amount', 'newShares', 'oldShares'],
-      },
-    },
-    '/api/history': {
-      file: dataFile('history.json'),
-      validate: isValidSnapshot,
-      // One snapshot per hour, whoever sends it: with the app open in two tabs, each one
-      // would save its own.
-      findSaved: (snapshot, snapshots) => {
-        const last = snapshots.at(-1)
-        return last && Date.parse(snapshot.timestamp) - Date.parse(last.timestamp) < SNAPSHOT_INTERVAL ? last : null
       },
     },
     '/api/assets': {
@@ -382,6 +380,16 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
       return sendJson(res, 200, settings)
     }
 
+    // The target allocation of the portfolio is read and replaced whole, like the budget.
+    if (route === '/api/targets') {
+      if (method === 'GET') return sendJson(res, 200, readJson(dataFile(TARGETS_FILE)))
+      if (method !== 'PUT') return next()
+      const targets = await readBody(req)
+      if (!isValidTargets(targets)) return sendJson(res, 400, { error: 'Datos inválidos' })
+      writeJson(dataFile(TARGETS_FILE), targets)
+      return sendJson(res, 200, targets)
+    }
+
     // The budget is one document, read and replaced whole: the income and its parts.
     if (route === '/api/budget') {
       if (method === 'GET') return sendJson(res, 200, readJson(dataFile(BUDGET_FILE)))
@@ -402,6 +410,18 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '' }) {
     if (route === '/api/backup' && method === 'PUT') {
       restoreData(await readBody(req), { dataDir, safetyDir })
       return sendJson(res, 200, { restored: true })
+    }
+
+    // POST starts over: the screens named in `kinds` (the kinds of backup) go back to how a
+    // new app has them, after keeping the files they replace in `safetyDir`, as a restore
+    // does.
+    if (route === '/api/reset' && method === 'POST') {
+      const { kinds } = await readBody(req)
+      const known = Array.isArray(kinds) && kinds.length > 0 && kinds.every((kind) => Object.hasOwn(EMPTY_BACKUPS, kind))
+      if (!known || new Set(kinds).size !== kinds.length) return sendJson(res, 400, { error: 'Datos inválidos' })
+      const full = Object.fromEntries(kinds.map((kind) => [kind, EMPTY_BACKUPS[kind]]))
+      restoreData({ full }, { dataDir, safetyDir, reason: 'reset' })
+      return sendJson(res, 200, { full })
     }
 
     const store = stores[route]

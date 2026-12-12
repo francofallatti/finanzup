@@ -2,8 +2,9 @@ import { useMemo, useState } from 'react'
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { SPENDING_VIEWS, spendingSeries } from '../../utils/cards.js'
 import { formatARS, formatAxisARS, formatIsoDate, formatMonth } from '../../utils/format.js'
+import { THEME } from '../../utils/theme.js'
 
-const COLOR = '#a855f7'
+const COLOR = THEME.accent2
 
 // A point's key ('2026-11-27', '2026-11' or '2026') the way the axis shows it.
 const labelOf = (key) => {
@@ -86,17 +87,17 @@ export default function SpendingChart({ expenses, cards, today, dollars, scope }
                   <stop offset="100%" stopColor={COLOR} stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid stroke="#2a2a33" vertical={false} />
+              <CartesianGrid stroke={THEME.border} vertical={false} />
               <XAxis
                 dataKey="label"
-                stroke="#8b8b96"
+                stroke={THEME.muted}
                 tickLine={false}
                 axisLine={false}
                 fontSize={12}
                 minTickGap={24}
               />
               <YAxis
-                stroke="#8b8b96"
+                stroke={THEME.muted}
                 tickLine={false}
                 axisLine={false}
                 fontSize={12}
@@ -118,7 +119,7 @@ export default function SpendingChart({ expenses, cards, today, dollars, scope }
                 name="Por vencer"
                 type="monotone"
                 dataKey="upcoming"
-                stroke="#8b8b96"
+                stroke={THEME.muted}
                 strokeWidth={1.5}
                 strokeDasharray="4 4"
                 fill="none"

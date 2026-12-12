@@ -48,7 +48,12 @@ const transactions = [
   { id: 'wd-1', date: '2026-05-01', type: 'withdrawal', amount: 100 },
 ]
 
-const data = { assets, transactions }
+const targets = [
+  { kind: 'type', key: 'stock', percent: 62.5 },
+  { kind: 'type', key: 'crypto', percent: 37.5 },
+]
+
+const data = { assets, transactions, targets }
 
 const cards = [
   { id: 'c1', name: 'Visa "oro", banco', limit: 1500000, color: '#60a5fa', last4: '0042' },
@@ -310,7 +315,7 @@ describe('toBackupCsv / parseBackupCsv', () => {
   })
 
   it('exports nothing but the header for an empty portfolio', () => {
-    const empty = { assets: [], transactions: [] }
+    const empty = { assets: [], transactions: [], targets: [] }
     expect(toBackupCsv(empty).trim().split('\r\n')).toHaveLength(2)
     expect(parseBackupCsv(toBackupCsv(empty))).toEqual(empty)
   })
@@ -399,6 +404,23 @@ describe('findBackupError', () => {
   })
 })
 
+describe('a backup of the portfolio exported before the target allocation', () => {
+  it('is still read, with no target', () => {
+    const old = toBackupCsv({ assets, transactions })
+      .split('\r\n')
+      .map((row) => row.replace(/(,kind,key,percent|,,,)$/, ''))
+      .join('\r\n')
+    expect(old).not.toContain('percent')
+    const restored = parseBackupCsv(old)
+    expect(restored).toEqual({ assets, transactions, targets: [] })
+    expect(findBackupError(restored)).toBeNull()
+  })
+
+  it('rejects a target that does not add up', () => {
+    expect(findBackupError({ ...data, targets: [targets[0]] })).toMatch(/objetivo/)
+  })
+})
+
 describe('summarizeRestore', () => {
   it('counts what a restore adds, changes and removes', () => {
     const current = {
@@ -408,6 +430,7 @@ describe('summarizeRestore', () => {
     expect(summarizeRestore(current, data)).toEqual({
       assets: { total: 4, added: 2, changed: 1, removed: 1 },
       transactions: { total: 9, added: 7, changed: 1, removed: 1 },
+      targets: { total: 2, added: 2, changed: 0, removed: 0 },
     })
   })
 
@@ -479,7 +502,7 @@ describe('the backup of the whole app', () => {
   const card = { id: 'c1', name: 'Visa', limit: 1000, color: '#60a5fa' }
   const expense = { id: 'e1', cardId: 'c1', date: '2026-01-06', description: 'backup,end', amount: 300, installments: 3 }
   const backups = {
-    portfolio: { assets: [{ symbol: 'USDT', name: 'Tether', type: 'crypto', color: '#26a17b', price: 1 }], transactions: [] },
+    portfolio: { assets: [{ symbol: 'USDT', name: 'Tether', type: 'crypto', color: '#26a17b', price: 1 }], transactions: [], targets: [] },
     cards: { cards: [card], expenses: [expense] },
     categories: { categories: [] },
     accounts: { accounts: [], transfers: [] },

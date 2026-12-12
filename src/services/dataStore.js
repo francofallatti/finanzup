@@ -25,12 +25,12 @@ async function read(route) {
   return body
 }
 
-// Everything the app starts with: the three documents and the settings.
+// Everything the portfolio starts with: its documents and the settings.
 export async function loadData() {
-  const [assets, transactions, snapshots, settings] = await Promise.all(
-    ['/api/assets', '/api/transactions', '/api/history', '/api/settings'].map(read),
+  const [assets, transactions, targets, settings] = await Promise.all(
+    ['/api/assets', '/api/transactions', '/api/targets', '/api/settings'].map(read),
   )
-  return { assets, transactions, snapshots, settings }
+  return { assets, transactions, targets, settings }
 }
 
 // What the credit cards page starts with: its own two documents and the categories.
@@ -79,6 +79,9 @@ export async function loadMovementData() {
   return { movements, categories, accounts, cards, cardExpenses }
 }
 
+// Replaces the target allocation of the portfolio: `[{ kind, key, percent }]`, or `[]` for none.
+export const saveTargets = (targets) => request('/api/targets', 'PUT', targets)
+
 // Replaces the whole budget: `{ income, groups }`.
 export const saveBudget = (budget) => request('/api/budget', 'PUT', budget)
 
@@ -98,6 +101,10 @@ export const updateItem = (route, id, changes) => request(route, 'PATCH', { id, 
 // `{ budget, groups }`; or all of them with the one of the whole app, `{ full }`.
 export const restoreBackup = (backup) => request('/api/backup', 'PUT', backup)
 
+// Starts over the screens of `kinds` (the kinds of backup): they go back to how a new app
+// has them. Resolves to `{ full }`, what each one was left with, by its kind.
+export const resetData = (kinds) => request('/api/reset', 'POST', { kinds })
+
 export const saveSettings = (settings) => request('/api/settings', 'PUT', settings)
 
 // What the categories page starts with: its one document, and what is filed under them
@@ -112,10 +119,11 @@ export async function loadCategoryData() {
 // What the settings screen starts with: everything that goes in a backup, by its kind, and
 // the settings (the Finnhub key).
 export async function loadSettingsData() {
-  const [assets, transactions, cards, expenses, categories, accounts, transfers, movements, budget, settings] = await Promise.all(
+  const [assets, transactions, targets, cards, expenses, categories, accounts, transfers, movements, budget, settings] = await Promise.all(
     [
       '/api/assets',
       '/api/transactions',
+      '/api/targets',
       '/api/cards',
       '/api/card-expenses',
       '/api/categories',
@@ -127,7 +135,7 @@ export async function loadSettingsData() {
     ].map(read),
   )
   return {
-    portfolio: { assets, transactions },
+    portfolio: { assets, transactions, targets },
     cards: { cards, expenses },
     categories: { categories },
     accounts: { accounts, transfers },

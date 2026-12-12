@@ -1,11 +1,8 @@
 import {
-  ASSET_TYPES,
   cashImpact,
   getContributions,
-  getGroupTypes,
   quantityImpact,
   splitRatio,
-  sumValues,
 } from './portfolio.js'
 
 const HOUR = 60 * 60 * 1000
@@ -24,8 +21,6 @@ export const HISTORY_RANGES = [
   { key: 'all', label: 'Todo', duration: Infinity, resolution: 'day' },
 ]
 
-const roundCents = (value) => Math.round(value * 100) / 100
-
 // A transaction counts from its `date`, in local time: 'YYYY-MM-DDTHH:mm', or 'YYYY-MM-DD'
 // when the time of day isn't known, which counts from the start of that day.
 export const transactionTime = (date) => new Date(date.length === 10 ? `${date}T00:00` : date).getTime()
@@ -33,31 +28,6 @@ export const transactionTime = (date) => new Date(date.length === 10 ? `${date}T
 // When the portfolio starts: the time of its oldest transaction (Infinity without any).
 export const firstTransactionTime = (transactions) =>
   Math.min(...transactions.map((transaction) => transactionTime(transaction.date)))
-
-// How far apart the snapshots are saved: one per hour.
-export const SNAPSHOT_INTERVAL = 60 * 60 * 1000
-
-// A history.json point: the total plus its split by asset type, so each group can plot its own line.
-export function buildSnapshot(assets, timestamp) {
-  const byType = Object.fromEntries(
-    ASSET_TYPES.map((type) => [type, roundCents(sumValues(assets.filter((asset) => asset.type === type)))]),
-  )
-  return { timestamp, value: roundCents(sumValues(assets)), byType }
-}
-
-// The `{ timestamp, value }` series of one group from the saved snapshots.
-// Snapshots saved before `byType` existed only have the total, so they only count for "all".
-export function getGroupHistory(snapshots, groupKey) {
-  if (groupKey === 'all') return snapshots
-
-  const types = getGroupTypes(groupKey)
-  return snapshots
-    .filter((snapshot) => snapshot.byType)
-    .map((snapshot) => ({
-      timestamp: snapshot.timestamp,
-      value: types.reduce((sum, type) => sum + (snapshot.byType[type] ?? 0), 0),
-    }))
-}
 
 // The last HISTORY_HOURS hour marks, oldest first. They match the open times of Binance's hourly candles.
 export function hourlyTimes(now = Date.now()) {

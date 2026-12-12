@@ -385,3 +385,54 @@ export function getAllocation(assets, { grouped = true } = {}) {
     },
   ]
 }
+
+// The target allocation (targets.json): `[{ kind, key, percent }]`, all of one `kind`. With
+// 'type' each `key` is an asset type (ASSET_TYPES); with 'asset', a symbol (CASH_SYMBOL for
+// the cash). The percents add up to 100; an empty list is no target.
+export const TARGET_KINDS = ['type', 'asset']
+
+const toCents = (value) => Math.round(value * 100) / 100
+
+// How far the holdings (`assets`, with their `value`) are from the target, or null without
+// one. Each row is a part of the target or something held outside it (`target` 0): what it
+// is worth, its `share` and `target` in %, the `drift` between them in points and the
+// `trade` that brings it back (positive buys, negative sells), keeping the total as it is.
+// `contribution` is the other way back, without selling: how much new money to put in and
+// what to buy with it (`buys`), or null when that can't reach the target (nothing is held,
+// or something held has no part in it).
+export function rebalance(assets, targets) {
+  if (!targets.length) return null
+
+  const [{ kind }] = targets
+  const values = new Map()
+  for (const asset of assets) {
+    const key = kind === 'type' ? asset.type : asset.symbol
+    values.set(key, (values.get(key) ?? 0) + asset.value)
+  }
+  const total = sumValues(assets)
+  const percents = new Map(targets.map((target) => [target.key, target.percent]))
+
+  const rows = [...new Set([...percents.keys(), ...values.keys()])]
+    .map((key) => {
+      const value = values.get(key) ?? 0
+      const target = percents.get(key) ?? 0
+      const share = total ? (value / total) * 100 : 0
+      return { key, value, share, target, drift: share - target, trade: toCents((target / 100) * total - value) }
+    })
+    .sort((a, b) => b.target - a.target || b.value - a.value)
+
+  const targeted = rows.filter((row) => row.target > 0)
+  const stranded = rows.some((row) => row.target === 0 && row.value >= 0.005)
+  let contribution = null
+  if (total > 0 && !stranded) {
+    // The part furthest above its target sets the size the portfolio has to grow to.
+    const needed = Math.max(...targeted.map((row) => row.value / (row.target / 100)))
+    contribution = {
+      amount: toCents(needed - total),
+      buys: targeted
+        .map((row) => ({ key: row.key, amount: toCents((row.target / 100) * needed - row.value) }))
+        .filter((buy) => buy.amount >= 0.005),
+    }
+  }
+  return { kind, total, rows, contribution }
+}

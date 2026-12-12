@@ -2274,6 +2274,11 @@ tbody tr:hover {
   accent-color: var(--accent);
 }
 
+/* A short list, shown whole (the screens to start over). */
+.budget-categories--whole {
+  max-height: none;
+}
+
 .budget-categories__sub {
   padding-left: 26px;
 }
@@ -2640,4 +2645,162 @@ tbody tr:hover {
 .modal__form .account-reserved input {
   padding: 0;
   accent-color: var(--accent);
+}
+
+/* The target allocation of the portfolio (TargetCard, TargetModal). */
+
+.target--empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+}
+
+.target--empty p {
+  flex: 1;
+  min-width: 220px;
+  margin: 0;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.target__edit {
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+.target__rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.target__row {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) minmax(80px, 2fr) 130px 90px 150px;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  font-size: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.target__row:first-child {
+  border-top: none;
+}
+
+.target__name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* What is held fills the bar; the mark is where the target is. */
+.target__bar {
+  position: relative;
+  height: 8px;
+  background: var(--border);
+  border-radius: 4px;
+}
+
+.target__bar span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+}
+
+.target__bar i {
+  position: absolute;
+  top: -4px;
+  width: 2px;
+  height: 16px;
+  margin-left: -1px;
+  background: var(--text);
+  border-radius: 1px;
+}
+
+.target__share,
+.target__drift,
+.target__trade {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.target__drift {
+  color: var(--muted);
+}
+
+.target__drift.is-off {
+  color: var(--accent);
+}
+
+@media (max-width: 760px) {
+  .target__row {
+    grid-template-columns: 1fr auto auto;
+  }
+
+  .target__bar {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .target__trade {
+    grid-column: 1 / -1;
+    text-align: left;
+  }
+}
+
+.target-form {
+  display: flex;
+  flex-direction: column;
+  max-height: 320px;
+  margin: 0;
+  padding: 4px 10px;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.target-form li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  font-size: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.target-form li:first-child {
+  border-top: none;
+}
+
+.target-form__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.target-form .muted {
+  font-size: 12px;
+}
+
+.target-form input {
+  width: 84px;
+  text-align: right;
+}
+
+.target-form__sum {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
 }

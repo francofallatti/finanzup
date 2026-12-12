@@ -54,7 +54,6 @@ Con el ejecutable están en la carpeta `data`, a su lado; desde el código, en `
 
 - `transactions.json`: todas tus operaciones. Es la fuente de verdad; cantidades, PPC y resultados se calculan a partir de ahí.
 - `assets.json`: el catálogo de activos (se agranda solo al cargar un activo nuevo).
-- `history.json`: snapshots del valor, de respaldo. Se crea solo y git lo ignora.
 - `settings.json`: tu key de Finnhub, si la cargaste desde la app. Git lo ignora.
 
 Para hacer un backup, usá el botón "Backup" de la tabla: descarga un CSV con tus operaciones y el catálogo. La pantalla de tarjetas (`/credit-card`) tiene su propio botón "Backup", con las tarjetas y sus gastos en otro archivo, y las de categorías (`/categories`), cuentas (`/accounts`) y el gestor de gastos (`/expenses`) el suyo. En Configuración (`/settings`) están todos juntos, con la fecha del último que descargaste, y "Descargar todo" baja un solo archivo con toda la app (también el presupuesto), que se restaura con "Restaurar todo". Guardalo fuera de la compu (por ejemplo en Drive) y no lo abras con Excel, que cambia los números. Para volver a ese punto, "Backup" → "Elegir archivo…"; si la app no abre, arrastrá el CSV sobre `FinanzUp.exe` (o, desde el código, `npm run restore -- <backup.csv>`). Lo que la restauración reemplaza queda en `backups/`.

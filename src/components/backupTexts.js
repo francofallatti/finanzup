@@ -20,7 +20,8 @@ function describeChanges({ added, changed, removed }, { fresh, different }) {
 }
 
 // The lists each backup holds (`key` in the backup) and how the texts name them (`single`:
-// there is always one, so it is not counted). `lost` is
+// it is not counted in what the backup holds: the one income of the budget, the parts of
+// the target allocation). `lost` is
 // the list whose items missing from the backup get a warning, `foreign` what is said when
 // its file is chosen for another kind and `path` the screen it belongs to.
 export const BACKUP_TEXTS = {
@@ -30,6 +31,7 @@ export const BACKUP_TEXTS = {
     lists: [
       { key: 'transactions', name: ['transacción', 'transacciones'], label: 'Transacciones', words: FEMININE },
       { key: 'assets', name: ['activo', 'activos'], label: 'Activos', words: MASCULINE },
+      { key: 'targets', name: ['objetivo', 'objetivos'], label: 'Asignación objetivo', words: FEMININE, single: true },
     ],
     lost: 'transactions',
     holds: 'del catálogo: todo lo necesario para reconstruir el portfolio',

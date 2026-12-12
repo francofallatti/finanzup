@@ -15,6 +15,7 @@ const SAFETY_DIR = path.join(ROOT, 'backups')
 const FILES = {
   assets: 'assets.json',
   transactions: 'transactions.json',
+  targets: 'targets.json',
   cards: 'cards.json',
   expenses: 'card-expenses.json',
   categories: 'categories.json',
@@ -45,13 +46,17 @@ export const describeBackup = (backup) =>
 const stamp = (date) => new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 19).replaceAll(':', '-')
 
 // Throws if the backup can't be restored; nothing is written in that case.
-// Returns the folder where the files it replaced were kept.
-export function restoreData(backup, { dataDir = DATA_DIR, safetyDir = SAFETY_DIR, now = new Date() } = {}) {
+// Returns the folder where the files it replaced were kept: `before-restore-<when>`, or
+// `before-<reason>-<when>` when it is replacing them for another `reason` (starting over).
+export function restoreData(
+  backup,
+  { dataDir = DATA_DIR, safetyDir = SAFETY_DIR, now = new Date(), reason = 'restore' } = {},
+) {
   const error = findBackupError(backup)
   if (error) throw new Error(`No se puede restaurar: ${error}.`)
 
   // The files are copied as they are, without reading them: a broken JSON is kept too.
-  const keptIn = path.join(safetyDir, `before-restore-${stamp(now)}`)
+  const keptIn = path.join(safetyDir, `before-${reason}-${stamp(now)}`)
   fs.mkdirSync(keptIn, { recursive: true })
   for (const file of [...Object.values(FILES), BUDGET_FILE]) {
     const current = path.join(dataDir, file)

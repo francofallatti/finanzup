@@ -5,10 +5,10 @@ import {
   isValidCard,
   isValidCardExpense,
   isValidBudget,
+  isValidTargets,
   isValidCategory,
   isValidMovement,
   isValidSettings,
-  isValidSnapshot,
   isValidTransaction,
   isValidTransfer,
   localDay,
@@ -66,18 +66,6 @@ describe('isValidTransaction', () => {
 
   it('rejects a split that changes nothing', () => {
     expect(valid({ id: 'e', date: TODAY, type: 'split', symbol: 'AAPL', newShares: 2, oldShares: 2 })).toBe(false)
-  })
-})
-
-describe('isValidSnapshot', () => {
-  it('accepts a total with or without its split by type', () => {
-    expect(isValidSnapshot({ timestamp: '2026-11-12T10:00:00.000Z', value: 10 })).toBe(true)
-    expect(isValidSnapshot({ timestamp: '2026-11-12T10:00:00.000Z', value: 10, byType: { crypto: 4, stock: 6 } })).toBe(true)
-  })
-
-  it('rejects a bad timestamp or a value that is not a number', () => {
-    expect(isValidSnapshot({ timestamp: 'ayer', value: 10 })).toBe(false)
-    expect(isValidSnapshot({ timestamp: '2026-11-12T10:00:00.000Z', value: '10' })).toBe(false)
   })
 })
 
@@ -389,5 +377,28 @@ describe('isValidCategory', () => {
     expect(isValidCategory({ ...category, icon: 'not-an-icon' })).toBe(false)
     expect(isValidCategory({ ...category, kind: 'transfer' })).toBe(false)
     expect(isValidCategory({ ...category, id: undefined })).toBe(false)
+  })
+})
+
+describe('isValidTargets', () => {
+  const byType = [
+    { kind: 'type', key: 'stock', percent: 60 },
+    { kind: 'type', key: 'crypto', percent: 40 },
+  ]
+
+  it('accepts none, by type or by asset, adding up to 100', () => {
+    expect(isValidTargets([])).toBe(true)
+    expect(isValidTargets(byType)).toBe(true)
+    expect(isValidTargets([{ kind: 'asset', key: 'SPY', percent: 33.3 }, { kind: 'asset', key: 'USD', percent: 66.7 }])).toBe(true)
+  })
+
+  it('rejects a mix, a repeated part, an unknown type or a sum that is not 100', () => {
+    expect(isValidTargets([byType[0], { kind: 'asset', key: 'BTC', percent: 40 }])).toBe(false)
+    expect(isValidTargets([byType[0], { ...byType[0], percent: 40 }])).toBe(false)
+    expect(isValidTargets([byType[0], { kind: 'type', key: 'bonds', percent: 40 }])).toBe(false)
+    expect(isValidTargets([byType[0]])).toBe(false)
+    expect(isValidTargets([byType[0], { ...byType[1], percent: '40' }])).toBe(false)
+    expect(isValidTargets([{ ...byType[0], percent: 100, note: 'x' }])).toBe(false)
+    expect(isValidTargets({ kind: 'type' })).toBe(false)
   })
 })
