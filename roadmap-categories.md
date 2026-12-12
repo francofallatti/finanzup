@@ -1,6 +1,6 @@
 # Roadmap: categorías
 
-Qué va a tener la pantalla de categorías (`/categories`) y en qué orden. Hoy tiene la primera versión completa: la lista de categorías con agregar, editar y quitar, y su backup. Arriba va lo pendiente y al final lo hecho.
+Qué va a tener la pantalla de categorías (`/categories`) y en qué orden. Hoy tiene casi todo lo planeado: las categorías y sus subcategorías, lo que se gastó en cada una por mes, las palabras clave, unir, archivar y su backup. Arriba va lo pendiente y al final lo hecho.
 
 Las categorías son de toda la app: las usa el gestor de gastos (`roadmap-expenses.md`) y los gastos de las tarjetas (`roadmap-creditcard.md`).
 
@@ -8,7 +8,7 @@ Las categorías son de toda la app: las usa el gestor de gastos (`roadmap-expens
 
 ### 3. Más adelante
 
-- [ ] **Aprender las reglas del uso**: al elegir una categoría a mano, ofrecer guardar la palabra clave.
+- [ ] **Usar las reglas al importar un resumen**: que cada gasto importado llegue con la categoría que proponen las palabras clave. Depende de que exista la importación de resúmenes (`roadmap-creditcard.md`).
 
 ## Hecho
 
@@ -32,7 +32,8 @@ Las categorías son de toda la app: las usa el gestor de gastos (`roadmap-expens
 ### 3. Más adelante
 
 - [x] **Presupuesto por categoría**: pasó a su propia pantalla (`/budget`, ver `roadmap-budget.md`), donde las categorías se agrupan en partes del ingreso. El tope por categoría quedó pendiente ahí.
-- [x] **Reglas para categorizar solo**: cada categoría tiene sus palabras clave ("YPF", "Shell"); al cargar un gasto de tarjeta o un movimiento, la descripción propone la categoría, y "Revisar y aplicar" categoriza lo que ya estaba cargado sin categoría. Falta usarlas al importar un resumen, cuando exista.
+- [x] **Reglas para categorizar solo**: cada categoría tiene sus palabras clave ("YPF", "Shell"); al cargar un gasto de tarjeta o un movimiento, la descripción propone la categoría, y "Revisar y aplicar" categoriza lo que ya estaba cargado sin categoría. Usarlas al importar un resumen quedó como ítem aparte, en lo pendiente.
+- [x] **Aprender las reglas del uso**: al elegir una categoría a mano en un gasto de tarjeta o en un movimiento, el formulario ofrece "Recordar para la próxima" y guarda la palabra clave, que se puede acortar antes.
 - [x] **Unir dos categorías** en una: "Unir con otra categoría…", en el formulario de la que se va. Sus gastos, sus palabras clave, sus subcategorías y su lugar en el presupuesto pasan a la que queda.
 - [x] **Archivar** una categoría que ya no se usa, sin perder su historia: "Archivar", en su formulario. Sus gastos siguen con su nombre y sus totales; deja de ofrecerse al cargar uno nuevo y va a "Archivadas", debajo de su lista, desde donde se desarchiva.
 - [x] **Buscar un ícono** por nombre en la lista completa: cada ícono tiene sus nombres en español ("auto", "nafta", "mascota") y el buscador también encuentra por tema.

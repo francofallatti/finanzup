@@ -1,7 +1,16 @@
 import { useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { useCloseOnEscape } from '../../hooks/useCloseOnEscape.js'
-import { activeCategories, categoriesOfKind, categoryTree, suggestCategory } from '../../utils/categories.js'
+import LearnKeyword from '../categories/LearnKeyword.jsx'
+import {
+  activeCategories,
+  canLearnKeyword,
+  categoriesOfKind,
+  categoryTree,
+  findLearnError,
+  suggestCategory,
+  toKeyword,
+} from '../../utils/categories.js'
 
 const TYPES = [
   { key: 'expense', label: 'Gasto' },
@@ -9,7 +18,8 @@ const TYPES = [
 ]
 
 // Adds a movement, or edits `editing`. `onSubmit` gets the whole movement and throws with
-// the reason when it can't be saved. A new one starts as `initialType`, dated `today`.
+// the reason when it can't be saved; with a keyword to learn for its category, it gets it
+// too (`{ learn: { categoryId, keyword } }`). A new one starts as `initialType`, dated `today`.
 // `categories` are all of them: the form offers the ones of the movement's type.
 // `accounts` are the ones it can leave or go into: a new movement starts with the one the
 // last movement was saved with. Both the category and the account have to be chosen, and the
@@ -59,6 +69,7 @@ export default function MovementModal({
     if (form.type === type) return
     // The one chosen was of the other type: the description proposes again.
     setPicked(false)
+    setByHand(false)
     setForm((prev) => ({ ...prev, type, categoryId: suggestFor(prev.description, type)?.category.id ?? '' }))
   }
   const changeDescription = (event) => {
@@ -69,13 +80,21 @@ export default function MovementModal({
       ...(!picked && { categoryId: suggestFor(description, prev.type)?.category.id ?? '' }),
     }))
   }
+  // Once the category is chosen by hand, the form offers to keep a word of the description
+  // as a keyword of it: null until that box is checked, then the text to keep.
+  const [byHand, setByHand] = useState(false)
+  const [keyword, setKeyword] = useState(null)
   const changeCategory = (event) => {
     setPicked(true)
+    setByHand(true)
     setForm((prev) => ({ ...prev, categoryId: event.target.value }))
   }
   const suggested = picked ? null : suggestFor(form.description, form.type)
   const isIncome = form.type === 'income'
-  const options = categoryTree(categoriesOfKind(offered, form.type))
+  const ofType = categoriesOfKind(offered, form.type)
+  const options = categoryTree(ofType)
+  const category = ofType.find((candidate) => candidate.id === form.categoryId)
+  const learns = byHand && canLearnKeyword(form.description, category, ofType)
   // The amount is in the currency of the account; until one is chosen, in the one it was saved in.
   const account = accounts.find((candidate) => candidate.id === form.accountId)
   const currency = account?.currency ?? editing?.currency ?? 'ARS'
@@ -89,21 +108,27 @@ export default function MovementModal({
     if (!description) return setError(isIncome ? 'Contá de dónde vino la plata.' : 'Contá en qué fue el gasto.')
     if (!form.categoryId) return setError('Elegí una categoría.')
     if (!form.accountId) return setError('Elegí una cuenta.')
+    const learn = learns && keyword !== null ? { categoryId: category.id, keyword: toKeyword(keyword) } : null
+    const learnError = learn && findLearnError(learn.keyword, category, categories)
+    if (learnError) return setError(learnError)
 
     setError('')
     setSaving(true)
     try {
-      await onSubmit({
-        id: editing?.id ?? crypto.randomUUID(),
-        date: form.date,
-        type: form.type,
-        // Cents at most.
-        amount: Math.round(amount * 100) / 100,
-        description,
-        categoryId: form.categoryId,
-        accountId: form.accountId,
-        ...(currency === 'USD' && { currency }),
-      })
+      await onSubmit(
+        {
+          id: editing?.id ?? crypto.randomUUID(),
+          date: form.date,
+          type: form.type,
+          // Cents at most.
+          amount: Math.round(amount * 100) / 100,
+          description,
+          categoryId: form.categoryId,
+          accountId: form.accountId,
+          ...(currency === 'USD' && { currency }),
+        },
+        learn ? { learn } : {},
+      )
       try {
         localStorage.setItem(ACCOUNT_KEY, form.accountId)
       } catch {
@@ -173,6 +198,7 @@ export default function MovementModal({
             </select>
           </label>
           {suggested && <p className="modal__hint">Sugerida por «{suggested.keyword}», una palabra clave de la categoría.</p>}
+          {learns && <LearnKeyword category={category} description={form.description} keyword={keyword} onChange={setKeyword} />}
 
           <label>
             {isIncome ? 'Entra a la cuenta' : 'Sale de la cuenta'}

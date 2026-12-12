@@ -34,9 +34,9 @@ Es la base del gestor de gastos (`roadmap-expenses.md`) y del presupuesto (`road
 ### 2. Movimientos
 
 - [x] **Transferencias entre cuentas**, que no son ni ingreso ni gasto (pasar plata al fondo de emergencia, comprar dólares): documento `transfers.json` (`{ id, date, fromId, toId, amount, received? }`), con su validador, su endpoint (`/api/transfers`) y sus tests. "Transferir" en la pantalla, con lo que sale y lo que llega cuando las cuentas son de monedas distintas, y la lista de transferencias con editar y borrar. Lo que tiene cada cuenta pasa a ser el saldo cargado más sus transferencias. Van en el backup de las cuentas.
-- [x] **Movimientos de una cuenta**: al tocarla, un panel con lo que tiene, lo que entró y lo que salió, y cada movimiento con el saldo que dejó. Hoy son sus transferencias; los ingresos y gastos se suman con "Cuenta en cada movimiento".
+- [x] **Movimientos de una cuenta**: al tocarla, un panel con lo que tiene, lo que entró y lo que salió, y cada movimiento con el saldo que dejó. Empezó con sus transferencias; después se sumaron los pagos de tarjeta y los gastos e ingresos del gestor de gastos.
 - [x] **El pago de un resumen de tarjeta** sale de una cuenta: el formulario de pago pregunta de cuál (en pesos, opcional), la cuenta baja por lo pagado (los dólares, a la cotización del pago) y el pago aparece entre sus movimientos.
-- [x] **Cuenta en cada movimiento** del gestor de gastos (`accountId`, opcional, en pesos): un gasto baja lo que tiene su cuenta y un ingreso lo sube, y los dos aparecen entre sus movimientos. El saldo cargado a mano queda como saldo inicial.
+- [x] **Cuenta en cada movimiento** del gestor de gastos (`accountId`; empezó opcional y en pesos, hoy el formulario la exige y el movimiento va en la moneda de su cuenta): un gasto baja lo que tiene su cuenta y un ingreso lo sube, y los dos aparecen entre sus movimientos. El saldo cargado a mano queda como saldo inicial.
 
 ### 3. Con el resto de la app
 

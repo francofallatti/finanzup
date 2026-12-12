@@ -37,7 +37,7 @@ Lo de abajo son sugerencias para ir eligiendo: nada está decidido.
 
 ### 1. Lo que ya existe, en un solo lugar
 
-- [x] **La pantalla en el menú** ("Configuración", `/settings`), con el aviso de que todavía no está implementada.
+- [x] **La pantalla en el menú** ("Configuración", `/settings`). Al principio avisaba que no estaba implementada.
 - [x] **Los backups juntos**: exportar y restaurar el de cada pantalla (portfolio, tarjetas, categorías, cuentas, gestor de gastos) desde una sola lista, con la fecha del último que se descargó y un aviso si los datos cambiaron desde entonces. Los botones "Backup" de cada pantalla quedaron.
 - [x] **Un backup de toda la app**: "Descargar todo" baja un solo archivo con las seis pantallas y "Restaurar todo" lo restaura, mostrando antes qué cambia en cada una. El presupuesto, que no entraba en ninguno, tiene su fila en la lista.
 - [x] **La key de Finnhub**: cargarla, cambiarla o quitarla desde acá, en la fila de Finnhub. El botón del menú del portfolio quedó.
@@ -51,4 +51,4 @@ Lo de abajo son sugerencias para ir eligiendo: nada está decidido.
 
 ### 5. Acerca de
 
-- [x] **Versión de la app** y enlace a la última publicada: la configuración muestra la versión del ejecutable y avisa si en GitHub hay una más nueva. Cada Release lleva su versión adentro desde el próximo.
+- [x] **Versión de la app** y enlace a la última publicada: la configuración muestra la versión del ejecutable y avisa si en GitHub hay una más nueva. Cada Release lleva su versión adentro.

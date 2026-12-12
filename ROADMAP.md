@@ -12,7 +12,7 @@ FinanzUp junta en un solo lugar las finanzas de una persona: los gastos de todos
 | Gestor de gastos | `/expenses` | Primera versión | `roadmap-expenses.md` |
 | Presupuesto | `/budget` | Primera versión | `roadmap-budget.md` |
 | Categorías | `/categories` | En uso | `roadmap-categories.md` |
-| Configuración | `/settings` | Sin implementar | `roadmap-settings.md` |
+| Configuración | `/settings` | Primera versión | `roadmap-settings.md` |
 
 ## Pendiente
 
@@ -25,7 +25,6 @@ FinanzUp junta en un solo lugar las finanzas de una persona: los gastos de todos
 
 ### 2. Datos compartidos entre pantallas
 
-- [ ] **Las tarjetas dentro del gestor de gastos.** El pago de un resumen es un gasto del mes: definir cómo aparece sin contar dos veces lo que ya está cargado en la tarjeta.
 - [ ] **Una sola moneda para ver todo.** El portfolio guarda en dólares y las tarjetas en pesos: definir cómo se elige la moneda en las pantallas que mezclan las dos.
 
 ### 3. Resumen general
@@ -41,7 +40,7 @@ FinanzUp junta en un solo lugar las finanzas de una persona: los gastos de todos
 
 - [ ] **Escritura atómica y backup**: `writeJson` (`server/api.js`) pisa el archivo directo. Escribir a un temporal y renombrar, y guardar una copia `.bak` antes de cada escritura.
 - [ ] **Agregar `.gitattributes`**: git avisa de cambios de fin de línea (LF a CRLF) en varios archivos.
-- [ ] **Tests de los componentes.** Los cálculos, los validadores y la API tienen tests. De las pantallas, solo la de tarjetas tiene algunos (ver `roadmap-creditcard.md`); la forma de escribirlos ya está armada (Testing Library sobre jsdom).
+- [ ] **Tests de los componentes.** Los cálculos, los validadores y la API tienen tests. De las pantallas, los tienen todos los componentes de tarjetas (ver `roadmap-creditcard.md`) y parte de categorías (la pantalla, su formulario y el buscador de íconos); faltan portfolio, cuentas, gestor de gastos, presupuesto y configuración. La forma de escribirlos ya está armada (Testing Library sobre jsdom).
 
 ### 6. Conexiones y configuración
 
@@ -54,7 +53,7 @@ FinanzUp junta en un solo lugar las finanzas de una persona: los gastos de todos
 - [x] **Carpeta del proyecto renombrada** a `FinanzUp`, lo último que conservaba el nombre viejo. La memoria de Claude Code, que va por ruta, se movió con ella.
 - [x] **La app se llama FinanzUp**, con su ícono (el `chart-spline` de Lucide) en la pestaña del navegador y en el menú lateral. Cambiaron también el título de cada pantalla y el nombre del ejecutable (`FinanzUp.exe`).
 - [x] **Pantallas en una sola lista** (`src/screens.js`): el menú, la app y el servidor local la leen, así sumar una pantalla es agregarla ahí con su ícono y su contenido.
-- [x] **Gestor de gastos y Categorías en el menú**, en `/expenses` y `/categories`. Por ahora muestran que todavía no están implementadas.
+- [x] **Gestor de gastos y Categorías en el menú**, en `/expenses` y `/categories`. Al principio avisaban que no estaban implementadas; hoy cada una tiene su pantalla.
 - [x] **Repos renombrados**: el público es `finanzup` y el privado `finanzup-private`. GitHub redirige los enlaces viejos.
 - [x] **Un roadmap por pantalla** y este, el general. El que había pasó a ser el del portfolio.
 - [x] **Menú lateral.** Un botón en el encabezado despliega la barra con las pantallas (Portfolio, Tarjetas de crédito) y, abajo, las conexiones con su estado (Binance, Finnhub y su key, dólar). Es el lugar donde se suman las pantallas nuevas.
@@ -62,6 +61,7 @@ FinanzUp junta en un solo lugar las finanzas de una persona: los gastos de todos
 ### 2. Datos compartidos entre pantallas
 
 - [x] **Categorías compartidas.** Las categorías son un solo documento (`categories.json`) que usan los movimientos del gestor de gastos y los gastos de las tarjetas (ver `roadmap-categories.md`).
+- [x] **Las tarjetas dentro del gestor de gastos.** Al pagar un resumen se elige cómo va: no va, va como un solo gasto o va cada gasto del resumen con su categoría. No se guardan como movimientos, así nada se cuenta dos veces (ver `roadmap-expenses.md`).
 - [x] **Un backup de toda la app**, además del de cada pantalla: un solo archivo con todo, que se descarga y se restaura desde la configuración. El presupuesto (`budget.json`), que no entraba en ninguno, tiene el suyo y va en el completo.
 
 ### 4. Usarla fuera de esta compu

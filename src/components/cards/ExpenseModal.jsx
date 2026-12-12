@@ -2,7 +2,15 @@ import { useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { useCloseOnEscape } from '../../hooks/useCloseOnEscape.js'
 import { installmentPlan } from '../../utils/cards.js'
-import { activeCategories, categoryTree, suggestCategory } from '../../utils/categories.js'
+import LearnKeyword from '../categories/LearnKeyword.jsx'
+import {
+  activeCategories,
+  canLearnKeyword,
+  categoryTree,
+  findLearnError,
+  suggestCategory,
+  toKeyword,
+} from '../../utils/categories.js'
 import { formatARS, formatIsoDate, formatMonth, formatUSD } from '../../utils/format.js'
 
 const MAX_INSTALLMENTS = 120
@@ -55,8 +63,15 @@ export default function ExpenseModal({
   }
   const changeCategory = (event) => {
     setPicked(true)
+    setByHand(true)
     setForm((prev) => ({ ...prev, categoryId: event.target.value }))
   }
+  // Once the category is chosen by hand, the form offers to keep a word of the description
+  // as a keyword of it: null until that box is checked, then the text to keep.
+  const [byHand, setByHand] = useState(false)
+  const [keyword, setKeyword] = useState(null)
+  const category = offered.find((candidate) => candidate.id === form.categoryId)
+  const learns = byHand && canLearnKeyword(form.description, category, offered)
 
   const amount = Number(form.amount)
   // One that repeats is charged whole every month.
@@ -77,6 +92,9 @@ export default function ExpenseModal({
     if (!description) return setError('Contá en qué fue el gasto.')
     if (!(amount > 0)) return setError('El monto debe ser mayor a 0.')
     if (!plan) return setError(`Las cuotas van de 1 a ${MAX_INSTALLMENTS}.`)
+    const learn = learns && keyword !== null ? { categoryId: category.id, keyword: toKeyword(keyword) } : null
+    const learnError = learn && findLearnError(learn.keyword, category, categories)
+    if (learnError) return setError(learnError)
 
     setError('')
     setSaving(true)
@@ -92,7 +110,7 @@ export default function ExpenseModal({
         ...(form.currency === 'USD' && { currency: 'USD' }),
         ...(form.categoryId && { categoryId: form.categoryId }),
       }
-      await onSubmit(expense, { repeats: form.repeats })
+      await onSubmit(expense, { repeats: form.repeats, ...(learn && { learn }) })
     } catch (saveError) {
       setError(saveError.message)
       setSaving(false)
@@ -157,6 +175,7 @@ export default function ExpenseModal({
             </select>
           </label>
           {suggested && <p className="modal__hint">Sugerida por «{suggested.keyword}», una palabra clave de la categoría.</p>}
+          {learns && <LearnKeyword category={category} description={form.description} keyword={keyword} onChange={setKeyword} />}
 
           <div className="modal__row">
             <label>

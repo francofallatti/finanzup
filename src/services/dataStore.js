@@ -1,5 +1,6 @@
 // Talks to the local API (server/api.js), which runs inside the dev server or the executable.
 import { budgetToBackup } from '../utils/backup.js'
+import { withKeyword } from '../utils/categories.js'
 
 const NO_SERVER = 'No se pudo completar la operación. ¿Está corriendo la app (el ejecutable o `npm run dev`)?'
 
@@ -111,6 +112,17 @@ export const restoreBackup = (backup) => request('/api/backup', 'PUT', backup)
 // Starts over the screens of `kinds` (the kinds of backup): they go back to how a new app
 // has them. Resolves to `{ full }`, what each one was left with, by its kind.
 export const resetData = (kinds) => request('/api/reset', 'POST', { kinds })
+
+// Keeps `keyword` as one more keyword of the category `categoryId` (what a form learned from
+// a category chosen by hand). Resolves to the categories as they are left: the same list
+// when the category is gone or already had it.
+export async function learnKeyword(categories, { categoryId, keyword }) {
+  const category = categories.find((candidate) => candidate.id === categoryId)
+  const learned = category ? withKeyword(category, keyword) : category
+  if (learned === category) return categories
+  await request('/api/categories', 'PATCH', { id: categoryId, changes: { keywords: learned.keywords } })
+  return categories.map((candidate) => (candidate === category ? learned : candidate))
+}
 
 // Merges a category into another one; resolves to `{ categories }`, how they are left.
 export const mergeCategory = (fromId, toId) => request('/api/categories/merge', 'POST', { fromId, toId })

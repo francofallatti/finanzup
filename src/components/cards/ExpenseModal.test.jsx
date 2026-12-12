@@ -112,6 +112,44 @@ describe('ExpenseModal', () => {
     expect(onSubmit.mock.calls[0][0]).toMatchObject({ description: 'Edesur', categoryId: 'k1' })
   })
 
+  it('offers to learn a keyword once the category is chosen by hand, and hands it over', async () => {
+    const { onSubmit } = setup()
+    type('Descripción', 'Metrogas, factura 11')
+    expect(screen.queryByRole('checkbox', { name: /Recordar para la próxima/ })).toBeNull()
+    type('Categoría (opcional)', 'k1')
+    type('Monto total (ARS)', '15000')
+    // Not asked for, nothing is learned.
+    expect(screen.queryByLabelText('Palabra clave')).toBeNull()
+    fireEvent.click(screen.getByRole('checkbox', { name: /Recordar para la próxima: proponer Servicios/ }))
+    expect(screen.getByLabelText('Palabra clave').value).toBe('Metrogas factura 11')
+
+    type('Palabra clave', 'me')
+    save()
+    expect(screen.getByText('La palabra clave necesita al menos 3 letras.')).toBeTruthy()
+    type('Palabra clave', 'edesur')
+    save()
+    expect(screen.getByText(/"Edesur" ya es una palabra clave de Servicios › Luz/)).toBeTruthy()
+    expect(onSubmit).not.toHaveBeenCalled()
+
+    type('Palabra clave', ' Metrogas ')
+    save()
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled())
+    expect(onSubmit.mock.calls[0][1]).toEqual({ repeats: false, learn: { categoryId: 'k1', keyword: 'Metrogas' } })
+  })
+
+  it('does not offer to learn what the keywords already know, or without a category', () => {
+    setup()
+    type('Descripción', 'Edesur')
+    // Proposed by the keyword, not chosen by hand.
+    expect(screen.queryByRole('checkbox', { name: /Recordar/ })).toBeNull()
+    type('Categoría (opcional)', 'k2')
+    expect(screen.queryByRole('checkbox', { name: /Recordar/ })).toBeNull()
+    type('Categoría (opcional)', 'k1')
+    expect(screen.getByRole('checkbox', { name: /Recordar/ })).toBeTruthy()
+    type('Categoría (opcional)', '')
+    expect(screen.queryByRole('checkbox', { name: /Recordar/ })).toBeNull()
+  })
+
   it('leaves the category of an expense being edited as it is', () => {
     const editing = { id: 'e1', cardId: 'c1', date: '2026-11-02', description: 'Gas', amount: 9000, installments: 1, categoryId: 'k1' }
     setup({ editing })

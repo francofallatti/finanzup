@@ -9,7 +9,7 @@ import RecurringDeleteModal from './components/cards/RecurringDeleteModal.jsx'
 import PaymentModal from './components/cards/PaymentModal.jsx'
 import StatementsModal from './components/cards/StatementsModal.jsx'
 import SpendingChart from './components/cards/SpendingChart.jsx'
-import { deleteItems, loadCardExpenses, restoreBackup, saveItem, updateItem } from './services/dataStore.js'
+import { deleteItems, learnKeyword, loadCardExpenses, restoreBackup, saveItem, updateItem } from './services/dataStore.js'
 import { readPreference, savePreference } from './services/preferences.js'
 import { useCardDollars } from './hooks/useCardDollars.js'
 import { DOLLAR_NAMES, cardUsage, isLastCharge, recurringRule, statementSummary, totalUsage } from './utils/cards.js'
@@ -30,8 +30,9 @@ export default function CreditCardsApp({ initial }) {
   const repeatingIds = useMemo(() => new Set(recurring.map((rule) => rule.id)), [recurring])
   // The charge of one that repeats being deleted: it asks whether to stop it.
   const [deletingCharge, setDeletingCharge] = useState(null)
-  // The categories are edited in their own screen; here they are only read.
-  const { categories } = initial
+  // The categories are edited in their own screen; here they are only read, but for the
+  // keyword an expense teaches the one it was filed under by hand.
+  const [categories, setCategories] = useState(initial.categories)
   const expenseCategories = useMemo(() => categories.filter((category) => category.kind === 'expense'), [categories])
   // 'all', or the id of the card the chart and the table are narrowed to.
   // Remembered between visits; a card that is gone counts as all of them.
@@ -137,7 +138,10 @@ export default function CreditCardsApp({ initial }) {
   // `repeats`: whether it is charged again every month. Marking it starts a rule from the
   // expense; unmarking it deletes the rule, and the charges already made stay. Editing the
   // last charge of a rule changes the rule too, so the next ones follow; an older one doesn't.
-  const saveExpense = async (fields, { repeats }) => {
+  // `learn` (optional) is the keyword its category keeps: saved first, so that if it can't
+  // be, nothing was.
+  const saveExpense = async (fields, { repeats, learn }) => {
+    if (learn) setCategories(await learnKeyword(categories, learn))
     const old = expenseModal.expense
     const rule = old && recurring.find((item) => item.id === old.recurringId)
     const starts = repeats && !rule

@@ -579,3 +579,27 @@ export function mergeCategories(categories, fromId, toId) {
       return { ...category, keywords: parseKeywords([...(category.keywords ?? []), ...from.keywords].join(',')) }
     })
 }
+
+// Learning a rule from use: a category chosen by hand can keep a word of the description as
+// a keyword of its own. `toKeyword` is free text as one keyword: a comma would split it.
+export const toKeyword = (text) => text.replace(/,/g, ' ').replace(/\s+/g, ' ').trim()
+
+// The category with one more keyword; the same one when it already has it, or there is none.
+export function withKeyword(category, text) {
+  const keyword = toKeyword(text)
+  const has = (category.keywords ?? []).some((own) => normalizeText(own) === normalizeText(keyword))
+  return !keyword || has ? category : { ...category, keywords: [...(category.keywords ?? []), keyword] }
+}
+
+// Why `category` can't learn the keyword `text` among `categories`, or null. A very short
+// one would be in almost every description.
+export function findLearnError(text, category, categories) {
+  if (normalizeText(toKeyword(text)).length < 3) return 'La palabra clave necesita al menos 3 letras.'
+  const taken = findKeywordError(withKeyword(category, text), categories)
+  return taken ? `${taken}: una palabra clave va en una sola categoría.` : null
+}
+
+// Whether a form offers to learn a keyword: the category was chosen by hand, there is a
+// description, and its keywords don't already bring that description to it.
+export const canLearnKeyword = (description, category, categories) =>
+  Boolean(category) && toKeyword(description) !== '' && suggestCategory(description, categories)?.category.id !== category.id

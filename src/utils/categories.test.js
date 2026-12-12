@@ -5,6 +5,10 @@ import {
   CATEGORY_ICONS,
   ICON_GROUPS,
   activeCategories,
+  canLearnKeyword,
+  findLearnError,
+  toKeyword,
+  withKeyword,
   findMergeError,
   isArchived,
   mergeCategories,
@@ -321,5 +325,40 @@ describe('merging two categories', () => {
 
   it('moves the subcategories to the one that stays', () => {
     expect(mergeCategories(all, 'k3', 'k1')).toEqual([transport, fuel, { ...light, parentId: 'k1' }, home, homeLight, pay])
+  })
+})
+
+describe('learning a keyword from a category chosen by hand', () => {
+  const base = { color: '#4ade80', icon: 'car', kind: 'expense' }
+  const transport = { ...base, id: 'k1', name: 'Transporte', keywords: ['YPF'] }
+  const home = { ...base, id: 'k2', name: 'Hogar' }
+  const all = [transport, home]
+
+  it('makes one keyword out of free text', () => {
+    expect(toKeyword('  Estación,  Ruta 8 ')).toBe('Estación Ruta 8')
+    expect(toKeyword(' , ')).toBe('')
+  })
+
+  it('adds the keyword to the category, unless it has it or there is none', () => {
+    expect(withKeyword(home, ' Ferretería ')).toEqual({ ...home, keywords: ['Ferretería'] })
+    expect(withKeyword(transport, 'Shell')).toEqual({ ...transport, keywords: ['YPF', 'Shell'] })
+    expect(withKeyword(transport, 'ypf')).toBe(transport)
+    expect(withKeyword(home, '  ')).toBe(home)
+  })
+
+  it('does not learn a very short keyword, or one of another category', () => {
+    expect(findLearnError('Ferretería', home, all)).toBeNull()
+    expect(findLearnError('ab', home, all)).toMatch(/al menos 3 letras/)
+    expect(findLearnError('ypf', home, all)).toBe('"YPF" ya es una palabra clave de Transporte: una palabra clave va en una sola categoría.')
+    // Longer than the one another category has, it is a rule of its own.
+    expect(findLearnError('YPF Gas', home, all)).toBeNull()
+  })
+
+  it('offers it when the description does not already lead to that category', () => {
+    expect(canLearnKeyword('Ferretería Sur', home, all)).toBe(true)
+    expect(canLearnKeyword('YPF Gas', home, all)).toBe(true)
+    expect(canLearnKeyword('YPF Ruta 8', transport, all)).toBe(false)
+    expect(canLearnKeyword('  ', home, all)).toBe(false)
+    expect(canLearnKeyword('Ferretería', undefined, all)).toBe(false)
   })
 })

@@ -8,7 +8,7 @@ Va a ser el inicio de la app (ver `ROADMAP.md`): lo que entra y lo que sale todo
 
 ### 2. Categorías y análisis
 
-- [ ] **Variación de cada categoría** contra el mes anterior.
+- [ ] **Variación de cada categoría** contra el mes anterior, en esta pantalla. Ya se ve en Categorías (`/categories`), que suma además las cuotas de las tarjetas; falta acá, al lado de la torta.
 - [ ] **Evolución por mes**: ingresos, gastos y ahorro de los últimos meses.
 - [ ] **Buscar y filtrar** la tabla por descripción, categoría, cuenta y monto.
 
@@ -19,7 +19,6 @@ Va a ser el inicio de la app (ver `ROADMAP.md`): lo que entra y lo que sale todo
 ### 4. Uso diario
 
 - [ ] **Movimientos que se repiten** (alquiler, sueldo, suscripciones): cargarlos una vez y que aparezcan cada mes.
-- [ ] **Presupuesto mensual**: tiene su pantalla (`/budget`, ver `roadmap-budget.md`). Falta que tome los movimientos de este gestor.
 - [ ] **Importar el resumen del banco o de la billetera** (CSV) en vez de cargar movimiento por movimiento.
 - [ ] **Pasar a ser el inicio** (`/`) cuando esté estable.
 

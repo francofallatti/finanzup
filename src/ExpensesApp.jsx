@@ -6,7 +6,7 @@ import CategoryChart from './components/movements/CategoryChart.jsx'
 import DailyChart from './components/movements/DailyChart.jsx'
 import MovementModal from './components/movements/MovementModal.jsx'
 import MovementsList from './components/movements/MovementsList.jsx'
-import { deleteItems, restoreBackup, saveItem, updateItem } from './services/dataStore.js'
+import { deleteItems, learnKeyword, restoreBackup, saveItem, updateItem } from './services/dataStore.js'
 import { useCardDollars } from './hooks/useCardDollars.js'
 import { addMonths, monthOf, paymentMovements } from './utils/cards.js'
 import { formatIn, formatMonth } from './utils/format.js'
@@ -23,7 +23,9 @@ const monthLabel = (month) => formatMonth(new Date(`${month}-15T12:00`))
 // not saved as movements, and are changed from the cards screen.
 export default function ExpensesApp({ initial }) {
   const [movements, setMovements] = useState(initial.movements)
-  const { categories, accounts, cards, cardExpenses } = initial
+  const { accounts, cards, cardExpenses } = initial
+  // Only read, but for the keyword a movement teaches the category it was filed under by hand.
+  const [categories, setCategories] = useState(initial.categories)
   const today = localDay()
   const currentMonth = monthOf(today)
   // The month on screen, as 'YYYY-MM'.
@@ -71,7 +73,10 @@ export default function ExpensesApp({ initial }) {
     </div>
   )
 
-  const saveMovement = async (movement) => {
+  // `learn` (optional) is the keyword its category keeps: saved first, so that if it can't
+  // be, nothing was.
+  const saveMovement = async (movement, { learn } = {}) => {
+    if (learn) setCategories(await learnKeyword(categories, learn))
     if (modal.movement) {
       const { id, ...fields } = movement
       await updateItem('/api/movements', id, {
