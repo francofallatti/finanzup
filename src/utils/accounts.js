@@ -10,6 +10,8 @@
 // part of the portfolio is worth now (`linked`, in dollars), whatever was loaded by hand and
 // whatever its movements say. In pesos, that is at the dollar the account names (`dollar`).
 
+import { STABLECOIN, TRANSFER_ID_PREFIX } from './portfolio.js'
+
 export const ACCOUNT_CURRENCIES = ['ARS', 'USD']
 
 // The parts of the portfolio an account can take its balance from (`portfolio` in the
@@ -153,12 +155,78 @@ export function accountLedger(account, transfers, entries = []) {
   return { movements, entered: entered / 100, left: left / 100, balance: cents / 100 }
 }
 
+// A transfer that goes into or out of an account tied to the portfolio is also money that
+// goes into or out of the portfolio, which is in dollars. `transferUsd` is how many: what left
+// an account in dollars, what reached one in dollars or, between two accounts in pesos, what
+// the transfer says (`usd`); null when it can't be known.
+const sidesOf = (transfer, accounts) => [
+  accounts.find((account) => account.id === transfer.fromId),
+  accounts.find((account) => account.id === transfer.toId),
+]
+
+export const touchesPortfolio = (transfer, accounts) =>
+  sidesOf(transfer, accounts).some((account) => account?.portfolio)
+
+// Whether the transfer has to say its dollars itself (`usd`): neither side is in dollars.
+export const needsUsd = (transfer, accounts) =>
+  touchesPortfolio(transfer, accounts) && sidesOf(transfer, accounts).every((account) => account?.currency === 'ARS')
+
+export function transferUsd(transfer, accounts) {
+  const [from, to] = sidesOf(transfer, accounts)
+  if (!from || !to) return null
+  if (from.currency === 'USD') return transfer.amount
+  if (to.currency === 'USD') return transfer.received ?? null
+  return transfer.usd ?? null
+}
+
+// The ids of the transactions a transfer loads in the portfolio: two at most.
+export const transferTransactionIds = (id) => [`${TRANSFER_ID_PREFIX}${id}`, `${TRANSFER_ID_PREFIX}${id}-2`]
+
+// The side of a transfer in the portfolio, as its transactions, dated as the transfer:
+// - into the stocks part, a deposit of cash; out of it, a withdrawal;
+// - into the crypto part, a purchase of USDT at $1 with new money; out of it, a sale of
+//   USDT and the withdrawal of that cash;
+// - from one part to the other, a purchase of USDT paid with the cash, or its sale.
+// None when no side is tied to the portfolio, or while its dollars can't be known.
+export function transferTransactions(transfer, accounts) {
+  const [from, to] = sidesOf(transfer, accounts)
+  const usd = transferUsd(transfer, accounts)
+  const leaves = from?.portfolio
+  const enters = to?.portfolio
+  if (usd === null || (!leaves && !enters) || leaves === enters) return []
+
+  const [id, secondId] = transferTransactionIds(transfer.id)
+  const { date } = transfer
+  const usdt = (type, extra) => ({ id, date, type, symbol: STABLECOIN, quantity: usd, price: 1, fee: 0, ...extra })
+  if (enters === 'crypto') return [usdt('buy', { funding: leaves ? 'cash' : 'external' })]
+  if (leaves === 'crypto') {
+    const sale = usdt('sell', { proceeds: 'cash' })
+    return enters ? [sale] : [sale, { id: secondId, date, type: 'withdrawal', amount: usd }]
+  }
+  return [{ id, date, type: enters ? 'deposit' : 'withdrawal', amount: usd }]
+}
+
+// The transactions with the ones of the transfer `transferId` replaced by `linked`: where the
+// old ones were, so the order of a day stays, or at the end. The same list when it had none
+// and gets none.
+export function withTransferTransactions(transactions, transferId, linked) {
+  const ids = transferTransactionIds(transferId)
+  const at = transactions.findIndex((transaction) => ids.includes(transaction.id))
+  if (at === -1) return linked.length ? [...transactions, ...linked] : transactions
+  const rest = transactions.filter((transaction) => !ids.includes(transaction.id))
+  return [...rest.slice(0, at), ...linked, ...rest.slice(at)]
+}
+
 // Why `transfer` can't be saved among `accounts`, or null: both accounts exist, and what
-// arrives is told apart (`received`) only when they are in different currencies.
+// arrives is told apart (`received`) only when they are in different currencies. Its dollars
+// (`usd`) go only between two accounts in pesos.
 export function findTransferError(transfer, accounts) {
   const from = accounts.find((account) => account.id === transfer.fromId)
   const to = accounts.find((account) => account.id === transfer.toId)
   if (!from || !to) return 'hay una transferencia de una cuenta que no existe'
+  if (transfer.usd !== undefined && (from.currency !== 'ARS' || to.currency !== 'ARS')) {
+    return 'una transferencia solo dice sus dólares entre dos cuentas en pesos'
+  }
   if (from.currency === to.currency) {
     return transfer.received === undefined ? null : 'entre cuentas de la misma moneda llega lo mismo que sale'
   }

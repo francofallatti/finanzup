@@ -3,7 +3,7 @@ import { ArrowDownToLine, ArrowUpFromLine, Pencil, Trash2, X } from 'lucide-reac
 import ConfirmButton from './ConfirmButton.jsx'
 import { useCloseOnEscape } from '../hooks/useCloseOnEscape.js'
 import { useMoney } from '../hooks/useMoney.js'
-import { buildCashLedger } from '../utils/portfolio.js'
+import { buildCashLedger, isFromTransfer } from '../utils/portfolio.js'
 import { formatQuantity, formatTransactionDate, trendClass } from '../utils/format.js'
 
 const TYPE_LABELS = { deposit: 'Depósito', withdrawal: 'Retiro', buy: 'Compra', sell: 'Venta', income: 'Renta' }
@@ -93,13 +93,15 @@ export default function CashDetail({ cash, transactions, contributions, onClose,
                   <strong>{describe(movement, money)}</strong>
                   <span className="order__meta">
                     {formatTransactionDate(movement.date)} · Saldo {money.formatUSD(movement.balanceAfter)}
+                    {isFromTransfer(movement) && ' · Transferencia entre cuentas'}
                   </span>
                 </div>
                 <span className={`order__result ${trendClass(movement.cashAmount)}`}>
                   {money.formatSignedUSD(movement.cashAmount)}
                 </span>
-                {movement.symbol ? (
-                  // Trades belong to their asset; changing them here would hide that side effect.
+                {movement.symbol || isFromTransfer(movement) ? (
+                  // Trades belong to their asset, and the side of a transfer to the transfer (it is
+                  // changed in Cuentas); changing them here would hide that side effect.
                   <span className="order__delete-placeholder" />
                 ) : (
                   <div className="order__actions">

@@ -55,7 +55,7 @@ const RECURRING_FIELDS = ['id', 'cardId', 'description', 'amount', 'currency', '
 const SPENDING_FIELDS = ['monthly']
 const CATEGORY_FIELDS = ['id', 'name', 'color', 'icon', 'kind', 'parentId', 'keywords', 'archived']
 const ACCOUNT_FIELDS = ['id', 'name', 'color', 'currency', 'balance', 'reserved', 'icon', 'portfolio', 'dollar']
-const TRANSFER_FIELDS = ['id', 'date', 'fromId', 'toId', 'amount', 'received']
+const TRANSFER_FIELDS = ['id', 'date', 'fromId', 'toId', 'amount', 'received', 'usd']
 const MOVEMENT_FIELDS = ['id', 'date', 'type', 'amount', 'description', 'categoryId', 'accountId', 'currency', 'recurringId']
 // The movements that repeat go with the movements (`repeating` in their backup).
 const MOVEMENT_RULE_FIELDS = ['id', 'type', 'description', 'amount', 'currency', 'categoryId', 'accountId', 'day', 'last']
@@ -161,6 +161,7 @@ const NUMERIC = new Set([
   'dueDay',
   'balance',
   'received',
+  'usd',
   'percent',
   'income',
   'monthly',

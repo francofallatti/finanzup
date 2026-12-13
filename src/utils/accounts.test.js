@@ -9,6 +9,11 @@ import {
   moveAccount,
   sortTransfers,
   transfersNet,
+  needsUsd,
+  touchesPortfolio,
+  transferTransactions,
+  transferUsd,
+  withTransferTransactions,
   dollarName,
   totalDollar,
 } from './accounts.js'
@@ -241,5 +246,89 @@ describe('an account tied to the portfolio', () => {
     const summary = accountsSummary([dollars, crypto], null, 'USD', [transfer], [], linked)
     expect(summary).toMatchObject({ usd: 650.46, total: 650.46 })
     expect(summary.items[1]).toMatchObject({ account: crypto, balance: 250.46, value: 250.46 })
+  })
+})
+
+describe('the side of a transfer in the portfolio', () => {
+  const pesos = { id: 'p', name: 'Banco', color: '#60a5fa', currency: 'ARS', balance: 0 }
+  const usd = { id: 'u', name: 'Dólares', color: '#60a5fa', currency: 'USD', balance: 0 }
+  // The stocks part in pesos, at the CCL, and the crypto part in dollars.
+  const stocks = { id: 's', name: 'Inversiones', color: '#60a5fa', currency: 'ARS', balance: 0, portfolio: 'stock', dollar: 'ccl' }
+  const crypto = { id: 'c', name: 'Cripto', color: '#60a5fa', currency: 'USD', balance: 0, portfolio: 'crypto' }
+  const all = [pesos, usd, stocks, crypto]
+  const transfer = (fields) => ({ id: 't1', date: '2026-11-10', amount: 100, ...fields })
+
+  it('knows its dollars: what left or reached an account in dollars, or what it says', () => {
+    expect(transferUsd(transfer({ fromId: 'u', toId: 'c', amount: 2300 }), all)).toBe(2300)
+    expect(transferUsd(transfer({ fromId: 'p', toId: 'c', amount: 150000, received: 100 }), all)).toBe(100)
+    expect(transferUsd(transfer({ fromId: 'p', toId: 's', amount: 150000, usd: 98.5 }), all)).toBe(98.5)
+    expect(transferUsd(transfer({ fromId: 'p', toId: 's', amount: 150000 }), all)).toBeNull()
+    expect(transferUsd(transfer({ fromId: 'gone', toId: 's' }), all)).toBeNull()
+  })
+
+  it('asks for its dollars only between two accounts in pesos, one of them tied', () => {
+    expect(needsUsd(transfer({ fromId: 'p', toId: 's' }), all)).toBe(true)
+    expect(needsUsd(transfer({ fromId: 's', toId: 'p' }), all)).toBe(true)
+    expect(needsUsd(transfer({ fromId: 'u', toId: 's' }), all)).toBe(false)
+    expect(needsUsd(transfer({ fromId: 'p', toId: 'u' }), all)).toBe(false)
+    expect(touchesPortfolio(transfer({ fromId: 'p', toId: 'u' }), all)).toBe(false)
+    expect(touchesPortfolio(transfer({ fromId: 'u', toId: 'c' }), all)).toBe(true)
+  })
+
+  it('loads a purchase of USDT with new money when it goes into the crypto part', () => {
+    expect(transferTransactions(transfer({ fromId: 'u', toId: 'c', amount: 2300 }), all)).toEqual([
+      { id: 'transfer-t1', date: '2026-11-10', type: 'buy', symbol: 'USDT', quantity: 2300, price: 1, fee: 0, funding: 'external' },
+    ])
+  })
+
+  it('loads a deposit when it goes into the stocks part, and a withdrawal when it leaves it', () => {
+    expect(transferTransactions(transfer({ fromId: 'p', toId: 's', amount: 150000, usd: 98.5 }), all)).toEqual([
+      { id: 'transfer-t1', date: '2026-11-10', type: 'deposit', amount: 98.5 },
+    ])
+    expect(transferTransactions(transfer({ fromId: 's', toId: 'u', amount: 150000, received: 100 }), all)).toEqual([
+      { id: 'transfer-t1', date: '2026-11-10', type: 'withdrawal', amount: 100 },
+    ])
+  })
+
+  it('sells the USDT and withdraws the cash when it leaves the crypto part', () => {
+    expect(transferTransactions(transfer({ fromId: 'c', toId: 'u', amount: 40 }), all)).toEqual([
+      { id: 'transfer-t1', date: '2026-11-10', type: 'sell', symbol: 'USDT', quantity: 40, price: 1, fee: 0, proceeds: 'cash' },
+      { id: 'transfer-t1-2', date: '2026-11-10', type: 'withdrawal', amount: 40 },
+    ])
+  })
+
+  it('moves the money inside the portfolio from one part to the other', () => {
+    expect(transferTransactions(transfer({ fromId: 's', toId: 'c', amount: 150000, received: 100 }), all)).toEqual([
+      { id: 'transfer-t1', date: '2026-11-10', type: 'buy', symbol: 'USDT', quantity: 100, price: 1, fee: 0, funding: 'cash' },
+    ])
+    expect(transferTransactions(transfer({ fromId: 'c', toId: 's', amount: 100, received: 150000 }), all)).toEqual([
+      { id: 'transfer-t1', date: '2026-11-10', type: 'sell', symbol: 'USDT', quantity: 100, price: 1, fee: 0, proceeds: 'cash' },
+    ])
+  })
+
+  it('loads nothing outside the portfolio, or while its dollars are missing', () => {
+    expect(transferTransactions(transfer({ fromId: 'p', toId: 'u', received: 1 }), all)).toEqual([])
+    expect(transferTransactions(transfer({ fromId: 'p', toId: 's' }), all)).toEqual([])
+  })
+
+  it('puts the transactions of a transfer where the old ones were, or at the end', () => {
+    const other = { id: 'x', date: '2026-11-10', type: 'deposit', amount: 5 }
+    const last = { id: 'y', date: '2026-11-10', type: 'deposit', amount: 7 }
+    const sale = { id: 'transfer-t1', type: 'sell' }
+    const out = { id: 'transfer-t1-2', type: 'withdrawal' }
+    const deposit = { id: 'transfer-t1', type: 'deposit' }
+    expect(withTransferTransactions([other], 't1', [deposit])).toEqual([other, deposit])
+    expect(withTransferTransactions([other, sale, out, last], 't1', [deposit])).toEqual([other, deposit, last])
+    expect(withTransferTransactions([other, deposit, last], 't1', [])).toEqual([other, last])
+    // One of another transfer whose id starts the same is not touched.
+    const longer = { id: 'transfer-t12', type: 'deposit' }
+    expect(withTransferTransactions([longer], 't1', [])).toEqual([longer])
+    const untouched = [other]
+    expect(withTransferTransactions(untouched, 't1', [])).toBe(untouched)
+  })
+
+  it('lets a transfer say its dollars only between two accounts in pesos', () => {
+    expect(findTransferError(transfer({ fromId: 'p', toId: 's', usd: 98.5 }), all)).toBeNull()
+    expect(findTransferError(transfer({ fromId: 'u', toId: 'c', usd: 100 }), all)).toMatch(/dólares/)
   })
 })

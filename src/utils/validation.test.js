@@ -318,6 +318,8 @@ describe('isValidTransfer', () => {
   it('accepts a transfer between two accounts, with what arrived when it is told apart', () => {
     expect(isValidTransfer(transfer, TODAY)).toBe(true)
     expect(isValidTransfer({ ...transfer, received: 100.5 }, TODAY)).toBe(true)
+    expect(isValidTransfer({ ...transfer, usd: 98.5 }, TODAY)).toBe(true)
+    expect(isValidTransfer({ ...transfer, usd: 0 }, TODAY)).toBe(false)
     expect(isValidTransfer({ ...transfer, date: TODAY }, TODAY)).toBe(true)
   })
 

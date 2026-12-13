@@ -45,6 +45,17 @@ describe('standalone server', () => {
     expect(await get('/api/settings')).toEqual({ finnhubKey: '', keyAsked: false })
   })
 
+  it('keeps what a document had before its last save, next to it', async () => {
+    const file = path.join(root, 'data', 'assets.json')
+    // A new data folder has nothing from before.
+    expect(fs.existsSync(`${file}.bak`)).toBe(false)
+    await send('/api/assets', 'POST', asset)
+    expect(JSON.parse(fs.readFileSync(`${file}.bak`, 'utf8'))).toEqual(STARTER_ASSETS)
+    await send('/api/assets', 'DELETE', { ids: [asset.symbol] })
+    expect(JSON.parse(fs.readFileSync(`${file}.bak`, 'utf8'))).toEqual([...STARTER_ASSETS, asset])
+    expect(fs.existsSync(`${file}.tmp`)).toBe(false)
+  })
+
   it('keeps what is saved in the data folder', async () => {
     expect((await send('/api/assets', 'POST', asset)).status).toBe(201)
     expect((await send('/api/transactions', 'POST', buy)).status).toBe(201)
@@ -308,6 +319,54 @@ describe('standalone server', () => {
     expect((await patch({ accountId: null })).status).toBe(200)
     expect(await get('/api/movements')).toEqual([movement])
     expect((await send('/api/accounts', 'DELETE', { ids: ['a1'] })).status).toBe(200)
+  })
+
+  it('loads the side of a transfer in the portfolio, and takes it back with the transfer', async () => {
+    const bank = { id: 'a1', name: 'Banco', color: '#60a5fa', currency: 'ARS', balance: 900000 }
+    const usd = { id: 'a2', name: 'Dólares', color: '#34d399', currency: 'USD', balance: 3000 }
+    const stocks = { id: 'a3', name: 'Inversiones', color: '#34d399', currency: 'ARS', balance: 0, portfolio: 'stock', dollar: 'ccl' }
+    const crypto = { id: 'a4', name: 'Cripto', color: '#34d399', currency: 'USD', balance: 0, portfolio: 'crypto' }
+    for (const account of [bank, usd, stocks, crypto]) await send('/api/accounts', 'POST', account)
+    const errorOf = async (response) => (await response.json()).error
+
+    // Dollars into the crypto part: a purchase of USDT with new money.
+    const toCrypto = { id: 't1', date: '2026-01-10', fromId: 'a2', toId: 'a4', amount: 2300 }
+    expect((await send('/api/transfers', 'POST', toCrypto)).status).toBe(201)
+    const usdt = { id: 'transfer-t1', date: '2026-01-10', type: 'buy', symbol: 'USDT', quantity: 2300, price: 1, fee: 0, funding: 'external' }
+    expect(await get('/api/transactions')).toEqual([usdt])
+
+    // Pesos into the stocks part, in pesos too: it has to say its dollars.
+    const toStocks = { id: 't2', date: '2026-01-11', fromId: 'a1', toId: 'a3', amount: 150000 }
+    const missing = await send('/api/transfers', 'POST', toStocks)
+    expect(missing.status).toBe(409)
+    expect(await errorOf(missing)).toMatch(/dólares/)
+    expect(await get('/api/transfers')).toEqual([toCrypto])
+    expect((await send('/api/transfers', 'POST', { ...toStocks, usd: 100 })).status).toBe(201)
+    const deposit = { id: 'transfer-t2', date: '2026-01-11', type: 'deposit', amount: 100 }
+    expect(await get('/api/transactions')).toEqual([usdt, deposit])
+
+    // More than the portfolio has can't leave it: nothing is saved.
+    const tooMuch = await send('/api/transfers', 'POST', { id: 't3', date: '2026-01-12', fromId: 'a4', toId: 'a2', amount: 5000 })
+    expect(tooMuch.status).toBe(409)
+    expect(await errorOf(tooMuch)).toMatch(/portfolio/)
+    expect(await get('/api/transfers')).toHaveLength(2)
+
+    // Out of the crypto part: the USDT are sold and the cash withdrawn. Edited, both follow.
+    expect((await send('/api/transfers', 'POST', { id: 't3', date: '2026-01-12', fromId: 'a4', toId: 'a2', amount: 300 })).status).toBe(201)
+    expect((await get('/api/transactions')).slice(2).map((item) => [item.id, item.type, item.quantity ?? item.amount])).toEqual([
+      ['transfer-t3', 'sell', 300],
+      ['transfer-t3-2', 'withdrawal', 300],
+    ])
+    expect((await send('/api/transfers', 'PATCH', { id: 't3', changes: { amount: 200 } })).status).toBe(200)
+    expect((await get('/api/transactions')).slice(2).map((item) => item.quantity ?? item.amount)).toEqual([200, 200])
+    expect((await send('/api/transfers', 'PATCH', { id: 't2', changes: { usd: 120 } })).status).toBe(200)
+    expect((await get('/api/transactions'))[1]).toEqual({ ...deposit, amount: 120 })
+
+    // Deleting the purchase of USDT would leave the sale uncovered.
+    expect((await send('/api/transfers', 'DELETE', { ids: ['t1'] })).status).toBe(409)
+    expect((await send('/api/transfers', 'DELETE', { ids: ['t3', 't1', 't2'] })).status).toBe(200)
+    expect(await get('/api/transactions')).toEqual([])
+    expect(await get('/api/transfers')).toEqual([])
   })
 
   it('keeps an account the payment of a card statement was made from', async () => {

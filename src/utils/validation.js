@@ -324,7 +324,9 @@ export const isValidTransfer = (transfer, today = localDay()) =>
   isText(transfer.toId) &&
   transfer.fromId !== transfer.toId &&
   isPositive(transfer.amount) &&
-  isOptional(transfer.received, isPositive)
+  isOptional(transfer.received, isPositive) &&
+  // The dollars it is in the portfolio, between two accounts in pesos, one of them tied to it.
+  isOptional(transfer.usd, isPositive)
 
 // A category (categories.json): `kind` says whether it is for expenses or for income, and
 // `icon` is one of CATEGORY_ICONS. A subcategory has `parentId`; the API checks that it fits.

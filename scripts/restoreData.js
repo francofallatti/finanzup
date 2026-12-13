@@ -8,6 +8,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { backupToBudget, findBackupError } from '../src/utils/backup.js'
+import { writeJson } from '../server/jsonFile.js'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const DATA_DIR = path.join(ROOT, 'src', 'data')
@@ -66,12 +67,8 @@ export function restoreData(
     if (fs.existsSync(current)) fs.copyFileSync(current, path.join(keptIn, file))
   }
 
-  // Each file is written next to the real one and then swapped in, so a crash can't leave it half written.
-  const write = (file, content) => {
-    const target = path.join(dataDir, file)
-    fs.writeFileSync(`${target}.tmp`, JSON.stringify(content, null, 2) + '\n')
-    fs.renameSync(`${target}.tmp`, target)
-  }
+  // A crash can't leave a file half written (`writeJson`); what they had is already in `keptIn`.
+  const write = (file, content) => writeJson(path.join(dataDir, file), content)
   for (const part of backup.full ? Object.values(backup.full) : [backup]) {
     for (const [key, file] of Object.entries(FILES)) {
       if (part[key] !== undefined) write(file, part[key])

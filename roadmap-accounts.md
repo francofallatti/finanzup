@@ -37,6 +37,7 @@ Es la base del gestor de gastos (`roadmap-expenses.md`) y del presupuesto (`road
 - [x] **Movimientos de una cuenta**: al tocarla, un panel con lo que tiene, lo que entró y lo que salió, y cada movimiento con el saldo que dejó. Empezó con sus transferencias; después se sumaron los pagos de tarjeta y los gastos e ingresos del gestor de gastos.
 - [x] **El pago de un resumen de tarjeta** sale de una cuenta: el formulario de pago pregunta de cuál (en pesos, opcional), la cuenta baja por lo pagado (los dólares, a la cotización del pago) y el pago aparece entre sus movimientos.
 - [x] **Cuenta en cada movimiento** del gestor de gastos (`accountId`; empezó opcional y en pesos, hoy el formulario la exige y el movimiento va en la moneda de su cuenta): un gasto baja lo que tiene su cuenta y un ingreso lo sube, y los dos aparecen entre sus movimientos. El saldo cargado a mano queda como saldo inicial.
+- [x] **Transferir al portfolio o desde él**: una transferencia hacia o desde una cuenta atada al portfolio carga sola su lado ahí: un depósito o un retiro de efectivo en la parte de acciones, y una compra o una venta de USDT en la de cripto. Entre dos cuentas en pesos pide cuántos dólares son (`usd`), con el CCL del día como guía. Editar o borrar la transferencia cambia o quita esas transacciones, y el portfolio las muestra sin lápiz ni tacho.
 
 ### 3. Con el resto de la app
 

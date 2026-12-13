@@ -3,7 +3,13 @@
 // (vite.config.js) and inside the standalone server of the executable (server/standalone.js).
 import fs from 'node:fs'
 import path from 'node:path'
-import { findTransferError } from '../src/utils/accounts.js'
+import {
+  findTransferError,
+  needsUsd,
+  transferTransactions,
+  transferUsd,
+  withTransferTransactions,
+} from '../src/utils/accounts.js'
 import { recurringCharges } from '../src/utils/cards.js'
 import { recurringMovements } from '../src/utils/movements.js'
 import { mergeInBudget } from '../src/utils/budget.js'
@@ -15,7 +21,7 @@ import {
   missingStarters,
 } from '../src/utils/categories.js'
 import { budgetToBackup } from '../src/utils/backup.js'
-import { usedSymbols } from '../src/utils/portfolio.js'
+import { findLedgerError, usedSymbols } from '../src/utils/portfolio.js'
 import { localDay } from '../src/utils/validation.js'
 import {
   isValidAccount,
@@ -34,6 +40,7 @@ import {
   isValidTransfer,
 } from '../src/utils/validation.js'
 import { restoreData } from '../scripts/restoreData.js'
+import { writeJson as writeJsonFile } from './jsonFile.js'
 import { STARTER_ASSETS } from './starterAssets.js'
 import { STARTER_CATEGORIES } from './starterCategories.js'
 
@@ -92,7 +99,8 @@ const MOVEMENT_RULE_ROUTES = ['/api/movements', '/api/movement-recurring']
 
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'))
 
-const writeJson = (file, value) => fs.writeFileSync(file, JSON.stringify(value, null, 2) + '\n')
+// Every save keeps what the document had in `<file>.bak` and can't leave it half written.
+const writeJson = (file, value) => writeJsonFile(file, value, { backup: true })
 
 const readBody = (req) =>
   new Promise((resolve, reject) => {
@@ -266,6 +274,39 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null 
         (account) => account.id === item.accountId && account.currency === (item.currency ?? 'ARS'),
       ))
 
+  // What a write to the transfers does to the portfolio: a transfer that goes into or out of
+  // an account tied to it loads its side there (`transferTransactions`), and takes it back
+  // when it changes or goes. `{ transactions }` is the portfolio as it is left, `{ error }`
+  // why it can't be, and null when the portfolio stays as it is (or the write will be
+  // rejected anyway).
+  function portfolioSideOf(method, body) {
+    const transfers = readJson(dataFile('transfers.json'))
+    const accounts = readJson(dataFile('accounts.json'))
+    const saved = (id) => transfers.find((transfer) => transfer.id === id)
+    let changes
+    if (method === 'DELETE') changes = (Array.isArray(body.ids) ? body.ids : []).map((id) => [id, null])
+    else if (method === 'POST') changes = saved(body.id) ? [] : [[body.id, body]]
+    else {
+      const merged = saved(body.id) && Object.fromEntries(
+        Object.entries({ ...saved(body.id), ...body.changes }).filter(([, value]) => value !== null),
+      )
+      changes = merged ? [[body.id, merged]] : []
+    }
+
+    const current = readJson(dataFile('transactions.json'))
+    let next = current
+    for (const [id, transfer] of changes) {
+      if (transfer && (!isValidTransfer(transfer) || findTransferError(transfer, accounts))) return null
+      if (transfer && needsUsd(transfer, accounts) && transferUsd(transfer, accounts) === null) {
+        return { error: 'Falta cuántos dólares son en el portfolio' }
+      }
+      next = withTransferTransactions(next, id, transfer ? transferTransactions(transfer, accounts) : [])
+    }
+    if (next === current) return null
+    const ledgerError = findLedgerError(next)
+    return ledgerError ? { error: `No se puede en el portfolio: ${ledgerError}` } : { transactions: next }
+  }
+
   // Moves what is filed under the categories `ids` to `moveTo`, or leaves it without one
   // (null). The rules of the expenses that repeat follow their category too.
   function moveCategorized(ids, moveTo) {
@@ -388,7 +429,7 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null 
         isValidTransfer(transfer) && !findTransferError(transfer, readJson(dataFile('accounts.json'))),
       uniqueKey: 'id',
       idKey: 'id',
-      editable: { key: 'id', fields: ['date', 'fromId', 'toId', 'amount', 'received'] },
+      editable: { key: 'id', fields: ['date', 'fromId', 'toId', 'amount', 'received', 'usd'] },
     },
     '/api/movements': {
       file: dataFile('movements.json'),
@@ -556,7 +597,12 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null 
 
     const write = writerFor(store, method)
     if (!write) return next()
-    write(store, await readBody(req), res)
+    const body = await readBody(req)
+    // A transfer with a side in the portfolio is saved with it, or not at all.
+    const side = route === '/api/transfers' ? portfolioSideOf(method, body) : null
+    if (side?.error) return sendJson(res, 409, { error: side.error })
+    write(store, body, res)
+    if (side && res.statusCode < 300) writeJson(dataFile('transactions.json'), side.transactions)
   }
 
   return async function api(req, res, next) {

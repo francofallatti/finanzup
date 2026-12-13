@@ -12,6 +12,12 @@ const CASH_EPSILON = 0.005
 // drops floating point leftovers like 2.20889 - 2 = 0.2088899999999998.
 export const roundQuantity = (value) => Math.round(value * 1e8) / 1e8
 
+// A transfer between accounts that goes into or out of the portfolio loads its side of it as
+// transactions (transferTransactions in utils/accounts.js), told apart by their id: they are
+// changed from the transfer, not from the portfolio.
+export const TRANSFER_ID_PREFIX = 'transfer-'
+export const isFromTransfer = (transaction) => transaction.id.startsWith(TRANSFER_ID_PREFIX)
+
 // Dollar prices keep 4 decimals: a hundredth of a cent.
 const roundPrice = (value) => Math.round(value * 1e4) / 1e4
 

@@ -38,7 +38,6 @@ FinanzUp junta en un solo lugar las finanzas de una persona: los gastos de todos
 
 ### 5. Calidad técnica
 
-- [ ] **Escritura atómica y backup**: `writeJson` (`server/api.js`) pisa el archivo directo. Escribir a un temporal y renombrar, y guardar una copia `.bak` antes de cada escritura.
 - [ ] **Agregar `.gitattributes`**: git avisa de cambios de fin de línea (LF a CRLF) en varios archivos.
 - [ ] **Tests de los componentes.** Los cálculos, los validadores y la API tienen tests. De las pantallas, los tienen todos los componentes de tarjetas (ver `roadmap-creditcard.md`) y parte de categorías (la pantalla, su formulario y el buscador de íconos); faltan portfolio, cuentas, gestor de gastos, presupuesto y configuración. La forma de escribirlos ya está armada (Testing Library sobre jsdom).
 
@@ -71,6 +70,7 @@ FinanzUp junta en un solo lugar las finanzas de una persona: los gastos de todos
 
 ### 5. Calidad técnica
 
+- [x] **Escritura atómica y backup**: cada guardado escribe a un temporal y lo renombra (`writeJson` en `server/jsonFile.js`, que usan la API y `restoreData`), y la API deja antes lo que tenía el documento en `<archivo>.bak`.
 - [x] **Dev server protegido:** Vite 5.4.21 y los endpoints de escritura rechazan pedidos de otro origen.
 - [x] **Vitest 5 y Vite 8.** Vitest pasó de 3.2 a 5.1, que pide Vite 6.4 o más nuevo, así que Vite pasó de 5.4 a 8.4 (y `@vitejs/plugin-react` a 6.3). `npm audit` quedó en 0 avisos (antes 5, dos críticos). Piden Node 22.12 o más nuevo.
 - [x] **ESLint** con las reglas de hooks de React (`npm run lint`).

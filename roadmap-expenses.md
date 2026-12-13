@@ -12,10 +12,6 @@ Va a ser el inicio de la app (ver `ROADMAP.md`): lo que entra y lo que sale todo
 - [ ] **Evolución por mes**: ingresos, gastos y ahorro de los últimos meses.
 - [ ] **Buscar y filtrar** la tabla por descripción, categoría, cuenta y monto.
 
-### 3. Cuentas y tarjetas
-
-- [ ] **Plata que va al portfolio**: un depósito en el portfolio es una transferencia, no un gasto.
-
 ### 4. Uso diario
 
 - [ ] **Importar el resumen del banco o de la billetera** (CSV) en vez de cargar movimiento por movimiento.
@@ -34,4 +30,5 @@ Va a ser el inicio de la app (ver `ROADMAP.md`): lo que entra y lo que sale todo
 - [x] **Pesos y dólares**, como en las tarjetas: cada movimiento en la moneda de su cuenta (`currency`) y los totales separados ("$ 150.000 y US$25.00"). Los gráficos muestran una moneda, con un selector si el mes tiene las dos.
 - [x] **Las tarjetas de crédito adentro**: al pagar un resumen se elige cómo va al gestor de gastos: no va, va como un solo gasto ("Pago Visa") o va cada gasto del resumen con su categoría. Aparecen el día del pago, en pesos, y no se guardan como movimientos: se cambian desde la tarjeta.
 - [x] **Backup propio** (`expenses-backup-YYYY-MM-DD.csv`), con el botón "Backup" de la lista. También lo aceptan `npm run restore` y el ejecutable.
+- [x] **Plata que va al portfolio**: no es un gasto, es una transferencia a la cuenta atada al portfolio (en Cuentas), que carga sola el depósito o la compra de USDT ahí (ver `roadmap-accounts.md`).
 - [x] **Movimientos que se repiten** (alquiler, sueldo, suscripciones): la casilla "Se repite todos los meses" del formulario crea una regla (`movement-recurring.json`) y el servidor carga el movimiento de cada mes, también los de los meses en que la app estuvo cerrada. Editar el último cambia lo que viene; borrar uno pregunta si deja de repetirse. Van en el backup del gestor.

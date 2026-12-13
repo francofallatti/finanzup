@@ -264,7 +264,7 @@ describe('a backup of the cards exported by an older version', () => {
 describe('the backup of the accounts', () => {
   it('rebuilds exactly the accounts and their transfers, in a file of its own', () => {
     const csv = toBackupCsv(accountData)
-    expect(csv.split('\r\n')[0]).toBe('record,id,name,color,currency,balance,reserved,icon,portfolio,dollar,date,fromId,toId,amount,received')
+    expect(csv.split('\r\n')[0]).toBe('record,id,name,color,currency,balance,reserved,icon,portfolio,dollar,date,fromId,toId,amount,received,usd')
     expect(parseBackupCsv(csv)).toEqual(accountData)
     expect(parseBackupCsv(toBackupCsv({ accounts: [], transfers: [] }))).toEqual({ accounts: [], transfers: [] })
     expect(backupKind(accountData)).toBe('accounts')

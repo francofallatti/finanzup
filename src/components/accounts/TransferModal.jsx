@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { useCloseOnEscape } from '../../hooks/useCloseOnEscape.js'
+import { fetchCclOn } from '../../services/dolarApi.js'
 import { currentBalance } from '../../utils/accounts.js'
 import { formatARS, formatUSD } from '../../utils/format.js'
 import { localDay } from '../../utils/validation.js'
@@ -9,12 +10,27 @@ const money = (value, currency) => (currency === 'USD' ? `US${formatUSD(value)}`
 const round = (value) => Math.round(value * 100) / 100
 const currentBalanceOrZero = (...args) => currentBalance(...args) ?? 0
 
+// What a transfer with a side in the portfolio loads there (transferTransactions in
+// utils/accounts.js), by the part it leaves and the part it goes into.
+const describeSide = (leaves, enters, usd) => {
+  const dollars = usd > 0 ? `US${formatUSD(usd)}` : 'esos dólares'
+  if (leaves === 'stock' && enters === 'crypto') return `una compra de USDT por ${dollars}, pagada con el efectivo`
+  if (leaves === 'crypto' && enters === 'stock') return `una venta de USDT por ${dollars}, que pasa al efectivo`
+  if (enters === 'crypto') return `una compra de USDT por ${dollars}`
+  if (enters === 'stock') return `un depósito de ${dollars} en el efectivo`
+  if (leaves === 'crypto') return `una venta de USDT por ${dollars} y su retiro`
+  return `un retiro de ${dollars} del efectivo`
+}
+
 // Moves money from one account to another, or edits `editing`. `accounts` are all of them and
 // `transfers` the ones saved and `entries` what else went through them, to know what the account
 // it leaves has (`linked`: what the ones tied to the portfolio are worth). Between accounts in
 // different currencies it also asks what arrived (pesos that bought dollars); `rate` (pesos
 // per dollar, or null) only suggests it, and `rateName` says which dollar it is. `onSubmit` gets the whole transfer and throws with
 // the reason when it can't be saved. A new one starts leaving `fromId`, or the first account.
+// With a side tied to the portfolio, the transfer also loads the deposit, the withdrawal or the
+// USDT there: the form says which, and between two accounts in pesos asks how many dollars it
+// is in the portfolio (`usd`), suggested at the CCL of its day.
 export default function TransferModal({
   editing = null,
   fromId,
@@ -33,6 +49,7 @@ export default function TransferModal({
     toId: editing?.toId ?? accounts.find((account) => account.id !== startsFrom).id,
     amount: editing ? String(editing.amount) : '',
     received: editing?.received === undefined ? '' : String(editing.received),
+    usd: editing?.usd === undefined ? '' : String(editing.usd),
     date: editing?.date ?? localDay(),
   }))
   const [error, setError] = useState('')
@@ -60,6 +77,28 @@ export default function TransferModal({
   const paidRate =
     exchanges && amount > 0 && received > 0 ? (from.currency === 'ARS' ? amount / received : received / amount) : null
 
+  // The side in the portfolio, which is in dollars: between two accounts in pesos the form
+  // asks how many they are.
+  const tied = Boolean(from.portfolio || to.portfolio) && from.portfolio !== to.portfolio
+  const asksUsd = tied && from.currency === 'ARS' && to.currency === 'ARS'
+  const usd = Number(form.usd)
+  const portfolioUsd = from.currency === 'USD' ? amount : to.currency === 'USD' ? received : usd
+  // The CCL of the day of the transfer, the dollar the portfolio counts its pesos at: a guide.
+  const [ccl, setCcl] = useState(null)
+  useEffect(() => {
+    if (!asksUsd || !form.date) return undefined
+    let current = true
+    setCcl(null)
+    fetchCclOn(form.date).then(
+      (value) => current && setCcl(value),
+      () => {},
+    )
+    return () => {
+      current = false
+    }
+  }, [asksUsd, form.date])
+  const suggestedUsd = asksUsd && ccl && amount > 0 ? round(amount / ccl) : null
+
   const update = (field) => (event) => setForm((prev) => ({ ...prev, [field]: event.target.value }))
   // Choosing the account on the other side swaps the two, so they are never the same one.
   const choose = (field, other) => (event) =>
@@ -74,6 +113,7 @@ export default function TransferModal({
     if (!(amount > 0)) return setError('Poné cuánto se transfiere.')
     if (amount > available) return setError(`No alcanza: ${from.name} tiene ${money(available, from.currency)}.`)
     if (exchanges && !(received > 0)) return setError(`Poné cuánto llegó a ${to.name}.`)
+    if (asksUsd && !(usd > 0)) return setError('Poné cuántos dólares son en el portfolio.')
     if (!form.date || form.date > localDay()) return setError('La fecha no puede ser futura.')
 
     setError('')
@@ -87,6 +127,7 @@ export default function TransferModal({
         // Cents at most.
         amount: round(amount),
         ...(exchanges && { received: round(received) }),
+        ...(asksUsd && { usd: round(usd) }),
       })
     } catch (saveError) {
       setError(saveError.message)
@@ -166,11 +207,24 @@ export default function TransferModal({
             {paidRate !== null && ` Queda a ${formatARS(paidRate)} por dólar.`}
             {paidRate === null && suggested !== null && ` Al dólar ${rateName} serían ${money(suggested, to.currency)}.`}
           </p>
-          {(from.portfolio || to.portfolio) && (
+          {asksUsd && (
+            <label>
+              {to.portfolio ? 'Dólares que entran al portfolio (USD)' : 'Dólares que salen del portfolio (USD)'}
+              <input
+                type="number"
+                step="any"
+                min="0"
+                placeholder={suggestedUsd === null ? '0' : String(suggestedUsd)}
+                value={form.usd}
+                onChange={update('usd')}
+              />
+            </label>
+          )}
+          {tied && (
             <p className="modal__hint">
-              {(from.portfolio ? from : to).name} toma su saldo del portfolio: esta transferencia no lo cambia. Cargá
-              también el {from.portfolio ? 'retiro' : 'depósito'} (o la {from.portfolio ? 'venta' : 'compra'}) en el{' '}
-              <a href="/">portfolio</a>.
+              {asksUsd && suggestedUsd !== null && !(usd > 0) && `Al CCL de ese día serían US${formatUSD(suggestedUsd)}. `}
+              En el <a href="/">portfolio</a> se carga {describeSide(from.portfolio, to.portfolio, portfolioUsd)}. Se cambia o
+              se borra desde esta transferencia.
             </p>
           )}
 

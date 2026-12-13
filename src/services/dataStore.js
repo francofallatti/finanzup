@@ -95,6 +95,9 @@ export async function loadMovements() {
   return { movements, repeating }
 }
 
+// The transactions of the portfolio, read again: a transfer between accounts can load some.
+export const loadTransactions = () => read('/api/transactions')
+
 // Replaces the target allocation of the portfolio: `[{ kind, key, percent }]`, or `[]` for none.
 export const saveTargets = (targets) => request('/api/targets', 'PUT', targets)
 

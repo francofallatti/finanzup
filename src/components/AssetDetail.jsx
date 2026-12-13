@@ -5,7 +5,7 @@ import ConfirmButton from './ConfirmButton.jsx'
 import PriceChart from './PriceChart.jsx'
 import { useCloseOnEscape } from '../hooks/useCloseOnEscape.js'
 import { useMoney } from '../hooks/useMoney.js'
-import { STABLECOIN, buildLedger } from '../utils/portfolio.js'
+import { STABLECOIN, buildLedger, isFromTransfer } from '../utils/portfolio.js'
 import {
   formatPercent,
   formatQuantity,
@@ -44,7 +44,8 @@ export default function AssetDetail({
   // Newest first for reading; the ledger itself is computed oldest first.
   const orders = useMemo(() => buildLedger(transactions).reverse(), [transactions])
   // The USDT side of a trade settled in USDT (`sourceId`) belongs to that trade: it's edited or deleted from there.
-  const ownOrders = orders.filter((order) => !order.sourceId)
+  // The side of a transfer between accounts belongs to the transfer: it is changed in Cuentas.
+  const ownOrders = orders.filter((order) => !order.sourceId && !isFromTransfer(order))
 
   useCloseOnEscape(onClose)
 
@@ -163,6 +164,7 @@ export default function AssetDetail({
                       {order.source && ` · Generada por ${order.source}`}
                       {order.proceeds === 'usdt' && ' · Cobrada en USDT'}
                       {order.funding === 'usdt' && ' · Pagada con USDT'}
+                      {isFromTransfer(order) && ' · Transferencia entre cuentas'}
                       {order.sourceSymbol &&
                         ` · ${order.type === 'buy' ? 'Cobro de la venta' : 'Pago de la compra'} de ${order.sourceSymbol}`}
                     </span>
@@ -172,7 +174,7 @@ export default function AssetDetail({
                       {money.formatSignedUSD(order.realized)}
                     </span>
                   )}
-                  {order.sourceId ? (
+                  {order.sourceId || isFromTransfer(order) ? (
                     <span className="order__delete-placeholder" />
                   ) : (
                     <div className="order__actions">

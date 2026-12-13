@@ -12,7 +12,7 @@ import { useCardDollars } from './hooks/useCardDollars.js'
 import { useLiveQuotes } from './hooks/useLiveQuotes.js'
 import { useDollarRates } from './hooks/useMoney.js'
 import { readPreference } from './services/preferences.js'
-import { deleteItems, reorderItems, restoreBackup, saveItem, updateItem } from './services/dataStore.js'
+import { deleteItems, loadTransactions, reorderItems, restoreBackup, saveItem, updateItem } from './services/dataStore.js'
 import { getFinnhubKey } from './services/finnhubQuotes.js'
 import {
   DEFAULT_ACCOUNT_ICON,
@@ -76,6 +76,8 @@ function AccountName({ account }) {
 export default function AccountsApp({ initial }) {
   const [accounts, setAccounts] = useState(initial.accounts)
   const [transfers, setTransfers] = useState(initial.transfers)
+  // The transactions of the portfolio: a transfer with a side in it loads some.
+  const [transactions, setTransactions] = useState(initial.transactions)
   // null when closed; `transfer` is the one being edited and `fromId` the account a new one leaves.
   const [transferModal, setTransferModal] = useState(null)
   const closeTransferModal = useCallback(() => setTransferModal(null), [])
@@ -118,19 +120,19 @@ export default function AccountsApp({ initial }) {
     .join(',')
   const quotedCatalog = useMemo(() => {
     const types = linkedKeys ? linkedKeys.split(',').flatMap(getGroupTypes) : []
-    return quotedAssets(initial.assets, initial.transactions).filter((asset) => types.includes(asset.type))
-  }, [linkedKeys, initial.assets, initial.transactions])
+    return quotedAssets(initial.assets, transactions).filter((asset) => types.includes(asset.type))
+  }, [linkedKeys, initial.assets, transactions])
   const stocksLinked = linkedKeys.split(',').includes('stock')
   const { quotes, cryptoStatus, stockStatus, failedStocks } = useLiveQuotes(quotedCatalog, stocksLinked ? getFinnhubKey() : '')
   // What each part of the portfolio is worth, in dollars (the cash goes with the stocks), and
   // today's rates, for the accounts tied to it in pesos.
   const linked = useMemo(() => {
-    const assets = getAssetsWithMetrics(buildHoldings(applyQuotes(initial.assets, quotes), initial.transactions))
+    const assets = getAssetsWithMetrics(buildHoldings(applyQuotes(initial.assets, quotes), transactions))
     return {
       ...Object.fromEntries(PORTFOLIO_LINKS.map(({ key }) => [key, sumValues(filterByGroup(assets, key))])),
       rates,
     }
-  }, [initial.assets, initial.transactions, quotes, rates])
+  }, [initial.assets, transactions, quotes, rates])
   const summary = useMemo(
     () => accountsSummary(accounts, rate, currency, transfers, entries, linked),
     [accounts, rate, currency, transfers, entries, linked],
@@ -183,19 +185,25 @@ export default function AccountsApp({ initial }) {
   const saveTransfer = async (transfer) => {
     if (transferModal.transfer) {
       const { id, ...fields } = transfer
-      await updateItem('/api/transfers', id, { ...fields, received: fields.received ?? null })
+      await updateItem('/api/transfers', id, { ...fields, received: fields.received ?? null, usd: fields.usd ?? null })
       setTransfers((prev) => prev.map((item) => (item.id === id ? transfer : item)))
     } else {
       await saveItem('/api/transfers', transfer)
       setTransfers((prev) => [...prev, transfer])
     }
     setTransferModal(null)
+    await refreshPortfolio()
   }
+
+  // A transfer with a side in the portfolio changed its transactions: the accounts tied to it
+  // are worth something else. If they can't be read, they stay as they were until a reload.
+  const refreshPortfolio = () => loadTransactions().then(setTransactions, () => {})
 
   // Throws with the reason when it can't be deleted: the side panel shows it itself.
   const deleteTransferOrThrow = async (id) => {
     await deleteItems('/api/transfers', [id])
     setTransfers((prev) => prev.filter((transfer) => transfer.id !== id))
+    await refreshPortfolio()
   }
 
   const deleteTransfer = async (id) => {
