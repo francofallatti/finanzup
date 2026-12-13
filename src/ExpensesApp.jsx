@@ -6,11 +6,19 @@ import CategoryChart from './components/movements/CategoryChart.jsx'
 import DailyChart from './components/movements/DailyChart.jsx'
 import MovementModal from './components/movements/MovementModal.jsx'
 import MovementsList from './components/movements/MovementsList.jsx'
-import { deleteItems, learnKeyword, restoreBackup, saveItem, updateItem } from './services/dataStore.js'
+import RecurringDeleteModal from './components/cards/RecurringDeleteModal.jsx'
+import { deleteItems, learnKeyword, loadMovements, restoreBackup, saveItem, updateItem } from './services/dataStore.js'
 import { useCardDollars } from './hooks/useCardDollars.js'
 import { addMonths, monthOf, paymentMovements } from './utils/cards.js'
 import { formatIn, formatMonth } from './utils/format.js'
-import { MOVEMENT_CURRENCIES, inCurrency, monthMovements, totalsByCurrency } from './utils/movements.js'
+import {
+  MOVEMENT_CURRENCIES,
+  inCurrency,
+  isLastOfRule,
+  monthMovements,
+  movementRule,
+  totalsByCurrency,
+} from './utils/movements.js'
 import { localDay } from './utils/validation.js'
 
 // 'dic 26', from '2026-12'.
@@ -20,9 +28,16 @@ const monthLabel = (month) => formatMonth(new Date(`${month}-15T12:00`))
 // and by category, in pesos and in dollars, each on its own. It keeps its own document
 // (movements.json); the categories and the accounts are only read. The payments of card
 // statements that were sent here (`expenses` in the payment) show as expenses too: they are
-// not saved as movements, and are changed from the cards screen.
+// not saved as movements, and are changed from the cards screen. The movements that repeat
+// (movement-recurring.json) are loaded by the server every month, as plain movements.
 export default function ExpensesApp({ initial }) {
   const [movements, setMovements] = useState(initial.movements)
+  // The rules of the movements that repeat.
+  const [rules, setRules] = useState(initial.repeating)
+  const repeatingIds = useMemo(() => new Set(rules.map((rule) => rule.id)), [rules])
+  // The movement of a rule that is about to be deleted: it asks whether the rule stops too.
+  const [deleting, setDeleting] = useState(null)
+  const closeDeleting = useCallback(() => setDeleting(null), [])
   const { accounts, cards, cardExpenses } = initial
   // Only read, but for the keyword a movement teaches the category it was filed under by hand.
   const [categories, setCategories] = useState(initial.categories)
@@ -73,10 +88,49 @@ export default function ExpensesApp({ initial }) {
     </div>
   )
 
+  // `repeats`: whether it is loaded again every month. Marking it starts a rule from the
+  // movement; unmarking it deletes the rule, and the ones already loaded stay. Editing the
+  // last one of a rule changes the rule too, so the next ones follow; an older one doesn't.
   // `learn` (optional) is the keyword its category keeps: saved first, so that if it can't
   // be, nothing was.
-  const saveMovement = async (movement, { learn } = {}) => {
+  const saveMovement = async (fields, { learn, repeats } = {}) => {
     if (learn) setCategories(await learnKeyword(categories, learn))
+    const old = modal.movement
+    const rule = old && rules.find((item) => item.id === old.recurringId)
+    const starts = repeats && !rule
+    const recurringId = starts ? `rec-${crypto.randomUUID()}` : old?.recurringId
+    const movement = { ...fields, ...(recurringId && { recurringId }) }
+    await storeMovement(movement)
+
+    if (starts) {
+      await saveItem('/api/movement-recurring', movementRule(recurringId, movement))
+      // Started in a past month, the ones since then are loaded right away.
+      const fresh = await loadMovements()
+      setMovements(fresh.movements)
+      setRules(fresh.repeating)
+    } else if (rule && !repeats) {
+      await stopRepeating(rule.id)
+    } else if (rule && isLastOfRule(movement, movements)) {
+      const { id, last, ...changes } = movementRule(rule.id, movement)
+      await updateItem('/api/movement-recurring', id, {
+        ...changes,
+        currency: changes.currency ?? null,
+        categoryId: changes.categoryId ?? null,
+        accountId: changes.accountId ?? null,
+      })
+      setRules((prev) => prev.map((item) => (item.id === id ? { ...changes, id, last: item.last } : item)))
+    }
+    // Dated in another month, it would not be in sight.
+    setMonth(monthOf(movement.date))
+    setModal(null)
+  }
+
+  const stopRepeating = async (id) => {
+    await deleteItems('/api/movement-recurring', [id])
+    setRules((prev) => prev.filter((rule) => rule.id !== id))
+  }
+
+  const storeMovement = async (movement) => {
     if (modal.movement) {
       const { id, ...fields } = movement
       await updateItem('/api/movements', id, {
@@ -90,9 +144,6 @@ export default function ExpensesApp({ initial }) {
       await saveItem('/api/movements', movement)
       setMovements((prev) => [...prev, movement])
     }
-    // Dated in another month, it would not be in sight.
-    setMonth(monthOf(movement.date))
-    setModal(null)
   }
 
   const deleteMovement = async (id) => {
@@ -104,6 +155,7 @@ export default function ExpensesApp({ initial }) {
   const restore = async (backup) => {
     await restoreBackup(backup)
     setMovements(backup.movements)
+    setRules(backup.repeating ?? [])
   }
 
   return (
@@ -161,13 +213,15 @@ export default function ExpensesApp({ initial }) {
         movements={shown}
         categories={categories}
         accounts={accounts}
+        repeatingIds={repeatingIds}
+        onDeleteRepeating={setDeleting}
         onBackup={() => setBackupOpen(true)}
         onAdd={(type) => setModal({ movement: null, type })}
         onEdit={(movement) => setModal({ movement })}
         onDelete={deleteMovement}
       />
 
-      {backupOpen && <BackupModal movements={movements} onRestore={restore} onClose={closeBackup} />}
+      {backupOpen && <BackupModal movements={movements} repeating={rules} onRestore={restore} onClose={closeBackup} />}
       {modal && (
         <MovementModal
           categories={categories}
@@ -175,9 +229,26 @@ export default function ExpensesApp({ initial }) {
           accounts={accounts.filter((account) => !account.portfolio)}
           initialType={modal.type}
           editing={modal.movement}
+          repeating={repeatingIds.has(modal.movement?.recurringId)}
           today={today}
           onSubmit={saveMovement}
           onClose={closeModal}
+        />
+      )}
+      {deleting && (
+        <RecurringDeleteModal
+          expense={deleting}
+          noun={deleting.type === 'income' ? 'ingreso' : 'gasto'}
+          onDelete={async () => {
+            await deleteMovement(deleting.id)
+            setDeleting(null)
+          }}
+          onStop={async () => {
+            await stopRepeating(deleting.recurringId)
+            await deleteMovement(deleting.id)
+            setDeleting(null)
+          }}
+          onClose={closeDeleting}
         />
       )}
     </div>

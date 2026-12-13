@@ -5,8 +5,9 @@ import { formatIsoDate } from '../../utils/format.js'
 
 // Deletes a charge of an expense that repeats: only that one (`onDelete`), or that one and
 // its rule, so it is not charged again (`onStop`). Both throw with the reason when they
-// can't. The charges of other months stay either way.
-export default function RecurringDeleteModal({ expense, onDelete, onStop, onClose }) {
+// can't. The charges of other months stay either way. The expense manager uses it too, for a
+// movement that repeats: `noun` is what the text calls it ('gasto' or 'ingreso').
+export default function RecurringDeleteModal({ expense, noun = 'gasto', onDelete, onStop, onClose }) {
   const [error, setError] = useState('')
   const [working, setWorking] = useState(false)
   const pressedBackdrop = useRef(false)
@@ -40,7 +41,7 @@ export default function RecurringDeleteModal({ expense, onDelete, onStop, onClos
 
         <div className="modal__form">
           <p className="modal__hint">
-            Es un gasto que se repite todos los meses. Podés borrar solo el del {formatIsoDate(expense.date)}, o borrarlo
+            Es un {noun} que se repite todos los meses. Podés borrar solo el del {formatIsoDate(expense.date)}, o borrarlo
             y que no se cargue más. Los de los otros meses quedan como están.
           </p>
           {error && <p className="modal__error">{error}</p>}

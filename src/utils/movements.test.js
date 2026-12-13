@@ -7,6 +7,9 @@ import {
   movementTotals,
   totalsByCategory,
   totalsByCurrency,
+  isLastOfRule,
+  movementRule,
+  recurringMovements,
 } from './movements.js'
 
 const movement = (fields) => ({ id: 'm', date: '2026-11-03', type: 'expense', amount: 100, description: 'x', ...fields })
@@ -126,5 +129,53 @@ describe('groupByDay', () => {
       { date: '2026-11-05', movements: [second], net: { ARS: 1000, USD: 0 } },
       { date: '2026-11-03', movements: [third, first], net: { ARS: -140, USD: 0 } },
     ])
+  })
+})
+
+describe('the movements that repeat', () => {
+  const rule = { id: 'r1', type: 'expense', description: 'Alquiler', amount: 400000, categoryId: 'k1', accountId: 'a1', day: 31, last: '2026-10' }
+
+  it('loads one per month whose day has come, on the last day of a shorter month', () => {
+    const { added, rules, changed } = recurringMovements([rule], [], '2027-01-15')
+    expect(added).toEqual([
+      { id: 'r1-2026-11', date: '2026-11-30', type: 'expense', amount: 400000, description: 'Alquiler', categoryId: 'k1', accountId: 'a1', recurringId: 'r1' },
+      { id: 'r1-2026-12', date: '2026-12-31', type: 'expense', amount: 400000, description: 'Alquiler', categoryId: 'k1', accountId: 'a1', recurringId: 'r1' },
+    ])
+    expect(rules).toEqual([{ ...rule, last: '2026-12' }])
+    expect(changed).toBe(true)
+  })
+
+  it('keeps the currency, and leaves out what the rule does not have', () => {
+    const salary = { id: 'r2', type: 'income', description: 'Renta', amount: 80, currency: 'USD', day: 1, last: '2026-11' }
+    expect(recurringMovements([salary], [], '2026-12-01').added).toEqual([
+      { id: 'r2-2026-12', date: '2026-12-01', type: 'income', amount: 80, description: 'Renta', currency: 'USD', recurringId: 'r2' },
+    ])
+  })
+
+  it('loads nothing before the day, nor twice, nor one that is already there', () => {
+    expect(recurringMovements([rule], [], '2026-11-29')).toEqual({ added: [], rules: [rule], changed: false })
+    const first = recurringMovements([rule], [], '2026-11-30')
+    expect(first.added).toHaveLength(1)
+    expect(recurringMovements(first.rules, first.added, '2026-11-30').added).toEqual([])
+    // After a restore the movement is there and the rule is behind: only the rule moves.
+    const again = recurringMovements([rule], first.added, '2026-11-30')
+    expect(again.added).toEqual([])
+    expect(again.rules[0].last).toBe('2026-11')
+  })
+
+  it('starts a rule from a movement: its day, from the month after its own', () => {
+    const started = movement({ id: 'm1', date: '2026-10-05', description: 'Internet', amount: 25000, accountId: 'a1' })
+    expect(movementRule('r3', started)).toEqual({ id: 'r3', type: 'expense', description: 'Internet', amount: 25000, accountId: 'a1', day: 5, last: '2026-10' })
+    expect(movementRule('r3', { ...started, type: 'income', currency: 'USD', categoryId: 'k2' })).toMatchObject({ type: 'income', currency: 'USD', categoryId: 'k2' })
+  })
+
+  it('tells the last movement of a rule from the older ones', () => {
+    const loaded = [
+      { id: 'a', recurringId: 'r1', date: '2026-10-31' },
+      { id: 'b', recurringId: 'r1', date: '2026-11-30' },
+      { id: 'c', recurringId: 'r2', date: '2026-12-05' },
+    ]
+    expect(isLastOfRule(loaded[1], loaded)).toBe(true)
+    expect(isLastOfRule(loaded[0], loaded)).toBe(false)
   })
 })

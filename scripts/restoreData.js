@@ -24,6 +24,7 @@ const FILES = {
   accounts: 'accounts.json',
   transfers: 'transfers.json',
   movements: 'movements.json',
+  repeating: 'movement-recurring.json',
 }
 // The budget is one object: it is put back together from the lists of its backup.
 const BUDGET_FILE = 'budget.json'

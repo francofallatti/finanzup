@@ -5,6 +5,7 @@ import {
   isValidCard,
   isValidCardExpense,
   isValidBudget,
+  isValidMovementRule,
   isValidRecurring,
   isValidTargets,
   isValidSpending,
@@ -443,5 +444,24 @@ describe('isValidRecurring', () => {
     expect(isValidRecurring({ ...rule, last: '2026-10-01' })).toBe(false)
     expect(isValidRecurring({ ...rule, amount: 0 })).toBe(false)
     expect(isValidRecurring({ ...rule, currency: 'EUR' })).toBe(false)
+  })
+})
+
+describe('isValidMovementRule', () => {
+  const rule = { id: 'r1', type: 'expense', description: 'Alquiler', amount: 400000, day: 5, last: '2026-10' }
+
+  it('accepts a rule, with its category, its account and its currency or without them', () => {
+    expect(isValidMovementRule(rule)).toBe(true)
+    expect(isValidMovementRule({ ...rule, type: 'income', categoryId: 'k1', accountId: 'a1', currency: 'USD' })).toBe(true)
+  })
+
+  it('rejects another type, a day the months do not have and a month that is not one', () => {
+    expect(isValidMovementRule({ ...rule, type: 'transfer' })).toBe(false)
+    expect(isValidMovementRule({ ...rule, day: 0 })).toBe(false)
+    expect(isValidMovementRule({ ...rule, day: 32 })).toBe(false)
+    expect(isValidMovementRule({ ...rule, last: '2026-13' })).toBe(false)
+    expect(isValidMovementRule({ ...rule, amount: 0 })).toBe(false)
+    expect(isValidMovementRule({ ...rule, currency: 'EUR' })).toBe(false)
+    expect(isValidMovementRule({ ...rule, accountId: '' })).toBe(false)
   })
 })

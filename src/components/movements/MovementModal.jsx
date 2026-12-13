@@ -23,7 +23,9 @@ const TYPES = [
 // `categories` are all of them: the form offers the ones of the movement's type.
 // `accounts` are the ones it can leave or go into: a new movement starts with the one the
 // last movement was saved with. Both the category and the account have to be chosen, and the
-// movement is in the currency of its account.
+// movement is in the currency of its account. `repeating` says that `editing` was loaded by a
+// rule that still repeats; `onSubmit` also gets `repeats`, whether it is to be loaded again
+// every month from now on.
 const ACCOUNT_KEY = 'movement-account'
 const lastAccount = () => {
   try {
@@ -38,6 +40,7 @@ export default function MovementModal({
   accounts = [],
   initialType = 'expense',
   editing = null,
+  repeating = false,
   today,
   onSubmit,
   onClose,
@@ -51,6 +54,7 @@ export default function MovementModal({
     categoryId: categories.some((category) => category.id === editing?.categoryId) ? editing.categoryId : '',
     // The same goes for an account that is gone.
     accountId: [editing ? editing.accountId : lastAccount()].find((id) => accounts.some((account) => account.id === id)) ?? '',
+    repeats: repeating,
   }))
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -127,7 +131,7 @@ export default function MovementModal({
           accountId: form.accountId,
           ...(currency === 'USD' && { currency }),
         },
-        learn ? { learn } : {},
+        { repeats: form.repeats, ...(learn && { learn }) },
       )
       try {
         localStorage.setItem(ACCOUNT_KEY, form.accountId)
@@ -211,6 +215,22 @@ export default function MovementModal({
               ))}
             </select>
           </label>
+
+          <label className="account-reserved">
+            <input
+              type="checkbox"
+              checked={form.repeats}
+              onChange={(event) => setForm((prev) => ({ ...prev, repeats: event.target.checked }))}
+            />
+            <span>Se repite todos los meses ({isIncome ? 'sueldo, una renta' : 'alquiler, expensas, una suscripción'})</span>
+          </label>
+          {form.repeats && form.date && (
+            <p className="modal__hint">
+              Se carga solo cada mes, el día {Number(form.date.slice(8))}, con estos datos. Si cambia el monto, editá el
+              último: vale para ese y los que vienen, los anteriores no cambian.
+            </p>
+          )}
+          {repeating && !form.repeats && <p className="modal__hint">Deja de cargarse desde ahora. Los que ya están quedan.</p>}
 
           {/* Nothing to choose from: it is made in its own screen first. */}
           {options.length === 0 && (

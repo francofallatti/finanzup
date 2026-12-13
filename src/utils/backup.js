@@ -15,6 +15,7 @@ import {
   isValidCardExpense,
   isValidCategory,
   isValidMovement,
+  isValidMovementRule,
   isValidRecurring,
   isValidTargets,
   isValidSpending,
@@ -55,7 +56,9 @@ const SPENDING_FIELDS = ['monthly']
 const CATEGORY_FIELDS = ['id', 'name', 'color', 'icon', 'kind', 'parentId', 'keywords', 'archived']
 const ACCOUNT_FIELDS = ['id', 'name', 'color', 'currency', 'balance', 'reserved', 'icon', 'portfolio', 'dollar']
 const TRANSFER_FIELDS = ['id', 'date', 'fromId', 'toId', 'amount', 'received']
-const MOVEMENT_FIELDS = ['id', 'date', 'type', 'amount', 'description', 'categoryId', 'accountId', 'currency']
+const MOVEMENT_FIELDS = ['id', 'date', 'type', 'amount', 'description', 'categoryId', 'accountId', 'currency', 'recurringId']
+// The movements that repeat go with the movements (`repeating` in their backup).
+const MOVEMENT_RULE_FIELDS = ['id', 'type', 'description', 'amount', 'currency', 'categoryId', 'accountId', 'day', 'last']
 // The budget is one object (`{ income, groups }`), and a backup holds lists: its income goes
 // as the one item of `budget` and its parts in `groups` (`budgetToBackup`).
 const BUDGET_FIELDS = ['income']
@@ -106,8 +109,13 @@ const KINDS = {
     file: 'accounts-backup',
   },
   movements: {
-    records: { movement: { key: 'movements', id: 'id', fields: MOVEMENT_FIELDS } },
-    columns: ['record', ...MOVEMENT_FIELDS],
+    records: {
+      movement: { key: 'movements', id: 'id', fields: MOVEMENT_FIELDS },
+      repeating: { key: 'repeating', id: 'id', fields: MOVEMENT_RULE_FIELDS },
+    },
+    columns: ['record', ...new Set([...MOVEMENT_FIELDS, ...MOVEMENT_RULE_FIELDS])],
+    // A file from before the movements that repeat.
+    optional: ['recurringId', 'day', 'last'],
     file: 'expenses-backup',
   },
   budget: {
@@ -410,11 +418,13 @@ function findAccountsError({ accounts, transfers }, today) {
 
 // The category and the account of a movement are not checked: they are in other backups, and
 // a movement left without one of them says so on its screen.
-function findMovementsError({ movements }, today) {
+function findMovementsError({ movements, repeating = [] }, today) {
   if (!Array.isArray(movements)) return 'el backup no tiene los movimientos'
   const bad = movements.find((movement) => !isValidMovement(movement, today))
   if (bad) return `el movimiento ${bad.description ?? '(sin descripción)'} tiene datos inválidos`
-  return firstRepeated(movements.map((movement) => movement.id)) ? 'hay un movimiento repetido' : null
+  if (firstRepeated(movements.map((movement) => movement.id))) return 'hay un movimiento repetido'
+  if (!Array.isArray(repeating) || !repeating.every(isValidMovementRule)) return 'hay un movimiento que se repite con datos inválidos'
+  return firstRepeated(repeating.map((rule) => rule.id)) ? 'hay un movimiento que se repite cargado dos veces' : null
 }
 
 function findBudgetError(backup) {

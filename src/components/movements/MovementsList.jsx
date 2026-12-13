@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CreditCard, Pencil, Plus, Trash2 } from 'lucide-react'
+import { CreditCard, Pencil, Plus, Repeat, Trash2 } from 'lucide-react'
 import ConfirmButton from '../ConfirmButton.jsx'
 import CategoryIcon from '../categories/CategoryIcon.jsx'
 import { categoryLabel } from '../../utils/categories.js'
@@ -19,8 +19,20 @@ const signed = (amount, currency) => `${amount < 0 ? '−' : '+'}${formatIn(Math
 // and `accounts` the ones a movement can name. One saved without its category or its account
 // (from before they had to be chosen, or left without by deleting them) carries an amber dot.
 // One that comes from the payment of a card statement (`card`) names its card and is not
-// changed here: it links to the cards screen.
-export default function MovementsList({ movements, categories, accounts = [], onAdd, onEdit, onDelete, onBackup }) {
+// changed here: it links to the cards screen. `repeatingIds` are the rules of the movements
+// that still repeat: the ones they loaded carry a mark, and deleting one asks first
+// (`onDeleteRepeating`) whether it is to stop.
+export default function MovementsList({
+  movements,
+  categories,
+  accounts = [],
+  repeatingIds = new Set(),
+  onAdd,
+  onEdit,
+  onDelete,
+  onDeleteRepeating,
+  onBackup,
+}) {
   const [filter, setFilter] = useState('all')
   const [error, setError] = useState('')
   const shown = filter === 'all' ? movements : movements.filter((movement) => movement.type === filter)
@@ -97,7 +109,14 @@ export default function MovementsList({ movements, categories, accounts = [], on
                       <span className="movements__none" />
                   )}
                   <div className="movements__main">
-                    <span className="movements__description">{movement.description}</span>
+                    <span className="movements__description">
+                      {movement.description}
+                      {repeatingIds.has(movement.recurringId) && (
+                        <span className="expense-repeats" title="Se repite todos los meses">
+                          <Repeat size={12} aria-label="Se repite todos los meses" />
+                        </span>
+                      )}
+                    </span>
                     <span className="muted">
                       {category ? categoryLabel(category, categories) : 'Sin categoría'}
                       {card
@@ -132,14 +151,25 @@ export default function MovementsList({ movements, categories, accounts = [], on
                       >
                         <Pencil size={14} />
                       </button>
-                      <ConfirmButton
-                        className="order__delete"
-                        ariaLabel={`Borrar ${movement.description}`}
-                        confirmLabel="¿Borrar?"
-                        onConfirm={() => remove(movement.id)}
-                      >
-                        <Trash2 size={14} />
-                      </ConfirmButton>
+                      {repeatingIds.has(movement.recurringId) ? (
+                        <button
+                          type="button"
+                          className="order__delete"
+                          aria-label={`Borrar ${movement.description}`}
+                          onClick={() => onDeleteRepeating(movement)}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      ) : (
+                        <ConfirmButton
+                          className="order__delete"
+                          ariaLabel={`Borrar ${movement.description}`}
+                          confirmLabel="¿Borrar?"
+                          onConfirm={() => remove(movement.id)}
+                        >
+                          <Trash2 size={14} />
+                        </ConfirmButton>
+                      )}
                     </div>
                   )}
                 </li>

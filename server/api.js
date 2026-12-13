@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { findTransferError } from '../src/utils/accounts.js'
 import { recurringCharges } from '../src/utils/cards.js'
+import { recurringMovements } from '../src/utils/movements.js'
 import { mergeInBudget } from '../src/utils/budget.js'
 import {
   findKeywordError,
@@ -24,6 +25,7 @@ import {
   isValidCardExpense,
   isValidCategory,
   isValidMovement,
+  isValidMovementRule,
   isValidRecurring,
   isValidSettings,
   isValidTargets,
@@ -44,6 +46,7 @@ const BUDGET_FILE = 'budget.json'
 const TARGETS_FILE = 'targets.json'
 const RECURRING_FILE = 'card-recurring.json'
 const SPENDING_FILE = 'card-spending.json'
+const MOVEMENT_RULES_FILE = 'movement-recurring.json'
 // What each document holds before anything is saved.
 // The documents whose items are filed under a category (`categoryId`).
 const CATEGORIZED_FILES = ['card-expenses.json', 'movements.json']
@@ -63,6 +66,8 @@ const EMPTY_DOCUMENTS = {
   'categories.json': STARTER_CATEGORIES,
   // The expense manager (/expenses): what came in and what went out.
   'movements.json': [],
+  // Its movements that repeat every month.
+  [MOVEMENT_RULES_FILE]: [],
   // The accounts (/accounts): where the money is.
   'accounts.json': [],
   'transfers.json': [],
@@ -76,12 +81,14 @@ const EMPTY_BACKUPS = {
   cards: { cards: [], expenses: [], recurring: [], spending: [] },
   categories: { categories: STARTER_CATEGORIES },
   accounts: { accounts: [], transfers: [] },
-  movements: { movements: [] },
+  movements: { movements: [], repeating: [] },
   budget: budgetToBackup(EMPTY_DOCUMENTS[BUDGET_FILE]),
 }
 
 // Reading these adds first the charges that are due.
 const RECURRING_ROUTES = ['/api/card-expenses', '/api/card-recurring']
+// And these, the movements that repeat.
+const MOVEMENT_RULE_ROUTES = ['/api/movements', '/api/movement-recurring']
 
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'))
 
@@ -215,12 +222,14 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null 
   const settingsFile = dataFile(SETTINGS_FILE)
   const readSettings = () => (fs.existsSync(settingsFile) ? readJson(settingsFile) : {})
   // The ids of the accounts in use: the ones some transfer goes out of or into, the ones the
-  // payment of a card statement was made from and the ones of the movements.
-  const usedAccounts = () =>
+  // payment of a card statement was made from and the ones of the movements, also of the
+  // ones that repeat.
+  const usedAccounts = ({ rules = true } = {}) =>
     new Set([
       ...readJson(dataFile('transfers.json')).flatMap((transfer) => [transfer.fromId, transfer.toId]),
       ...readJson(dataFile('cards.json')).flatMap((card) => (card.payments ?? []).map((payment) => payment.accountId)),
       ...readJson(dataFile('movements.json')).map((movement) => movement.accountId),
+      ...(rules ? readJson(dataFile(MOVEMENT_RULES_FILE)).map((rule) => rule.accountId) : []),
     ])
 
   // Adds the charges the expenses that repeat owe up to today, before they are read: every
@@ -234,10 +243,33 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null 
     if (charges.changed) writeJson(dataFile(RECURRING_FILE), charges.rules)
   }
 
+  // The same for the movements that repeat: every screen that reads the movements sees them.
+  const loadRecurringMovements = () => {
+    const rules = readJson(dataFile(MOVEMENT_RULES_FILE))
+    if (!rules.length) return
+    const movements = readJson(dataFile('movements.json'))
+    const loaded = recurringMovements(rules, movements, localDay())
+    if (loaded.added.length) writeJson(dataFile('movements.json'), [...movements, ...loaded.added])
+    if (loaded.changed) writeJson(dataFile(MOVEMENT_RULES_FILE), loaded.rules)
+  }
+
+  // A movement, or the rule of one that repeats: its category has to exist and be of its
+  // kind (an expense isn't filed under "Sueldo"), and its account has to exist and be in its
+  // currency (pesos unless it says dollars).
+  const fitsCategoryAndAccount = (item) =>
+    (item.categoryId === undefined ||
+      readJson(dataFile('categories.json')).some(
+        (category) => category.id === item.categoryId && category.kind === item.type,
+      )) &&
+    (item.accountId === undefined ||
+      readJson(dataFile('accounts.json')).some(
+        (account) => account.id === item.accountId && account.currency === (item.currency ?? 'ARS'),
+      ))
+
   // Moves what is filed under the categories `ids` to `moveTo`, or leaves it without one
   // (null). The rules of the expenses that repeat follow their category too.
   function moveCategorized(ids, moveTo) {
-    for (const file of [...CATEGORIZED_FILES, RECURRING_FILE].map(dataFile)) {
+    for (const file of [...CATEGORIZED_FILES, RECURRING_FILE, MOVEMENT_RULES_FILE].map(dataFile)) {
       const items = readJson(file)
       if (!items.some((item) => ids.includes(item.categoryId))) continue
       writeJson(
@@ -338,9 +370,15 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null 
       sortable: true,
       // An account with transfers, payments or movements stays: they would be left pointing at nothing.
       findDeleteError: (ids) =>
-        ids.some((id) => usedAccounts().has(id))
+        ids.some((id) => usedAccounts({ rules: false }).has(id))
           ? 'No se puede borrar una cuenta que tiene transferencias, pagos de tarjeta o movimientos: primero quitalos'
           : null,
+      // The movements that repeat on it stop: none of the ones they loaded is left.
+      beforeDelete: (ids) => {
+        const rules = readJson(dataFile(MOVEMENT_RULES_FILE))
+        const kept = rules.filter((rule) => !ids.includes(rule.accountId))
+        if (kept.length !== rules.length) writeJson(dataFile(MOVEMENT_RULES_FILE), kept)
+      },
       editable: { key: 'id', fields: ['name', 'color', 'icon', 'currency', 'balance', 'reserved', 'portfolio', 'dollar'] },
     },
     '/api/transfers': {
@@ -354,21 +392,21 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null 
     },
     '/api/movements': {
       file: dataFile('movements.json'),
-      // The category has to exist and be of its kind: an expense isn't filed under "Sueldo".
-      // The account has to exist and be in the currency of the movement (pesos unless it says dollars).
-      validate: (movement) =>
-        isValidMovement(movement) &&
-        (movement.categoryId === undefined ||
-          readJson(dataFile('categories.json')).some(
-            (category) => category.id === movement.categoryId && category.kind === movement.type,
-          )) &&
-        (movement.accountId === undefined ||
-          readJson(dataFile('accounts.json')).some(
-            (account) => account.id === movement.accountId && account.currency === (movement.currency ?? 'ARS'),
-          )),
+      validate: (movement) => isValidMovement(movement) && fitsCategoryAndAccount(movement),
       uniqueKey: 'id',
       idKey: 'id',
-      editable: { key: 'id', fields: ['date', 'type', 'amount', 'description', 'categoryId', 'accountId', 'currency'] },
+      editable: {
+        key: 'id',
+        fields: ['date', 'type', 'amount', 'description', 'categoryId', 'accountId', 'currency', 'recurringId'],
+      },
+    },
+    // The movements that repeat: each rule loads a plain movement every month (`loadRecurringMovements`).
+    '/api/movement-recurring': {
+      file: dataFile(MOVEMENT_RULES_FILE),
+      validate: (rule) => isValidMovementRule(rule) && fitsCategoryAndAccount(rule),
+      uniqueKey: 'id',
+      idKey: 'id',
+      editable: { key: 'id', fields: ['type', 'description', 'amount', 'currency', 'categoryId', 'accountId', 'day'] },
     },
     '/api/categories': {
       file: dataFile('categories.json'),
@@ -513,6 +551,7 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null 
     const store = stores[route]
     if (!store) return next()
     if (method === 'GET' && RECURRING_ROUTES.includes(route)) chargeRecurring()
+    if (method === 'GET' && MOVEMENT_RULE_ROUTES.includes(route)) loadRecurringMovements()
     if (method === 'GET') return sendJson(res, 200, readJson(store.file))
 
     const write = writerFor(store, method)

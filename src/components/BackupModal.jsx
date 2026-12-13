@@ -26,6 +26,7 @@ export default function BackupModal({
   accounts,
   transfers,
   movements,
+  repeating,
   budget,
   groups,
   onRestore,
@@ -34,7 +35,7 @@ export default function BackupModal({
   const current = groups
     ? { budget, groups }
     : movements
-    ? { movements }
+    ? { movements, repeating: repeating ?? [] }
     : cards
       ? { cards, expenses, recurring: recurring ?? [], spending: spending ?? [] }
       : categories

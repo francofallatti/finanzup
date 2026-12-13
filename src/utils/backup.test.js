@@ -197,10 +197,26 @@ describe('the backup of the expense manager', () => {
   ]
 
   it('rebuilds exactly the movements, in a file of its own', () => {
-    expect(parseBackupCsv(toBackupCsv({ movements }))).toEqual({ movements })
-    expect(parseBackupCsv(toBackupCsv({ movements: [] }))).toEqual({ movements: [] })
+    expect(parseBackupCsv(toBackupCsv({ movements }))).toEqual({ movements, repeating: [] })
+    expect(parseBackupCsv(toBackupCsv({ movements: [] }))).toEqual({ movements: [], repeating: [] })
     expect(backupKind({ movements })).toBe('movements')
     expect(backupFileName(new Date(2026, 10, 5), 'movements')).toBe('expenses-backup-2026-11-05.csv')
+  })
+
+  const repeating = [
+    { id: 'r1', type: 'expense', description: 'Alquiler', amount: 400000, categoryId: 'c1', accountId: 'a1', day: 5, last: '2026-11' },
+    { id: 'r2', type: 'income', description: 'Renta', amount: 80, currency: 'USD', day: 31, last: '2026-10' },
+  ]
+
+  it('rebuilds the movements that repeat with them, and reads a file from before them', () => {
+    const loaded = [...movements, { ...movements[2], id: 'r1-2026-11', recurringId: 'r1' }]
+    expect(parseBackupCsv(toBackupCsv({ movements: loaded, repeating }))).toEqual({ movements: loaded, repeating })
+    const old = toBackupCsv({ movements }).replaceAll(',recurringId,day,last', '').replace(/,,,(\r\n)/g, '$1')
+    expect(old.split('\r\n')[0]).toBe('record,id,date,type,amount,description,categoryId,accountId,currency')
+    expect(parseBackupCsv(old)).toEqual({ movements, repeating: [] })
+    expect(findBackupError({ movements, repeating }, TODAY)).toBeNull()
+    expect(findBackupError({ movements, repeating: [{ ...repeating[0], day: 32 }] }, TODAY)).toMatch(/se repite/)
+    expect(findBackupError({ movements, repeating: [repeating[0], repeating[0]] }, TODAY)).toMatch(/dos veces/)
   })
 
   it('accepts valid movements and rejects the ones that are not', () => {
@@ -215,6 +231,7 @@ describe('the backup of the expense manager', () => {
     const current = { movements: [{ ...movements[0], amount: 1 }, { ...movements[1], id: 'm9' }] }
     expect(summarizeRestore(current, { movements })).toEqual({
       movements: { total: 3, added: 2, changed: 1, removed: 1 },
+      repeating: { total: 0, added: 0, changed: 0, removed: 0 },
     })
   })
 })
@@ -522,7 +539,7 @@ describe('the backup of the whole app', () => {
     cards: { cards: [card], expenses: [expense], recurring: [], spending: [] },
     categories: { categories: [] },
     accounts: { accounts: [], transfers: [] },
-    movements: { movements: [] },
+    movements: { movements: [], repeating: [] },
     budget: budgetToBackup({ income: 1000, groups: [] }),
   }
   const csv = toFullBackupCsv(backups)

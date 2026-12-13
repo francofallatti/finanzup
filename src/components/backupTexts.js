@@ -76,7 +76,10 @@ export const BACKUP_TEXTS = {
   movements: {
     title: 'Backup del gestor de gastos',
     path: '/expenses',
-    lists: [{ key: 'movements', name: ['movimiento', 'movimientos'], label: 'Movimientos', words: MASCULINE }],
+    lists: [
+      { key: 'movements', name: ['movimiento', 'movimientos'], label: 'Movimientos', words: MASCULINE },
+      { key: 'repeating', name: ['movimiento que se repite', 'movimientos que se repiten'], label: 'Movimientos que se repiten', words: MASCULINE, single: true },
+    ],
     lost: 'movements',
     holds: 'los gastos y los ingresos de todos los meses',
     replaces: 'los movimientos',

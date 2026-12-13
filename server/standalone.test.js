@@ -593,6 +593,39 @@ describe('standalone server', () => {
     expect(await get('/api/card-expenses')).toEqual([])
   })
 
+  it('loads the movements that repeat when the movements are read', async () => {
+    const bank = { id: 'a-rec', name: 'Banco', color: '#60a5fa', currency: 'ARS', balance: 0 }
+    await send('/api/accounts', 'POST', bank)
+    const now = new Date()
+    const monthOf = (back) => {
+      const date = new Date(now.getFullYear(), now.getMonth() - back, 1)
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+    }
+    const income = STARTER_CATEGORIES.find((category) => category.kind === 'income')
+    const rule = { id: 'mr1', type: 'expense', description: 'Alquiler', amount: 400000, accountId: bank.id, day: 1, last: monthOf(2) }
+    // Its account has to exist and be in its currency, and its category of its kind.
+    expect((await send('/api/movement-recurring', 'POST', { ...rule, accountId: 'gone' })).status).toBe(400)
+    expect((await send('/api/movement-recurring', 'POST', { ...rule, currency: 'USD' })).status).toBe(400)
+    expect((await send('/api/movement-recurring', 'POST', { ...rule, categoryId: income.id })).status).toBe(400)
+    expect((await send('/api/movement-recurring', 'POST', rule)).status).toBe(201)
+
+    const loaded = await get('/api/movements')
+    expect(loaded.map((movement) => movement.id)).toEqual([`mr1-${monthOf(1)}`, `mr1-${monthOf(0)}`])
+    expect(loaded[1]).toEqual({ id: `mr1-${monthOf(0)}`, date: `${monthOf(0)}-01`, type: 'expense', amount: 400000, description: 'Alquiler', accountId: bank.id, recurringId: 'mr1' })
+    expect(await get('/api/movement-recurring')).toEqual([{ ...rule, last: monthOf(0) }])
+    // One deleted does not come back, and a new amount is for what comes.
+    await send('/api/movements', 'DELETE', { ids: [loaded[0].id] })
+    expect((await send('/api/movement-recurring', 'PATCH', { id: 'mr1', changes: { amount: 450000 } })).status).toBe(200)
+    expect(await get('/api/movements')).toEqual([loaded[1]])
+
+    // The rule keeps the currency of its account, and goes with the account once it has no movements.
+    expect((await send('/api/accounts', 'PATCH', { id: bank.id, changes: { currency: 'USD' } })).status).toBe(400)
+    expect((await send('/api/accounts', 'DELETE', { ids: [bank.id] })).status).toBe(409)
+    await send('/api/movements', 'DELETE', { ids: [loaded[1].id] })
+    expect((await send('/api/accounts', 'DELETE', { ids: [bank.id] })).status).toBe(200)
+    expect(await get('/api/movement-recurring')).toEqual([])
+  })
+
   it('starts over the screens it is told, keeping what they had', async () => {
     const card = { id: 'c1', name: 'Visa', limit: 1000, color: '#60a5fa' }
     await send('/api/cards', 'POST', card)

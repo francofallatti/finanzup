@@ -271,7 +271,23 @@ export const isValidMovement = (movement, today = localDay()) =>
   isText(movement.description) &&
   isOptional(movement.categoryId, isText) &&
   isOptional(movement.accountId, isText) &&
-  isOptional(movement.currency, (currency) => currency === 'USD')
+  isOptional(movement.currency, (currency) => currency === 'USD') &&
+  // The rule that loaded it, if it is one that repeats (movement-recurring.json).
+  isOptional(movement.recurringId, isText)
+
+// A movement that repeats every month (movement-recurring.json): what is loaded on `day`, and
+// `last`, the month of the last one loaded.
+export const isValidMovementRule = (rule) =>
+  isText(rule.id) &&
+  MOVEMENT_TYPES.includes(rule.type) &&
+  isText(rule.description) &&
+  isPositive(rule.amount) &&
+  isOptional(rule.currency, (currency) => currency === 'USD') &&
+  isOptional(rule.categoryId, isText) &&
+  isOptional(rule.accountId, isText) &&
+  isDayOfMonth(rule.day) &&
+  typeof rule.last === 'string' &&
+  /^\d{4}-(0[1-9]|1[0-2])$/.test(rule.last)
 
 // An account (accounts.json): where money is, in its `currency`. `balance` is what was loaded
 // by hand, without its transfers: what it has is that plus what they moved, so it can be

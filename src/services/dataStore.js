@@ -78,13 +78,21 @@ export async function loadAccountData() {
   return { accounts, transfers, cards, cardExpenses, movements, assets, transactions, settings }
 }
 
-// What the expense manager starts with: its movements, the categories and the accounts they
+// What the expense manager starts with: its movements and the rules of the ones that repeat
+// (`repeating`), the categories and the accounts they
 // name, and the cards with their expenses, for the payments of statements that go to it.
 export async function loadMovementData() {
-  const [movements, categories, accounts, cards, cardExpenses] = await Promise.all(
-    ['/api/movements', '/api/categories', '/api/accounts', '/api/cards', '/api/card-expenses'].map(read),
+  const [movements, repeating, categories, accounts, cards, cardExpenses] = await Promise.all(
+    ['/api/movements', '/api/movement-recurring', '/api/categories', '/api/accounts', '/api/cards', '/api/card-expenses'].map(read),
   )
-  return { movements, categories, accounts, cards, cardExpenses }
+  return { movements, repeating, categories, accounts, cards, cardExpenses }
+}
+
+// The movements and the rules of the ones that repeat, read again: the server loads the ones
+// that are due as it reads them.
+export async function loadMovements() {
+  const [movements, repeating] = await Promise.all(['/api/movements', '/api/movement-recurring'].map(read))
+  return { movements, repeating }
 }
 
 // Replaces the target allocation of the portfolio: `[{ kind, key, percent }]`, or `[]` for none.
@@ -148,7 +156,7 @@ export async function loadCategoryData() {
 // What the settings screen starts with: everything that goes in a backup, by its kind, and
 // the settings (the Finnhub key).
 export async function loadSettingsData() {
-  const [assets, transactions, targets, cards, expenses, recurring, spending, categories, accounts, transfers, movements, budget, settings, ping] = await Promise.all(
+  const [assets, transactions, targets, cards, expenses, recurring, spending, categories, accounts, transfers, movements, repeating, budget, settings, ping] = await Promise.all(
     [
       '/api/assets',
       '/api/transactions',
@@ -161,6 +169,7 @@ export async function loadSettingsData() {
       '/api/accounts',
       '/api/transfers',
       '/api/movements',
+      '/api/movement-recurring',
       '/api/budget',
       '/api/settings',
       '/api/ping',
@@ -173,7 +182,7 @@ export async function loadSettingsData() {
     cards: { cards, expenses, recurring, spending },
     categories: { categories },
     accounts: { accounts, transfers },
-    movements: { movements },
+    movements: { movements, repeating },
     budget: budgetToBackup(budget),
     settings,
   }
