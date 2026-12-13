@@ -36,10 +36,10 @@ export async function loadData() {
 
 // What the credit cards page starts with: its own two documents and the categories.
 export async function loadCardData() {
-  const [cards, expenses, recurring, categories, accounts] = await Promise.all(
-    ['/api/cards', '/api/card-expenses', '/api/card-recurring', '/api/categories', '/api/accounts'].map(read),
+  const [cards, expenses, recurring, spending, categories, accounts] = await Promise.all(
+    ['/api/cards', '/api/card-expenses', '/api/card-recurring', '/api/card-spending', '/api/categories', '/api/accounts'].map(read),
   )
-  return { cards, expenses, recurring, categories, accounts }
+  return { cards, expenses, recurring, spending, categories, accounts }
 }
 
 // The expenses of the cards and the rules of the ones that repeat, read again: the server
@@ -89,6 +89,9 @@ export async function loadMovementData() {
 
 // Replaces the target allocation of the portfolio: `[{ kind, key, percent }]`, or `[]` for none.
 export const saveTargets = (targets) => request('/api/targets', 'PUT', targets)
+
+// Replaces the monthly spending limit of the cards: `[{ monthly }]`, or `[]` for none.
+export const saveSpending = (spending) => request('/api/card-spending', 'PUT', spending)
 
 // Replaces the whole budget: `{ income, groups }`.
 export const saveBudget = (budget) => request('/api/budget', 'PUT', budget)
@@ -145,7 +148,7 @@ export async function loadCategoryData() {
 // What the settings screen starts with: everything that goes in a backup, by its kind, and
 // the settings (the Finnhub key).
 export async function loadSettingsData() {
-  const [assets, transactions, targets, cards, expenses, recurring, categories, accounts, transfers, movements, budget, settings, ping] = await Promise.all(
+  const [assets, transactions, targets, cards, expenses, recurring, spending, categories, accounts, transfers, movements, budget, settings, ping] = await Promise.all(
     [
       '/api/assets',
       '/api/transactions',
@@ -153,6 +156,7 @@ export async function loadSettingsData() {
       '/api/cards',
       '/api/card-expenses',
       '/api/card-recurring',
+      '/api/card-spending',
       '/api/categories',
       '/api/accounts',
       '/api/transfers',
@@ -166,7 +170,7 @@ export async function loadSettingsData() {
     // The release this copy of the app is; null in the dev server.
     version: ping.version ?? null,
     portfolio: { assets, transactions, targets },
-    cards: { cards, expenses, recurring },
+    cards: { cards, expenses, recurring, spending },
     categories: { categories },
     accounts: { accounts, transfers },
     movements: { movements },

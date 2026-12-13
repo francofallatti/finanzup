@@ -13,7 +13,6 @@ Lo que es de toda la app está en `ROADMAP.md`.
 ### 2. Lo que quedó afuera de la imagen de referencia
 
 - [ ] **Ingresos y gastos totales del mes**, con la variación contra el mes anterior. Los ingresos ya se cargan en el gestor de gastos (`roadmap-expenses.md`): falta traerlos acá, o mostrar esto allá.
-- [ ] **Límite de gasto mensual** (un presupuesto propio, distinto del límite de la tarjeta), con su anillo de avance.
 - [ ] **Análisis de gastos por categoría** (supermercado, servicios, otros). Cada gasto ya puede tener su categoría; falta el gráfico.
 - [ ] **Descargar un reporte** del gráfico de gastos.
 
@@ -55,6 +54,10 @@ Lo que es de toda la app está en `ROADMAP.md`.
 - [x] **Un enlace entre las dos pantallas.** El menú lateral, igual en las dos, lleva de una a otra.
 - [x] **Datos aparte**: `cards.json` y `card-expenses.json`, sin tocar los del portfolio.
 - [x] **La pantalla en el `README.md`**: qué hace y su backup.
+
+### 2. Lo que quedó afuera de la imagen de referencia
+
+- [x] **Límite de gasto mensual**, con su anillo de avance: un tope propio para lo que se compra con las tarjetas en el mes, aparte del límite del banco. Es uno solo para todas las tarjetas, en pesos; cuenta cada compra entera el mes en que se hace, aunque sea en cuotas. El anillo se pone rojo al pasarse y dice cuánto queda o por cuánto se pasó. Va en el backup de las tarjetas.
 
 ### 3. Uso diario
 

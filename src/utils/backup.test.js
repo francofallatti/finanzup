@@ -78,12 +78,12 @@ const recurring = [
   { id: 'r1', cardId: 'c2', description: 'Nube, "plan familiar"', amount: 4.5, currency: 'USD', categoryId: 'cat-servicios', day: 31, last: '2026-10' },
   { id: 'r2', cardId: 'c1', description: 'Internet', amount: 25000, day: 5, last: '2026-09' },
 ]
-const cardData = { cards, expenses: [...expenses, { ...expenses[1], id: 'r1-2026-10', installments: 1, recurringId: 'r1' }], recurring }
+const cardData = { cards, expenses: [...expenses, { ...expenses[1], id: 'r1-2026-10', installments: 1, recurringId: 'r1' }], recurring, spending: [{ monthly: 400000 }] }
 
 describe('the backup of the cards', () => {
   it('rebuilds exactly the cards and their expenses', () => {
     expect(parseBackupCsv(toBackupCsv(cardData))).toEqual(cardData)
-    expect(parseBackupCsv(toBackupCsv({ cards: [], expenses: [] }))).toEqual({ cards: [], expenses: [], recurring: [] })
+    expect(parseBackupCsv(toBackupCsv({ cards: [], expenses: [] }))).toEqual({ cards: [], expenses: [], recurring: [], spending: [] })
   })
 
   it('is a file apart from the portfolio one: neither carries the other', () => {
@@ -114,6 +114,8 @@ describe('the backup of the cards', () => {
     expect(findBackupError({ ...cardData, cards: [cards[0]] }, TODAY)).toMatch(/tarjeta que no está/)
     expect(findBackupError({ ...cardData, recurring: [{ ...recurring[0], day: 32 }] }, TODAY)).toMatch(/se repite/)
     expect(findBackupError({ ...cardData, recurring: [{ ...recurring[0], cardId: 'gone' }] }, TODAY)).toMatch(/se repite/)
+    expect(findBackupError({ ...cardData, spending: [{ monthly: 0 }] }, TODAY)).toMatch(/límite de gasto/)
+    expect(findBackupError({ ...cardData, spending: [{ monthly: 1 }, { monthly: 2 }] }, TODAY)).toMatch(/límite de gasto/)
   })
 
   it('compares the cards and the expenses with the ones there are', () => {
@@ -122,6 +124,7 @@ describe('the backup of the cards', () => {
       cards: { total: 2, added: 1, changed: 0, removed: 0 },
       expenses: { total: 3, added: 3, changed: 0, removed: 0 },
       recurring: { total: 2, added: 2, changed: 0, removed: 0 },
+      spending: { total: 1, added: 1, changed: 0, removed: 0 },
     })
   })
 })
@@ -230,6 +233,7 @@ describe('a backup of the cards exported by an older version', () => {
       cards: [{ id: 'c1', name: 'Visa', limit: 1000000, color: '#f87171', last4: '1234', closingDay: 25, dueDay: 5 }],
       expenses: [{ id: 'e1', cardId: 'c1', date: '2026-10-10', description: 'Súper', amount: 30000.5, installments: 3 }],
       recurring: [],
+      spending: [],
     })
     expect(findBackupError(backup, '2026-11-12')).toBeNull()
 
@@ -515,7 +519,7 @@ describe('the backup of the whole app', () => {
   const expense = { id: 'e1', cardId: 'c1', date: '2026-01-06', description: 'backup,end', amount: 300, installments: 3 }
   const backups = {
     portfolio: { assets: [{ symbol: 'USDT', name: 'Tether', type: 'crypto', color: '#26a17b', price: 1 }], transactions: [], targets: [] },
-    cards: { cards: [card], expenses: [expense], recurring: [] },
+    cards: { cards: [card], expenses: [expense], recurring: [], spending: [] },
     categories: { categories: [] },
     accounts: { accounts: [], transfers: [] },
     movements: { movements: [] },

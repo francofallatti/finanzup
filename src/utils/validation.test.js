@@ -7,6 +7,7 @@ import {
   isValidBudget,
   isValidRecurring,
   isValidTargets,
+  isValidSpending,
   isValidCategory,
   isValidMovement,
   isValidSettings,
@@ -409,6 +410,21 @@ describe('isValidTargets', () => {
     expect(isValidTargets([byType[0], { ...byType[1], percent: '40' }])).toBe(false)
     expect(isValidTargets([{ ...byType[0], percent: 100, note: 'x' }])).toBe(false)
     expect(isValidTargets({ kind: 'type' })).toBe(false)
+  })
+})
+
+describe('isValidSpending', () => {
+  it('accepts no limit or one, in pesos', () => {
+    expect(isValidSpending([])).toBe(true)
+    expect(isValidSpending([{ monthly: 400000 }])).toBe(true)
+  })
+
+  it('rejects more than one, an amount that is not above 0 and a field it does not know', () => {
+    expect(isValidSpending([{ monthly: 1 }, { monthly: 2 }])).toBe(false)
+    expect(isValidSpending([{ monthly: 0 }])).toBe(false)
+    expect(isValidSpending([{ monthly: '400000' }])).toBe(false)
+    expect(isValidSpending([{ monthly: 400000, cardId: 'c1' }])).toBe(false)
+    expect(isValidSpending({ monthly: 400000 })).toBe(false)
   })
 })
 

@@ -501,6 +501,25 @@ describe('standalone server', () => {
     expect(fs.existsSync(path.join(root, 'backups', kept.at(-1), 'budget.json'))).toBe(true)
   })
 
+  it('keeps the monthly spending limit of the cards, and their backup brings it back', async () => {
+    expect(await get('/api/card-spending')).toEqual([])
+    expect((await send('/api/card-spending', 'PUT', [{ monthly: 0 }])).status).toBe(400)
+    expect((await send('/api/card-spending', 'PUT', [{ monthly: 400000 }])).status).toBe(200)
+    expect(await get('/api/card-spending')).toEqual([{ monthly: 400000 }])
+
+    // A backup without the limit leaves it as it is; one with it replaces it.
+    const cards = { cards: [], expenses: [] }
+    expect((await send('/api/backup', 'PUT', cards)).status).toBe(200)
+    expect(await get('/api/card-spending')).toEqual([{ monthly: 400000 }])
+    expect((await send('/api/backup', 'PUT', { ...cards, spending: [{ monthly: -1 }] })).status).toBe(400)
+    expect((await send('/api/backup', 'PUT', { ...cards, spending: [{ monthly: 250000 }] })).status).toBe(200)
+    expect(await get('/api/card-spending')).toEqual([{ monthly: 250000 }])
+
+    // Starting the cards over takes it away.
+    expect((await send('/api/reset', 'POST', { kinds: ['cards'] })).status).toBe(200)
+    expect(await get('/api/card-spending')).toEqual([])
+  })
+
   it('keeps the target allocation whole, and a backup of the portfolio brings it back', async () => {
     const targets = [
       { kind: 'type', key: 'stock', percent: 60 },

@@ -421,6 +421,33 @@ const addDays = (day, count) => {
   return date.toISOString().slice(0, 10)
 }
 
+// What was bought in `month` ('YYYY-MM') with every card: each purchase made that month, at
+// its full amount whatever its installments, since it is what the month's spending limit is
+// measured against. In pesos: with `dollars` (see statementRate) the expenses in dollars
+// count at the rate of their statements; without a rate they count as 0.
+export function monthPurchases(expenses, month, today, cards = [], dollars = null) {
+  const cardOf = byId(cards)
+  return sum(
+    expenses
+      .filter((expense) => monthOf(expense.date) === month)
+      .flatMap((expense) => {
+        const card = cardOf.get(expense.cardId)
+        return installmentPlan(expense, card, ratesOf(card, today, dollars)).map((installment) => installment.amount)
+      }),
+  )
+}
+
+// Where the month's spending stands against the limit the user set for it (`limit`, in
+// pesos): `share` is how full it is (0 to 100), `left` what is still free (negative once it
+// is over) and `over` whether it went past it.
+export const spendingProgress = (spent, limit) => ({
+  spent,
+  limit,
+  share: usedShare(spent, limit),
+  left: sum([limit, -spent]),
+  over: spent > limit,
+})
+
 export const SPENDING_VIEWS = [
   { key: 'day', label: 'Día' },
   { key: 'month', label: 'Mes' },

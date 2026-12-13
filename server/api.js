@@ -27,6 +27,7 @@ import {
   isValidRecurring,
   isValidSettings,
   isValidTargets,
+  isValidSpending,
   isValidTransaction,
   isValidTransfer,
 } from '../src/utils/validation.js'
@@ -42,6 +43,7 @@ const SETTINGS_FILE = 'settings.json'
 const BUDGET_FILE = 'budget.json'
 const TARGETS_FILE = 'targets.json'
 const RECURRING_FILE = 'card-recurring.json'
+const SPENDING_FILE = 'card-spending.json'
 // What each document holds before anything is saved.
 // The documents whose items are filed under a category (`categoryId`).
 const CATEGORIZED_FILES = ['card-expenses.json', 'movements.json']
@@ -55,6 +57,8 @@ const EMPTY_DOCUMENTS = {
   'card-expenses.json': [],
   // The expenses of the cards that repeat every month.
   [RECURRING_FILE]: [],
+  // The monthly spending limit of the cards: none until one is set.
+  [SPENDING_FILE]: [],
   // The categories of the whole app (/categories).
   'categories.json': STARTER_CATEGORIES,
   // The expense manager (/expenses): what came in and what went out.
@@ -69,7 +73,7 @@ const EMPTY_DOCUMENTS = {
 // Each kind of backup as a new app has it: what starting over leaves.
 const EMPTY_BACKUPS = {
   portfolio: { assets: STARTER_ASSETS, transactions: [], targets: [] },
-  cards: { cards: [], expenses: [], recurring: [] },
+  cards: { cards: [], expenses: [], recurring: [], spending: [] },
   categories: { categories: STARTER_CATEGORIES },
   accounts: { accounts: [], transfers: [] },
   movements: { movements: [] },
@@ -435,6 +439,16 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null 
       if (!isValidTargets(targets)) return sendJson(res, 400, { error: 'Datos inválidos' })
       writeJson(dataFile(TARGETS_FILE), targets)
       return sendJson(res, 200, targets)
+    }
+
+    // The monthly spending limit of the cards, read and replaced whole too.
+    if (route === '/api/card-spending') {
+      if (method === 'GET') return sendJson(res, 200, readJson(dataFile(SPENDING_FILE)))
+      if (method !== 'PUT') return next()
+      const spending = await readBody(req)
+      if (!isValidSpending(spending)) return sendJson(res, 400, { error: 'Datos inválidos' })
+      writeJson(dataFile(SPENDING_FILE), spending)
+      return sendJson(res, 200, spending)
     }
 
     // The budget is one document, read and replaced whole: the income and its parts.

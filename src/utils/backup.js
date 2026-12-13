@@ -17,6 +17,7 @@ import {
   isValidMovement,
   isValidRecurring,
   isValidTargets,
+  isValidSpending,
   isValidTransaction,
   isValidTransfer,
   localDay,
@@ -49,6 +50,8 @@ const CARD_FIELDS = ['id', 'name', 'limit', 'color', 'last4', 'closingDay', 'due
 const EXPENSE_FIELDS = ['id', 'cardId', 'date', 'description', 'amount', 'installments', 'currency', 'categoryId', 'recurringId']
 // The expenses that repeat go with the cards.
 const RECURRING_FIELDS = ['id', 'cardId', 'description', 'amount', 'currency', 'categoryId', 'day', 'last']
+// The monthly spending limit goes with the cards too: one item at most.
+const SPENDING_FIELDS = ['monthly']
 const CATEGORY_FIELDS = ['id', 'name', 'color', 'icon', 'kind', 'parentId', 'keywords', 'archived']
 const ACCOUNT_FIELDS = ['id', 'name', 'color', 'currency', 'balance', 'reserved', 'icon', 'portfolio', 'dollar']
 const TRANSFER_FIELDS = ['id', 'date', 'fromId', 'toId', 'amount', 'received']
@@ -77,11 +80,13 @@ const KINDS = {
       card: { key: 'cards', id: 'id', fields: CARD_FIELDS },
       expense: { key: 'expenses', id: 'id', fields: EXPENSE_FIELDS },
       recurring: { key: 'recurring', id: 'id', fields: RECURRING_FIELDS },
+      // It has no id: there is only one, as with the income of the budget.
+      spending: { key: 'spending', id: 'id', fields: SPENDING_FIELDS },
     },
-    columns: ['record', ...new Set([...EXPENSE_FIELDS, ...CARD_FIELDS, ...RECURRING_FIELDS])],
+    columns: ['record', ...new Set([...EXPENSE_FIELDS, ...CARD_FIELDS, ...RECURRING_FIELDS, ...SPENDING_FIELDS])],
     // A file from before the payments of the statements, the dollar of the card or the
     // categories: every release since the first one with cards can still be restored.
-    optional: ['payments', 'dollar', 'categoryId', 'recurringId', 'day', 'last'],
+    optional: ['payments', 'dollar', 'categoryId', 'recurringId', 'day', 'last', 'monthly'],
     file: 'cards-backup',
   },
   categories: {
@@ -150,6 +155,7 @@ const NUMERIC = new Set([
   'received',
   'percent',
   'income',
+  'monthly',
 ])
 // Fields that are either `true` or missing: they go as `true` in their cell.
 const FLAGS = new Set(['reserved', 'archived'])
@@ -364,7 +370,7 @@ export const parseAnyBackupCsv = (text) => (isFullBackupCsv(text) ? parseFullBac
 
 const firstRepeated = (values) => values.find((value, index) => values.indexOf(value) !== index)
 
-function findCardsError({ cards, expenses, recurring = [] }, today) {
+function findCardsError({ cards, expenses, recurring = [], spending = [] }, today) {
   if (!Array.isArray(cards) || !Array.isArray(expenses)) return 'el backup no tiene las tarjetas con sus gastos'
   const badCard = cards.find((card) => !isValidCard(card))
   if (badCard) return `la tarjeta ${badCard.name ?? '(sin nombre)'} tiene datos inválidos`
@@ -377,6 +383,7 @@ function findCardsError({ cards, expenses, recurring = [] }, today) {
   if (lost) return `el gasto ${lost.description} es de una tarjeta que no está en el backup`
   if (!Array.isArray(recurring) || !recurring.every(isValidRecurring)) return 'hay un gasto que se repite con datos inválidos'
   if (firstRepeated(recurring.map((rule) => rule.id))) return 'hay un gasto que se repite cargado dos veces'
+  if (!isValidSpending(spending)) return 'el límite de gasto mensual tiene datos inválidos'
   const adrift = recurring.find((rule) => !cardIds.has(rule.cardId))
   return adrift ? `el gasto que se repite ${adrift.description} es de una tarjeta que no está en el backup` : null
 }

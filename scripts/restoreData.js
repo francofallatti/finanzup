@@ -19,6 +19,7 @@ const FILES = {
   cards: 'cards.json',
   expenses: 'card-expenses.json',
   recurring: 'card-recurring.json',
+  spending: 'card-spending.json',
   categories: 'categories.json',
   accounts: 'accounts.json',
   transfers: 'transfers.json',

@@ -115,6 +115,16 @@ export const isValidTargets = (targets) =>
   (targets.length === 0 || Math.abs(targets.reduce((sum, target) => sum + target.percent, 0) - 100) < 0.01)
 
 // The Finnhub key as text; empty means there is none. Nothing else is kept in the settings.
+// The monthly spending limit of the cards (card-spending.json): none (an empty list) or one,
+// `{ monthly }`, in pesos. It is the user's own budget, apart from the limit of each card.
+export const isValidSpending = (spending) =>
+  Array.isArray(spending) &&
+  spending.length <= 1 &&
+  spending.every(
+    (limit) =>
+      limit !== null && typeof limit === 'object' && Object.keys(limit).join() === 'monthly' && isPositive(limit.monthly),
+  )
+
 export const isValidSettings = (settings) =>
   settings !== null &&
   typeof settings === 'object' &&

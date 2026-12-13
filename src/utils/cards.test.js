@@ -18,7 +18,9 @@ import {
   recurringCharges,
   recurringDate,
   recurringRule,
+  spendingProgress,
   spendingSeries,
+  monthPurchases,
   statementBalance,
   statementHistory,
   statementMonth,
@@ -701,6 +703,31 @@ describe('spendingSeries', () => {
     expect(series.at(-1)).toEqual({ key: '2026-11-27', amount: 0, upcoming: false })
     expect(series.find((point) => point.key === '2026-11-20').amount).toBe(75)
     expect(series.reduce((total, point) => total + point.amount, 0)).toBe(75)
+  })
+})
+
+describe('monthPurchases and spendingProgress', () => {
+  const expenses = [
+    expense({ id: 'a', date: '2026-10-31', amount: 900 }),
+    expense({ id: 'b', date: '2026-11-01', amount: 600, installments: 3 }),
+    expense({ id: 'c', date: '2026-11-20', amount: 50.1 }),
+    expense({ id: 'd', date: '2026-11-21', amount: 10, currency: 'USD' }),
+  ]
+
+  it('adds up what was bought in the month, each purchase whole', () => {
+    expect(monthPurchases(expenses, '2026-11', '2026-11-27', CARDS, { card: 1500 })).toBe(15650.1)
+    expect(monthPurchases(expenses, '2026-10', '2026-11-27', CARDS, { card: 1500 })).toBe(900)
+    expect(monthPurchases(expenses, '2026-12', '2026-11-27', CARDS, { card: 1500 })).toBe(0)
+  })
+
+  it('counts the dollars as 0 without a rate', () => {
+    expect(monthPurchases(expenses, '2026-11', '2026-11-27', CARDS)).toBe(650.1)
+  })
+
+  it('says how full the limit is and what is left of it', () => {
+    expect(spendingProgress(250, 1000)).toEqual({ spent: 250, limit: 1000, share: 25, left: 750, over: false })
+    expect(spendingProgress(1000, 1000)).toMatchObject({ share: 100, left: 0, over: false })
+    expect(spendingProgress(1200.5, 1000)).toMatchObject({ share: 100, left: -200.5, over: true })
   })
 })
 

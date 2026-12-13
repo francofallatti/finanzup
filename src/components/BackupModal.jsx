@@ -21,6 +21,7 @@ export default function BackupModal({
   cards,
   expenses,
   recurring,
+  spending,
   categories,
   accounts,
   transfers,
@@ -35,7 +36,7 @@ export default function BackupModal({
     : movements
     ? { movements }
     : cards
-      ? { cards, expenses, recurring: recurring ?? [] }
+      ? { cards, expenses, recurring: recurring ?? [], spending: spending ?? [] }
       : categories
         ? { categories }
         : accounts

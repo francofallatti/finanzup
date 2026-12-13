@@ -9,11 +9,31 @@ import RecurringDeleteModal from './components/cards/RecurringDeleteModal.jsx'
 import PaymentModal from './components/cards/PaymentModal.jsx'
 import StatementsModal from './components/cards/StatementsModal.jsx'
 import SpendingChart from './components/cards/SpendingChart.jsx'
-import { deleteItems, learnKeyword, loadCardExpenses, restoreBackup, saveItem, updateItem } from './services/dataStore.js'
+import SpendingLimit from './components/cards/SpendingLimit.jsx'
+import SpendingLimitModal from './components/cards/SpendingLimitModal.jsx'
+import {
+  deleteItems,
+  learnKeyword,
+  loadCardExpenses,
+  restoreBackup,
+  saveItem,
+  saveSpending,
+  updateItem,
+} from './services/dataStore.js'
 import { readPreference, savePreference } from './services/preferences.js'
 import { useCardDollars } from './hooks/useCardDollars.js'
-import { DOLLAR_NAMES, cardUsage, isLastCharge, recurringRule, statementSummary, totalUsage } from './utils/cards.js'
-import { formatARS, formatPesosAndDollars } from './utils/format.js'
+import {
+  DOLLAR_NAMES,
+  cardUsage,
+  isLastCharge,
+  monthOf,
+  monthPurchases,
+  recurringRule,
+  spendingProgress,
+  statementSummary,
+  totalUsage,
+} from './utils/cards.js'
+import { formatARS, formatMonth, formatPesosAndDollars } from './utils/format.js'
 import { localDay } from './utils/validation.js'
 
 // Where the card the screen is narrowed to is remembered.
@@ -49,6 +69,9 @@ export default function CreditCardsApp({ initial }) {
   // list of past statements is open: it hides while a payment is.
   const [paymentModal, setPaymentModal] = useState(null)
   const [historyOpen, setHistoryOpen] = useState(false)
+  // The monthly spending limit, the user's own: `[{ monthly }]`, or `[]` without one.
+  const [spending, setSpending] = useState(initial.spending)
+  const [limitOpen, setLimitOpen] = useState(false)
 
   // Pesos and dollars are owed apart, but the limit is one: against it, and in the chart, the
   // dollars count in pesos. Each card says at which dollar (the card one or the official
@@ -63,6 +86,14 @@ export default function CreditCardsApp({ initial }) {
   const today = localDay()
   const usage = useMemo(() => cardUsage(cards, expenses, today, dollars), [cards, expenses, today, dollars])
   const total = useMemo(() => totalUsage(cards, expenses, today, dollars), [cards, expenses, today, dollars])
+  // Against the spending limit goes what was bought this month with every card, whichever
+  // one the screen is narrowed to.
+  const monthlyLimit = spending[0]?.monthly ?? null
+  const progress = useMemo(
+    () =>
+      monthlyLimit && spendingProgress(monthPurchases(expenses, monthOf(today), today, cards, dollars), monthlyLimit),
+    [monthlyLimit, expenses, today, cards, dollars],
+  )
   const selectedCard = cards.find((card) => card.id === cardFilter) ?? null
   const ofSelected = useCallback(
     (list) => (selectedCard ? list.filter((expense) => expense.cardId === selectedCard.id) : list),
@@ -77,6 +108,15 @@ export default function CreditCardsApp({ initial }) {
   const closeBackup = useCallback(() => setBackupOpen(false), [])
   const closePaymentModal = useCallback(() => setPaymentModal(null), [])
   const closeHistory = useCallback(() => setHistoryOpen(false), [])
+  const closeLimit = useCallback(() => setLimitOpen(false), [])
+
+  // Sets the monthly spending limit, or removes it (null).
+  const saveLimit = async (monthly) => {
+    const next = monthly ? [{ monthly }] : []
+    await saveSpending(next)
+    setSpending(next)
+    setLimitOpen(false)
+  }
 
   const saveCard = async (card) => {
     if (cardModal.card) {
@@ -201,6 +241,7 @@ export default function CreditCardsApp({ initial }) {
     setCards(backup.cards)
     setExpenses(backup.expenses)
     setRecurring(backup.recurring ?? [])
+    setSpending(backup.spending ?? spending)
     setCardFilter('all')
   }
 
@@ -275,6 +316,12 @@ export default function CreditCardsApp({ initial }) {
         </div>
       </header>
 
+      <SpendingLimit
+        progress={progress}
+        month={formatMonth(new Date(`${monthOf(today)}-15T12:00`))}
+        onEdit={() => setLimitOpen(true)}
+      />
+
       <section className="charts charts--cards">
         <CardsPanel
           cards={usage}
@@ -347,8 +394,17 @@ export default function CreditCardsApp({ initial }) {
       )}
 
       {backupOpen && (
-        <BackupModal cards={cards} expenses={expenses} recurring={recurring} onRestore={restore} onClose={closeBackup} />
+        <BackupModal
+          cards={cards}
+          expenses={expenses}
+          recurring={recurring}
+          spending={spending}
+          onRestore={restore}
+          onClose={closeBackup}
+        />
       )}
+
+      {limitOpen && <SpendingLimitModal current={monthlyLimit} onSave={saveLimit} onClose={closeLimit} />}
 
       {deletingCharge && (
         <RecurringDeleteModal

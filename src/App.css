@@ -2933,3 +2933,65 @@ h3 .categories__spent {
   color: var(--text);
   font-size: 14px;
 }
+
+/* The monthly spending limit of the cards screen (SpendingLimit): a ring and its numbers. */
+.spending-limit {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.spending-limit__ring {
+  position: relative;
+  flex-shrink: 0;
+  width: 72px;
+  height: 72px;
+}
+
+.spending-limit__ring svg {
+  display: block;
+  transform: rotate(-90deg);
+}
+
+.spending-limit__ring circle {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 8;
+}
+
+.spending-limit__ring circle + circle {
+  stroke: var(--accent);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.3s;
+}
+
+.spending-limit.is-over .spending-limit__ring circle + circle {
+  stroke: var(--down);
+}
+
+.spending-limit__ring span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.spending-limit__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 200px;
+}
+
+.spending-limit__text strong {
+  font-size: 20px;
+}
+
+.spending-limit__text strong .muted {
+  font-size: 14px;
+  font-weight: 400;
+}
