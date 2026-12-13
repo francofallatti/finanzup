@@ -13,7 +13,7 @@ const currentBalanceOrZero = (...args) => currentBalance(...args) ?? 0
 // `transfers` the ones saved and `entries` what else went through them, to know what the account
 // it leaves has (`linked`: what the ones tied to the portfolio are worth). Between accounts in
 // different currencies it also asks what arrived (pesos that bought dollars); `rate` (pesos
-// per dollar, or null) only suggests it. `onSubmit` gets the whole transfer and throws with
+// per dollar, or null) only suggests it, and `rateName` says which dollar it is. `onSubmit` gets the whole transfer and throws with
 // the reason when it can't be saved. A new one starts leaving `fromId`, or the first account.
 export default function TransferModal({
   editing = null,
@@ -23,6 +23,7 @@ export default function TransferModal({
   entries,
   linked,
   rate,
+  rateName = 'oficial',
   onSubmit,
   onClose,
 }) {
@@ -163,7 +164,7 @@ export default function TransferModal({
           <p className="modal__hint">
             {from.name} tiene {money(available, from.currency)}.
             {paidRate !== null && ` Queda a ${formatARS(paidRate)} por dólar.`}
-            {paidRate === null && suggested !== null && ` Al dólar oficial serían ${money(suggested, to.currency)}.`}
+            {paidRate === null && suggested !== null && ` Al dólar ${rateName} serían ${money(suggested, to.currency)}.`}
           </p>
           {(from.portfolio || to.portfolio) && (
             <p className="modal__hint">

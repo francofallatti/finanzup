@@ -9,7 +9,22 @@ import {
   moveAccount,
   sortTransfers,
   transfersNet,
+  dollarName,
+  totalDollar,
 } from './accounts.js'
+
+describe('the dollar of the total', () => {
+  it('is the one saved, or the official one when it is not one of them', () => {
+    expect(totalDollar('blue')).toBe('blue')
+    expect(totalDollar('ccl')).toBe('ccl')
+    expect(totalDollar('card')).toBe('official')
+    expect(totalDollar(undefined)).toBe('official')
+  })
+
+  it('is named the way a sentence writes it', () => {
+    expect(['official', 'blue', 'ccl', 'mep'].map(dollarName)).toEqual(['oficial', 'blue', 'CCL', 'MEP'])
+  })
+})
 
 const bank = { id: 'a1', name: 'Banco', color: '#60a5fa', currency: 'ARS', balance: 300000 }
 const dollars = { id: 'a2', name: 'Dólares', color: '#34d399', currency: 'USD', balance: 500 }

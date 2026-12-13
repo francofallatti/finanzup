@@ -12,7 +12,6 @@ Lo de abajo son sugerencias para ir eligiendo: nada está decidido.
 
 ### 2. Monedas y dólar
 
-- [ ] **Elegir el dólar** con el que se suma el total de las cuentas (oficial, MEP, CCL, blue…). Hoy es siempre el oficial.
 - [ ] **La moneda de arranque** de cada pantalla (USD o ARS). Hoy cada una recuerda la última elegida en el navegador (`localStorage`), y en uno nuevo vuelve a la de fábrica.
 - [ ] **Una sola moneda para ver todo** (está en `ROADMAP.md`): que el selector USD | ARS valga para toda la app.
 - [ ] **El dólar de arranque de una tarjeta nueva** (tarjeta u oficial).
@@ -43,6 +42,10 @@ Lo de abajo son sugerencias para ir eligiendo: nada está decidido.
 - [x] **La key de Finnhub**: cargarla, cambiarla o quitarla desde acá, en la fila de Finnhub. El botón del menú del portfolio quedó.
 - [x] **Estado de las conexiones** (Binance, Finnhub, Yahoo, dolarapi, argentinadatos): todas juntas, con para qué se usa cada una y si responde ahora; "Probar de nuevo" las vuelve a consultar.
 - [x] **Sin recuadro**: las secciones son listas apoyadas sobre el fondo, como la tabla del portfolio, y el backup completo es la primera fila de la lista.
+
+### 2. Monedas y dólar
+
+- [x] **Elegir el dólar** con el que se suma el total de las cuentas: oficial (el de arranque), CCL, MEP o blue. Se elige acá, en "Monedas y dólar", y se recuerda en el navegador; la pantalla de cuentas muestra al lado de "USD | ARS" cuál es y a cuánto está. Es también el del "≈" de cada cuenta y el de la guía al transferir entre monedas.
 
 ### 4. Datos
 

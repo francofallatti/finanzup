@@ -11,11 +11,16 @@ import CategoryIcon from './components/categories/CategoryIcon.jsx'
 import { useCardDollars } from './hooks/useCardDollars.js'
 import { useLiveQuotes } from './hooks/useLiveQuotes.js'
 import { useDollarRates } from './hooks/useMoney.js'
+import { readPreference } from './services/preferences.js'
 import { deleteItems, reorderItems, restoreBackup, saveItem, updateItem } from './services/dataStore.js'
 import { getFinnhubKey } from './services/finnhubQuotes.js'
 import {
   DEFAULT_ACCOUNT_ICON,
+  DEFAULT_TOTAL_DOLLAR,
   PORTFOLIO_DOLLARS,
+  TOTAL_DOLLAR_KEY,
+  dollarName,
+  totalDollar,
   PORTFOLIO_LINKS,
   accountEntries,
   accountsSummary,
@@ -62,8 +67,8 @@ function AccountName({ account }) {
 }
 
 // The accounts screen (/accounts): where the money is, account by account, and the total of
-// them all in pesos or in dollars ("USD | ARS", as in the portfolio), at the official
-// dollar, and the transfers between them. It keeps its own documents (accounts.json and
+// them all in pesos or in dollars ("USD | ARS", as in the portfolio), at the dollar chosen
+// in the settings screen (the official one to start with), and the transfers between them. It keeps its own documents (accounts.json and
 // transfers.json); the cards with their expenses and the movements of the expense manager
 // (`initial.cards`, `initial.cardExpenses`, `initial.movements`) are only here to know what
 // else went through each account, and the portfolio (`initial.assets`, `initial.transactions`)
@@ -92,7 +97,9 @@ export default function AccountsApp({ initial }) {
 
   // The rate only matters once there are pesos to turn into dollars, or dollars into pesos.
   const { rates, failed } = useDollarRates(accounts.length > 0)
-  const rate = rates?.official ?? null
+  // Which dollar adds up the total: chosen in the settings screen.
+  const [dollarKind] = useState(() => totalDollar(readPreference(TOTAL_DOLLAR_KEY, DEFAULT_TOTAL_DOLLAR)))
+  const rate = rates?.[dollarKind] ?? null
   // What else went through the accounts: the payments of card statements, in pesos, and the
   // movements of the expense manager, each in its currency. One filed under an account in
   // another currency doesn't count.
@@ -282,8 +289,8 @@ export default function AccountsApp({ initial }) {
             rates={rates}
             failed={failed}
             onChange={changeCurrency}
-            kind="official"
-            name="oficial"
+            kind={dollarKind}
+            name={dollarName(dollarKind)}
           />
         </div>
 
@@ -465,7 +472,7 @@ export default function AccountsApp({ initial }) {
                   </strong>
                   {/* What it counts as in the total, when that is in the other currency. */}
                   {account.currency !== currency && value !== null && (
-                    <span className="muted" title="Al dólar oficial de hoy">
+                    <span className="muted" title={`Al dólar ${dollarName(dollarKind)} de hoy`}>
                       ≈ {money(value)}
                     </span>
                   )}
@@ -568,6 +575,7 @@ export default function AccountsApp({ initial }) {
           entries={entries}
           linked={linked}
           rate={rate}
+          rateName={dollarName(dollarKind)}
           onSubmit={saveTransfer}
           onClose={closeTransferModal}
         />

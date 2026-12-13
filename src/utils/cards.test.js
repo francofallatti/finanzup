@@ -20,6 +20,7 @@ import {
   recurringRule,
   spendingProgress,
   spendingSeries,
+  upcomingCharges,
   monthPurchases,
   statementBalance,
   statementHistory,
@@ -749,6 +750,30 @@ describe('expenses that repeat', () => {
     ])
     expect(rules).toEqual([{ ...rule, last: '2026-12' }])
     expect(changed).toBe(true)
+  })
+
+  it('tells the charges still to come until the end of next month, without saving them', () => {
+    const closing = { ...visa, closingDay: 5, dueDay: 20 }
+    const monthly = { id: 'r2', cardId: 'c1', description: 'Internet', amount: 300, day: 3, last: '2026-12' }
+    // On the 10th: the one of the 31st of this month and the two of next month.
+    const upcoming = upcomingCharges([{ ...rule, last: '2026-11' }, monthly], [closing], '2026-12-10')
+    expect(upcoming.map((expense) => expense.id)).toEqual(['r1-2026-12', 'r1-2027-01', 'r2-2027-01'])
+    expect(upcoming.every((expense) => expense.date > '2026-12-10')).toBe(true)
+    expect(upcomingCharges([monthly], [], '2026-12-10')).toEqual([])
+
+    // Dec 31 and Jan 3 go on the statement that closes Jan 5 and is paid Jan 20; Jan 31, later.
+    const without = totalUsage([closing], [], '2026-12-10', { card: 1000 })
+    const usage = totalUsage([closing], [], '2026-12-10', { card: 1000 }, upcoming)
+    expect(without.dueNext).toBe(0)
+    expect(usage).toMatchObject({ used: 0, available: 1000, due: 0, dueNext: 4800, dueNextOwed: 4800 })
+    expect(usage.pesos.dueNext).toBe(300)
+    expect(usage.usd.dueNext).toBe(4.5)
+    expect(cardUsage([closing], [], '2026-12-10', { card: 1000 }, upcoming)[0].dueNext).toBe(4800)
+  })
+
+  it('counts this month the one still to come on a card that closes with the month', () => {
+    const upcoming = upcomingCharges([{ ...rule, currency: undefined, last: '2026-11' }], [visa], '2026-12-10')
+    expect(totalUsage([visa], [], '2026-12-10', null, upcoming)).toMatchObject({ used: 0, due: 4.5, dueNext: 4.5 })
   })
 
   it('adds nothing before the day comes, nor twice', () => {

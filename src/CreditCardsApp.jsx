@@ -32,6 +32,7 @@ import {
   spendingProgress,
   statementSummary,
   totalUsage,
+  upcomingCharges,
 } from './utils/cards.js'
 import { formatARS, formatMonth, formatPesosAndDollars } from './utils/format.js'
 import { localDay } from './utils/validation.js'
@@ -84,8 +85,17 @@ export default function CreditCardsApp({ initial }) {
   const knownKinds = dollarKinds.filter((kind) => dollars[kind])
 
   const today = localDay()
-  const usage = useMemo(() => cardUsage(cards, expenses, today, dollars), [cards, expenses, today, dollars])
-  const total = useMemo(() => totalUsage(cards, expenses, today, dollars), [cards, expenses, today, dollars])
+  // What the expenses that repeat will charge until the end of next month: not expenses yet,
+  // but they count in what is paid this month and the next one.
+  const upcoming = useMemo(() => upcomingCharges(recurring, cards, today), [recurring, cards, today])
+  const usage = useMemo(
+    () => cardUsage(cards, expenses, today, dollars, upcoming),
+    [cards, expenses, today, dollars, upcoming],
+  )
+  const total = useMemo(
+    () => totalUsage(cards, expenses, today, dollars, upcoming),
+    [cards, expenses, today, dollars, upcoming],
+  )
   // Against the spending limit goes what was bought this month with every card, whichever
   // one the screen is narrowed to.
   const monthlyLimit = spending[0]?.monthly ?? null

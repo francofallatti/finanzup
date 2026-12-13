@@ -353,32 +353,40 @@ export const statementHistory = (card, expenses, today, dollars = null) =>
 // the rate of each statement (`dollars`, see statementRate). What is owed in each currency,
 // the way the bank's statement lists it, is in `pesos` and `usd`. What was left of a
 // statement paid in part (`financed`) is owed too, and falls due with the next statement.
-const usageOf = (limit, expenses, cards, today, dollars) => {
+// `upcoming` are the charges of the expenses that repeat still to come (see upcomingCharges):
+// they are not bought yet, so they take nothing of the limit, but they count in what is paid
+// this month and the next one.
+const usageOf = (limit, expenses, cards, today, dollars, upcoming = []) => {
   const cardOf = byId(cards)
   const inDollars = (expense) => expense.currency === 'USD'
   const carries = cards.flatMap((card) => financedOf(card, expenses, today).map((item) => ({ ...item, card })))
   const month = monthOf(today)
-  const withCarries = (owed, amountOf) => {
+  const withCarries = (owed, amountOf, coming) => {
     const dueIn = (target) => sum(carries.filter((item) => monthOf(item.due) === target).map(amountOf))
     const now = dueIn(month)
     const next = dueIn(addMonths(month, 1))
     return {
       used: sum([owed.used, ...carries.map(amountOf)]),
-      due: sum([owed.due, now]),
-      dueOwed: sum([owed.dueOwed, now]),
-      dueNext: sum([owed.dueNext, next]),
-      dueNextOwed: sum([owed.dueNextOwed, next]),
+      due: sum([owed.due, now, coming.due]),
+      dueOwed: sum([owed.dueOwed, now, coming.dueOwed]),
+      dueNext: sum([owed.dueNext, next, coming.dueNext]),
+      dueNextOwed: sum([owed.dueNextOwed, next, coming.dueNextOwed]),
     }
   }
   const converted = (item) =>
     item.pesos + Math.round(item.usd * (statementRate(item.card, item.month, today, dollars) ?? 0) * 100) / 100
-  const all = withCarries(owedOf(expenses, cardOf, today, dollars), converted)
+  const all = withCarries(owedOf(expenses, cardOf, today, dollars), converted, owedOf(upcoming, cardOf, today, dollars))
+  const inPesos = (list) => list.filter((expense) => !inDollars(expense))
   return {
     limit,
     ...all,
     available: limit - all.used,
-    pesos: withCarries(owedOf(expenses.filter((expense) => !inDollars(expense)), cardOf, today), (item) => item.pesos),
-    usd: withCarries(owedOf(expenses.filter(inDollars), cardOf, today), (item) => item.usd),
+    pesos: withCarries(owedOf(inPesos(expenses), cardOf, today), (item) => item.pesos, owedOf(inPesos(upcoming), cardOf, today)),
+    usd: withCarries(
+      owedOf(expenses.filter(inDollars), cardOf, today),
+      (item) => item.usd,
+      owedOf(upcoming.filter(inDollars), cardOf, today),
+    ),
     financed: { pesos: sum(carries.map((item) => item.pesos)), usd: sum(carries.map((item) => item.usd)) },
   }
 }
@@ -390,13 +398,21 @@ const usageOf = (limit, expenses, cards, today, dollars) => {
 // three per currency (`pesos`, `usd`), what is financed (`financed`), how many expenses it
 // has, the statement that is
 // open (`statement`), the last one that closed (`closed`, see closedStatement) and the ones
-// whose dates are still an estimate (`toConfirm`, see estimatedStatements).
-export function cardUsage(cards, expenses, today, dollars = null) {
+// whose dates are still an estimate (`toConfirm`, see estimatedStatements). `upcoming` (see
+// upcomingCharges) adds to `due` and `dueNext` what the expenses that repeat will charge.
+export function cardUsage(cards, expenses, today, dollars = null, upcoming = []) {
   return cards.map((card) => {
     const own = expenses.filter((expense) => expense.cardId === card.id)
     return {
       ...card,
-      ...usageOf(card.limit, own, [card], today, dollars),
+      ...usageOf(
+        card.limit,
+        own,
+        [card],
+        today,
+        dollars,
+        upcoming.filter((expense) => expense.cardId === card.id),
+      ),
       expenseCount: own.length,
       statement: openStatement(card, today),
       closed: closedStatement(card, own, today, dollars),
@@ -406,10 +422,11 @@ export function cardUsage(cards, expenses, today, dollars = null) {
 }
 
 // The same, for every card together. Expenses of a card that no longer exists don't count.
-export function totalUsage(cards, expenses, today, dollars = null) {
+export function totalUsage(cards, expenses, today, dollars = null, upcoming = []) {
   const cardOf = byId(cards)
   const limit = sum(cards.map((card) => card.limit))
-  return usageOf(limit, expenses.filter((expense) => cardOf.has(expense.cardId)), cards, today, dollars)
+  const ofCards = (list) => list.filter((expense) => cardOf.has(expense.cardId))
+  return usageOf(limit, ofCards(expenses), cards, today, dollars, ofCards(upcoming))
 }
 
 const addTo = (totals, key, amount) => totals.set(key, (totals.get(key) ?? 0) + amount)
@@ -553,6 +570,15 @@ export function recurringCharges(rules, expenses, cards, today) {
     return last === rule.last ? rule : { ...rule, last }
   })
   return { added, rules: next, changed: next.some((rule, index) => rule !== rules[index]) }
+}
+
+// The charges the rules will make after `today` and up to the end of the next month, as
+// expenses: nothing is saved (an expense can't have a future date), they only tell what is
+// paid this month and the next one. The rules come as the server leaves them, with every
+// charge up to today already made.
+export function upcomingCharges(rules, cards, today) {
+  const until = recurringDate(addMonths(monthOf(today), 1), 31)
+  return recurringCharges(rules, [], cards, until).added.filter((expense) => expense.date > today)
 }
 
 // The rule an expense starts when it is marked as one that repeats: charged on its day,

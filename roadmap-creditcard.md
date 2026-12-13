@@ -21,7 +21,6 @@ Lo que es de toda la app está en `ROADMAP.md`.
 - [ ] **Buscar y ordenar en la tabla de gastos** (por descripción, por monto), y paginar cuando sean muchos.
 - [ ] **Importar el resumen** del banco (PDF o CSV) en vez de cargar gasto por gasto.
 - [ ] **Pagar los dólares de un resumen desde una cuenta en dólares.** Hoy el pago sale entero de una cuenta en pesos, con los dólares a su cotización.
-- [ ] **Los gastos que se repiten en "Vence el mes que viene"**: hoy un gasto que se repite cuenta recién cuando se carga, así que lo que viene no incluye las suscripciones del mes próximo.
 - [ ] **Aviso al pasar el límite** al cargar un gasto. Hoy se puede cargar igual y la barra queda en rojo.
 
 ### 5. No necesario ahora (a futuro)
@@ -61,7 +60,8 @@ Lo que es de toda la app está en `ROADMAP.md`.
 
 ### 3. Uso diario
 
-- [x] **Gastos que se repiten** (suscripciones, débitos automáticos): se marcan con "Se repite todos los meses" y la app carga uno cada mes, en su día, también los de los meses en que estuvo cerrada. Cada mes es un gasto aparte: cambiar el precio en el último vale para lo que viene y no toca los anteriores. Al borrar uno pregunta si es solo ese o si no se repite más. Verlos en "Vence el mes que viene" quedó como ítem aparte, en lo pendiente.
+- [x] **Gastos que se repiten** (suscripciones, débitos automáticos): se marcan con "Se repite todos los meses" y la app carga uno cada mes, en su día, también los de los meses en que estuvo cerrada. Cada mes es un gasto aparte: cambiar el precio en el último vale para lo que viene y no toca los anteriores. Al borrar uno pregunta si es solo ese o si no se repite más.
+- [x] **Los gastos que se repiten en "Vence el mes que viene".** Lo que las suscripciones van a cargar de acá a fin del mes que viene ya cuenta en "Vence este mes" y "Vence el mes que viene", cada cargo en el resumen que le toca. No ocupa límite ni aparece en la tabla hasta que llega su día.
 - [x] **Recordar la vista del gráfico** (día, mes o año) y la tarjeta elegida entre visitas, en el navegador.
 
 ### 4. Calidad técnica

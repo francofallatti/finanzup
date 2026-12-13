@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ChartSpline, Download, Eraser, ExternalLink, KeyRound, RefreshCw, Shapes, Upload } from 'lucide-react'
+import { ChartSpline, DollarSign, Download, Eraser, ExternalLink, KeyRound, RefreshCw, Shapes, Upload } from 'lucide-react'
 import AppMenu, { MenuButton, SCREEN_ICONS, STATUS_COLORS, STATUS_LABELS, useAppMenu } from './components/AppMenu.jsx'
 import BackupModal from './components/BackupModal.jsx'
 import FinnhubKeyModal from './components/FinnhubKeyModal.jsx'
@@ -13,7 +13,9 @@ import { LATEST_RELEASE_URL, fetchLatestVersion } from './services/releases.js'
 import { getFinnhubKey, isFinnhubKeyAccepted, setFinnhubKey } from './services/finnhubQuotes.js'
 import { APP_NAME, SCREENS } from './screens.js'
 import { BACKUP_KINDS, backupFingerprint } from './utils/backup.js'
+import { DEFAULT_TOTAL_DOLLAR, TOTAL_DOLLARS, TOTAL_DOLLAR_KEY, totalDollar } from './utils/accounts.js'
 import { missingStarters } from './utils/categories.js'
+import { readPreference, savePreference } from './services/preferences.js'
 import { formatDate } from './utils/format.js'
 import { compareVersions } from './utils/version.js'
 import { STARTER_CATEGORIES } from '../server/starterCategories.js'
@@ -95,6 +97,14 @@ export default function SettingsApp({ initial }) {
   const [last, setLast] = useState(lastBackups)
   // What is open: the kind whose backup is being restored, FULL, KEY or RESET.
   const [open, setOpen] = useState(null)
+  // The dollar the total of the accounts is added up at: read by that screen, per browser.
+  const [accountsDollar, setAccountsDollar] = useState(() =>
+    totalDollar(readPreference(TOTAL_DOLLAR_KEY, DEFAULT_TOTAL_DOLLAR)),
+  )
+  const changeAccountsDollar = (next) => {
+    setAccountsDollar(next)
+    savePreference(TOTAL_DOLLAR_KEY, next)
+  }
   const [error, setError] = useState('')
   const [finnhubKey, setKey] = useState(getFinnhubKey)
   // What each service answered, by its id; the ones still missing are being asked.
@@ -259,6 +269,37 @@ export default function SettingsApp({ initial }) {
                 )}
               </li>
             ))}
+          </ul>
+        </section>
+
+        <section className="settings__section">
+          <div className="assets__toolbar">
+            <h3>Monedas y dólar</h3>
+          </div>
+          <ul className="settings__list">
+            <li className="settings__row">
+              <DollarSign size={20} className="settings__icon" aria-hidden="true" />
+              <div className="settings__main">
+                <strong>Dólar del total de las cuentas</strong>
+                <span className="muted">
+                  A cuál se suman los pesos y los dólares en la pantalla de cuentas. Se recuerda en este navegador.
+                </span>
+              </div>
+              <div className="settings__actions">
+                <select
+                  className="settings__select"
+                  aria-label="Dólar del total de las cuentas"
+                  value={accountsDollar}
+                  onChange={(event) => changeAccountsDollar(event.target.value)}
+                >
+                  {TOTAL_DOLLARS.map(({ key, label }) => (
+                    <option key={key} value={key}>
+                      Dólar {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </li>
           </ul>
         </section>
 

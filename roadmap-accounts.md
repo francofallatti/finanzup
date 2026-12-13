@@ -24,7 +24,7 @@ Es la base del gestor de gastos (`roadmap-expenses.md`) y del presupuesto (`road
 
 - [x] **Documento `accounts.json`**: `{ id, name, color, currency, balance, reserved? }`, con `currency` en `ARS` o `USD`. Con su validador (`isValidAccount`), su endpoint (`/api/accounts`) y sus tests.
 - [x] **Los cálculos** (`utils/accounts.js`, con tests): el total, lo reservado, lo disponible y el peso de cada cuenta.
-- [x] **La pantalla**: el total de todas las cuentas en pesos o en dólares (selector "USD | ARS", como en el portfolio; arranca en pesos), al dólar oficial, lo disponible y lo reservado, y una tarjeta por cuenta con su saldo y su peso en el total. Con agregar, editar y quitar.
+- [x] **La pantalla**: el total de todas las cuentas en pesos o en dólares (selector "USD | ARS", como en el portfolio; arranca en pesos), al dólar que se elija en la configuración (de arranque, el oficial), lo disponible y lo reservado, y una tarjeta por cuenta con su saldo y su peso en el total. Con agregar, editar y quitar.
 - [x] **Cuentas reservadas** (un fondo de emergencia): suman en el total, pero no en lo disponible.
 - [x] **Backup propio** (`accounts-backup-YYYY-MM-DD.csv`), con el botón "Backup" de la pantalla: exporta las cuentas y las restaura, igual que los de las otras pantallas. También lo aceptan `npm run restore` y el ejecutable.
 - [x] **Una barra con el reparto del total** arriba de las cuentas: un tramo por cuenta, en su color, con la leyenda. Reemplaza la barra de cada tarjeta. El encabezado muestra "Disponible" y "Reservado" solo si hay plata reservada, y cada tarjeta lleva al costado lo que vale en la otra moneda.

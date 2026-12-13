@@ -2995,3 +2995,13 @@ h3 .categories__spent {
   font-size: 14px;
   font-weight: 400;
 }
+
+/* A choice in a row of the settings screen (the dollar of the accounts' total). */
+.settings__select {
+  padding: 4px 8px;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}

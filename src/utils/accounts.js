@@ -31,6 +31,20 @@ export const PORTFOLIO_DOLLARS = [
   { key: 'blue', label: 'Blue' },
 ]
 
+// The dollar the total of the accounts is added up at: any of the same ones. It starts at the
+// official one, the one the total always used. It is chosen in the settings screen and
+// remembered per browser, under TOTAL_DOLLAR_KEY.
+export const TOTAL_DOLLAR_KEY = 'accounts-dollar'
+export const TOTAL_DOLLARS = PORTFOLIO_DOLLARS
+export const DEFAULT_TOTAL_DOLLAR = 'official'
+// One of TOTAL_DOLLARS, whatever was saved: an unknown key counts as the official one.
+export const totalDollar = (key) => (TOTAL_DOLLARS.some((dollar) => dollar.key === key) ? key : DEFAULT_TOTAL_DOLLAR)
+// How a sentence names a dollar: "oficial", "blue", "CCL", "MEP".
+export const dollarName = (key) => {
+  const { label } = TOTAL_DOLLARS.find((dollar) => dollar.key === key)
+  return label === label.toUpperCase() ? label : label.toLowerCase()
+}
+
 // What an account tied to the portfolio has: what its part is worth (`linked`: dollars by key
 // of PORTFOLIO_LINKS, 0 for a part that is missing), in pesos at its dollar of `linked.rates`
 // (today's rates) when it is in pesos: null while that rate is missing.
