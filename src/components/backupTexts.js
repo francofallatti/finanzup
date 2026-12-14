@@ -27,7 +27,7 @@ function describeChanges({ added, changed, removed }, { fresh, different }) {
 export const BACKUP_TEXTS = {
   portfolio: {
     title: 'Backup del portfolio',
-    path: '/',
+    path: '/portfolio',
     lists: [
       { key: 'transactions', name: ['transacción', 'transacciones'], label: 'Transacciones', words: FEMININE },
       { key: 'assets', name: ['activo', 'activos'], label: 'Activos', words: MASCULINE },
@@ -55,10 +55,13 @@ export const BACKUP_TEXTS = {
   categories: {
     title: 'Backup de las categorías',
     path: '/categories',
-    lists: [{ key: 'categories', name: ['categoría', 'categorías'], label: 'Categorías', words: FEMININE }],
+    lists: [
+      { key: 'categories', name: ['categoría', 'categorías'], label: 'Categorías', words: FEMININE },
+      { key: 'merchants', name: ['descripción de gasto', 'descripciones de gastos'], label: 'Descripciones de los gastos', words: FEMININE, single: true },
+    ],
     lost: 'categories',
-    holds: 'las de gastos y las de ingresos',
-    replaces: 'las categorías',
+    holds: 'las de gastos y las de ingresos, y las descripciones de los gastos',
+    replaces: 'las categorías y las descripciones de los gastos',
     foreign: 'Es un backup de las categorías: se restaura desde el backup de las categorías, en su pantalla o en Configuración.',
   },
   accounts: {
@@ -75,7 +78,7 @@ export const BACKUP_TEXTS = {
   },
   movements: {
     title: 'Backup del gestor de gastos',
-    path: '/expenses',
+    path: '/',
     lists: [
       { key: 'movements', name: ['movimiento', 'movimientos'], label: 'Movimientos', words: MASCULINE },
       { key: 'repeating', name: ['movimiento que se repite', 'movimientos que se repiten'], label: 'Movimientos que se repiten', words: MASCULINE, single: true },

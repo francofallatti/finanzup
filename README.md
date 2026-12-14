@@ -1,6 +1,6 @@
 # FinanzUp
 
-Tus finanzas personales en un solo lugar. Hoy: un dashboard para seguir un portfolio de cripto y acciones, con cotizaciones en vivo, y otro para las tarjetas de crédito. Antes se llamaba Portfolio Tracker. Corre en tu computadora: los datos quedan en archivos JSON locales y no se suben a ningún lado.
+Tus finanzas personales en un solo lugar. Al abrirla está el gestor de gastos, con lo que entra y lo que sale cada mes; desde el menú lateral se pasa a las cuentas, las tarjetas de crédito, el presupuesto, las categorías y el portfolio de cripto y acciones (`/portfolio`), con cotizaciones en vivo. Antes se llamaba Portfolio Tracker. Corre en tu computadora: los datos quedan en archivos JSON locales y no se suben a ningún lado.
 
 ## Qué hace
 
@@ -18,7 +18,7 @@ Tus finanzas personales en un solo lugar. Hoy: un dashboard para seguir un portf
 
 1. Bajá `FinanzUp.exe` de la [última versión](https://github.com/francofallatti/finanzup/releases/latest) y guardalo en una carpeta propia (por ejemplo `Documentos\FinanzUp`).
 2. Abrilo con doble clic. La primera vez Windows avisa que no conoce el programa: "Más información" → "Ejecutar de todas formas".
-3. Se abre el navegador con la app. Cargá tu primera operación con "Agregar transacción".
+3. Se abre el navegador con la app, en el gestor de gastos. El portfolio está en el menú (el botón de arriba a la izquierda): ahí cargás tu primera operación con "Agregar transacción".
 
 Queda abierta una ventana negra: es la app corriendo. Dejala abierta mientras la usás y cerrala para apagarla.
 
@@ -56,7 +56,7 @@ Con el ejecutable están en la carpeta `data`, a su lado; desde el código, en `
 - `assets.json`: el catálogo de activos (se agranda solo al cargar un activo nuevo).
 - `settings.json`: tu key de Finnhub, si la cargaste desde la app. Git lo ignora.
 
-Para hacer un backup, usá el botón "Backup" de la tabla: descarga un CSV con tus operaciones y el catálogo. La pantalla de tarjetas (`/credit-card`) tiene su propio botón "Backup", con las tarjetas y sus gastos en otro archivo, y las de categorías (`/categories`), cuentas (`/accounts`) y el gestor de gastos (`/expenses`) el suyo. En Configuración (`/settings`) están todos juntos, con la fecha del último que descargaste, y "Descargar todo" baja un solo archivo con toda la app (también el presupuesto), que se restaura con "Restaurar todo". Guardalo fuera de la compu (por ejemplo en Drive) y no lo abras con Excel, que cambia los números. Para volver a ese punto, "Backup" → "Elegir archivo…"; si la app no abre, arrastrá el CSV sobre `FinanzUp.exe` (o, desde el código, `npm run restore -- <backup.csv>`). Lo que la restauración reemplaza queda en `backups/`.
+Para hacer un backup del portfolio, usá el botón "Backup" de su tabla: descarga un CSV con tus operaciones y el catálogo. La pantalla de tarjetas (`/credit-card`) tiene su propio botón "Backup", con las tarjetas y sus gastos en otro archivo, y las de categorías (`/categories`, con los nombres de comercios de la configuración), cuentas (`/accounts`) y el gestor de gastos (`/`) el suyo. En Configuración (`/settings`) están todos juntos, con la fecha del último que descargaste, y "Descargar todo" baja un solo archivo con toda la app (también el presupuesto), que se restaura con "Restaurar todo". Guardalo fuera de la compu (por ejemplo en Drive) y no lo abras con Excel, que cambia los números. Para volver a ese punto, "Backup" → "Elegir archivo…"; si la app no abre, arrastrá el CSV sobre `FinanzUp.exe` (o, desde el código, `npm run restore -- <backup.csv>`). Lo que la restauración reemplaza queda en `backups/`.
 
 Si subís tu copia a un repo público, **no commitees `assets.json` ni `transactions.json` con tus datos**.
 

@@ -144,6 +144,29 @@ describe('standalone server', () => {
     expect((await fetch(`${url}/api/transactions`)).status).toBe(500)
   })
 
+  it('keeps the names of the shops, each name and each pattern in one of them', async () => {
+    const uber = { id: 'm1', name: 'Uber', patterns: ['UBER', 'UBR PENDING'] }
+    const shop = { id: 'm2', name: 'Bazar casa', patterns: ['Bazar del Centro'] }
+    expect(await get('/api/merchants')).toEqual([])
+    expect((await send('/api/merchants', 'POST', uber)).status).toBe(201)
+    expect((await send('/api/merchants', 'POST', { ...shop, patterns: [] })).status).toBe(400)
+    expect((await send('/api/merchants', 'POST', { ...shop, patterns: ['uber'] })).status).toBe(400)
+    expect((await send('/api/merchants', 'POST', { ...shop, name: 'UBER' })).status).toBe(400)
+    expect((await send('/api/merchants', 'POST', shop)).status).toBe(201)
+    expect((await send('/api/merchants', 'PATCH', { id: 'm2', changes: { patterns: ['UBR PENDING'] } })).status).toBe(400)
+    expect((await send('/api/merchants', 'PATCH', { id: 'm1', changes: { patterns: ['UBER'] } })).status).toBe(200)
+    expect((await send('/api/merchants', 'PATCH', { id: 'm2', changes: { patterns: ['Bazar del Centro', 'UBR PENDING'] } })).status).toBe(200)
+    expect((await send('/api/merchants', 'DELETE', { ids: ['m1'] })).status).toBe(200)
+    expect(await get('/api/merchants')).toEqual([{ ...shop, patterns: ['Bazar del Centro', 'UBR PENDING'] }])
+
+    // They go in the backup of the categories, and starting it over takes them away.
+    expect((await send('/api/backup', 'PUT', { categories: STARTER_CATEGORIES, merchants: [uber] })).status).toBe(200)
+    expect(await get('/api/merchants')).toEqual([uber])
+    expect((await send('/api/backup', 'PUT', { categories: STARTER_CATEGORIES, merchants: [uber, { ...uber, id: 'm9' }] })).status).toBe(400)
+    expect((await send('/api/reset', 'POST', { kinds: ['categories'] })).status).toBe(200)
+    expect(await get('/api/merchants')).toEqual([])
+  })
+
   it('keeps the keywords of a category, each in one category of its kind', async () => {
     const fuel = { id: 'k1', name: 'Nafta', color: '#4ade80', icon: 'fuel', kind: 'expense', keywords: ['YPF', 'Shell'] }
     const gas = { id: 'k2', name: 'Gas', color: '#4ade80', icon: 'flame', kind: 'expense' }
@@ -770,7 +793,10 @@ describe('standalone server', () => {
     const home = await fetch(`${url}/`)
 
     expect(await (await fetch(`${url}/credit-card`)).text()).toBe('<p>app</p>')
+    expect(await (await fetch(`${url}/portfolio`)).text()).toBe('<p>app</p>')
+    // An address that isn't a screen gets the page, which shows the home.
     expect(await (await fetch(`${url}/expenses`)).text()).toBe('<p>app</p>')
+    expect(await (await fetch(`${url}/portfolio/`)).text()).toBe('<p>app</p>')
     expect(await home.text()).toBe('<p>app</p>')
     expect(home.headers.get('content-type')).toBe('text/html; charset=utf-8')
     expect((await fetch(`${url}/missing.js`)).status).toBe(404)

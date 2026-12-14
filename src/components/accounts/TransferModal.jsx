@@ -223,7 +223,7 @@ export default function TransferModal({
           {tied && (
             <p className="modal__hint">
               {asksUsd && suggestedUsd !== null && !(usd > 0) && `Al CCL de ese día serían US${formatUSD(suggestedUsd)}. `}
-              En el <a href="/">portfolio</a> se carga {describeSide(from.portfolio, to.portfolio, portfolioUsd)}. Se cambia o
+              En el <a href="/portfolio">portfolio</a> se carga {describeSide(from.portfolio, to.portfolio, portfolioUsd)}. Se cambia o
               se borra desde esta transferencia.
             </p>
           )}

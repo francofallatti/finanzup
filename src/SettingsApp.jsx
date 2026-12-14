@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ChartSpline, DollarSign, Download, Eraser, ExternalLink, KeyRound, RefreshCw, Shapes, Upload } from 'lucide-react'
+import { ChartSpline, ChevronDown, ChevronRight, CreditCard, DollarSign, Download, Eraser, ExternalLink, FlaskConical, KeyRound, Pencil, Plus, RefreshCw, Shapes, Store, Trash2, Upload } from 'lucide-react'
 import AppMenu, { MenuButton, SCREEN_ICONS, STATUS_COLORS, STATUS_LABELS, useAppMenu } from './components/AppMenu.jsx'
 import BackupModal from './components/BackupModal.jsx'
+import ConfirmButton from './components/ConfirmButton.jsx'
+import MerchantModal from './components/merchants/MerchantModal.jsx'
+import MerchantTrialModal from './components/merchants/MerchantTrialModal.jsx'
 import FinnhubKeyModal from './components/FinnhubKeyModal.jsx'
 import FullBackupModal from './components/FullBackupModal.jsx'
 import ResetModal from './components/ResetModal.jsx'
 import { BACKUP_TEXTS, backupCounts } from './components/backupTexts.js'
 import { downloadBackup, downloadFullBackup, lastBackups } from './services/backupLog.js'
 import { CONNECTION_CHECKS, runConnectionChecks } from './services/connectionChecks.js'
-import { resetData, restoreBackup, restoreStarterCategories, saveSettings } from './services/dataStore.js'
+import { deleteItems, resetData, restoreBackup, restoreStarterCategories, saveItem, saveSettings, updateItem } from './services/dataStore.js'
 import { LATEST_RELEASE_URL, fetchLatestVersion } from './services/releases.js'
 import { getFinnhubKey, isFinnhubKeyAccepted, setFinnhubKey } from './services/finnhubQuotes.js'
 import { APP_NAME, SCREENS } from './screens.js'
@@ -26,6 +29,8 @@ import { listed } from './components/backupTexts.js'
 const FULL = 'full'
 const KEY = 'key'
 const RESET = 'reset'
+const MERCHANT = 'merchant'
+const TRIAL = 'trial'
 
 const screenLabel = (kind) => SCREENS.find((screen) => screen.path === BACKUP_TEXTS[kind].path).label
 
@@ -112,6 +117,9 @@ export default function SettingsApp({ initial }) {
   // The last release published: undefined while asking, null when GitHub didn't answer.
   const [latest, setLatest] = useState(undefined)
   const [restoring, setRestoring] = useState(false)
+  // The name of a shop being edited (null for a new one), and whether their list is unfolded.
+  const [editingMerchant, setEditingMerchant] = useState(null)
+  const [merchantsOpen, setMerchantsOpen] = useState(false)
   const menu = useAppMenu()
   useEffect(() => {
     fetchLatestVersion().then(setLatest, () => setLatest(null))
@@ -157,12 +165,41 @@ export default function SettingsApp({ initial }) {
     setRestoring(true)
     try {
       const { categories } = await restoreStarterCategories()
-      setData((prev) => ({ ...prev, categories: { categories } }))
+      setData((prev) => ({ ...prev, categories: { ...prev.categories, categories } }))
       setError('')
     } catch (restoreError) {
       setError(restoreError.message)
     }
     setRestoring(false)
+  }
+
+  const setMerchants = (change) =>
+    setData((prev) => ({ ...prev, categories: { ...prev.categories, merchants: change(prev.categories.merchants) } }))
+  const openMerchant = (merchant) => {
+    setEditingMerchant(merchant)
+    setOpen(MERCHANT)
+  }
+  // Adds the name of a shop, or changes the one being edited.
+  const saveMerchant = async (merchant) => {
+    if (editingMerchant) {
+      await updateItem('/api/merchants', merchant.id, { name: merchant.name, patterns: merchant.patterns })
+      setMerchants((list) => list.map((item) => (item.id === merchant.id ? merchant : item)))
+    } else {
+      await saveItem('/api/merchants', merchant)
+      setMerchants((list) => [...list, merchant])
+    }
+    // What was just saved is left in sight.
+    setMerchantsOpen(true)
+    setOpen(null)
+  }
+  const removeMerchant = async (id) => {
+    try {
+      await deleteItems('/api/merchants', [id])
+      setMerchants((list) => list.filter((item) => item.id !== id))
+      setError('')
+    } catch (removeError) {
+      setError(removeError.message)
+    }
   }
 
   // '' removes it. Throws with the reason when it can't be saved.
@@ -182,6 +219,7 @@ export default function SettingsApp({ initial }) {
   const overall = fullStatus(Object.values(statuses))
   const missing = missingStarters(data.categories.categories, STARTER_CATEGORIES)
   const release = versionStatus(data.version, latest)
+  const { merchants } = data.categories
   const connections = CONNECTION_CHECKS.map(({ id, name, source, use }) => ({
     id,
     name,
@@ -305,6 +343,72 @@ export default function SettingsApp({ initial }) {
 
         <section className="settings__section">
           <div className="assets__toolbar">
+            <h3>Tarjetas de crédito</h3>
+          </div>
+
+          <ul className="settings__list">
+            <li className="settings__row">
+              <CreditCard size={20} className="settings__icon" aria-hidden="true" />
+              <div className="settings__main">
+                <strong>Gestionar descripción</strong>
+                <span className="muted">
+                  El resumen nombra el mismo consumo de varias formas («UBR PENDING», «UBER TRIP»). Editar con qué
+                  descripción se guarda cada uno.
+                </span>
+                {merchants.length > 0 && (
+                  <button
+                    type="button"
+                    className="categories__toggle settings__fold"
+                    aria-expanded={merchantsOpen}
+                    onClick={() => setMerchantsOpen((shown) => !shown)}
+                  >
+                    {merchantsOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                    {merchants.length === 1 ? '1 descripción' : `${merchants.length} descripciones`}
+                  </button>
+                )}
+              </div>
+              <div className="settings__actions">
+                <button type="button" className="ghost-button" disabled={!merchants.length} onClick={() => setOpen(TRIAL)}>
+                  <FlaskConical size={14} /> Probar
+                </button>
+                <button type="button" className="ghost-button" onClick={() => openMerchant(null)}>
+                  <Plus size={14} /> Agregar
+                </button>
+              </div>
+            </li>
+            {merchantsOpen &&
+              merchants.map((merchant) => (
+                <li key={merchant.id} className="settings__row settings__row--sub">
+                  <Store size={18} className="settings__icon" aria-hidden="true" />
+                  <div className="settings__main">
+                    <strong>{merchant.name}</strong>
+                    <span className="muted">{merchant.patterns.join(' · ')}</span>
+                  </div>
+                  <div className="settings__actions">
+                    <button
+                      type="button"
+                      className="icon-button"
+                      aria-label={`Editar ${merchant.name}`}
+                      onClick={() => openMerchant(merchant)}
+                    >
+                      <Pencil size={16} />
+                    </button>
+                    <ConfirmButton
+                      className="order__delete"
+                      ariaLabel={`Quitar ${merchant.name}`}
+                      confirmLabel="¿Quitar?"
+                      onConfirm={() => removeMerchant(merchant.id)}
+                    >
+                      <Trash2 size={16} />
+                    </ConfirmButton>
+                  </div>
+                </li>
+              ))}
+          </ul>
+        </section>
+
+        <section className="settings__section">
+          <div className="assets__toolbar">
             <h3>Datos</h3>
           </div>
           <ul className="settings__list">
@@ -377,9 +481,13 @@ export default function SettingsApp({ initial }) {
         />
       )}
       {open === FULL && <FullBackupModal current={data} onRestore={restore} onClose={close} />}
+      {open === MERCHANT && (
+        <MerchantModal editing={editingMerchant} merchants={merchants} onSubmit={saveMerchant} onClose={close} />
+      )}
+      {open === TRIAL && <MerchantTrialModal merchants={merchants} onClose={close} />}
       {open === KEY && <FinnhubKeyModal currentKey={finnhubKey} onSave={saveKey} onClose={close} />}
 
-      {open && open !== FULL && open !== KEY && open !== RESET && (
+      {open && open !== FULL && open !== KEY && open !== RESET && open !== MERCHANT && open !== TRIAL && (
         <BackupModal
           {...data[open]}
           expenses={open === 'categories' ? categorized : data[open].expenses}

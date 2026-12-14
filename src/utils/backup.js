@@ -6,6 +6,7 @@
 // parts).
 import { findTransferError } from './accounts.js'
 import { findKeywordError, findParentError } from './categories.js'
+import { findMerchantError } from './merchants.js'
 import { findLedgerError } from './portfolio.js'
 import {
   isValidAccount,
@@ -14,6 +15,7 @@ import {
   isValidCard,
   isValidCardExpense,
   isValidCategory,
+  isValidMerchant,
   isValidMovement,
   isValidMovementRule,
   isValidRecurring,
@@ -54,6 +56,9 @@ const RECURRING_FIELDS = ['id', 'cardId', 'description', 'amount', 'currency', '
 // The monthly spending limit goes with the cards too: one item at most.
 const SPENDING_FIELDS = ['monthly']
 const CATEGORY_FIELDS = ['id', 'name', 'color', 'icon', 'kind', 'parentId', 'keywords', 'archived']
+// The names of the shops go with the categories (`merchants` in their backup): both are
+// rules over the description of an expense.
+const MERCHANT_FIELDS = ['id', 'name', 'patterns']
 const ACCOUNT_FIELDS = ['id', 'name', 'color', 'currency', 'balance', 'reserved', 'icon', 'portfolio', 'dollar']
 const TRANSFER_FIELDS = ['id', 'date', 'fromId', 'toId', 'amount', 'received', 'usd']
 const MOVEMENT_FIELDS = ['id', 'date', 'type', 'amount', 'description', 'categoryId', 'accountId', 'currency', 'recurringId']
@@ -93,9 +98,13 @@ const KINDS = {
     file: 'cards-backup',
   },
   categories: {
-    records: { category: { key: 'categories', id: 'id', fields: CATEGORY_FIELDS } },
-    columns: ['record', ...CATEGORY_FIELDS],
-    optional: ['parentId', 'keywords', 'archived'],
+    records: {
+      category: { key: 'categories', id: 'id', fields: CATEGORY_FIELDS },
+      merchant: { key: 'merchants', id: 'id', fields: MERCHANT_FIELDS },
+    },
+    columns: ['record', ...new Set([...CATEGORY_FIELDS, ...MERCHANT_FIELDS])],
+    // A file from before the subcategories, the keywords or the names of the shops.
+    optional: ['parentId', 'keywords', 'archived', 'patterns'],
     file: 'categories-backup',
   },
   accounts: {
@@ -169,7 +178,7 @@ const NUMERIC = new Set([
 // Fields that are either `true` or missing: they go as `true` in their cell.
 const FLAGS = new Set(['reserved', 'archived'])
 // Fields that hold a list: they go as JSON in their cell.
-const LISTS = new Set(['statements', 'payments', 'categoryIds', 'keywords'])
+const LISTS = new Set(['statements', 'payments', 'categoryIds', 'keywords', 'patterns'])
 const NUMBER = /^-?\d+(\.\d+)?(e[+-]?\d+)?$/i
 // The mark some editors put at the start of a UTF-8 file.
 const BOM = 0xfeff
@@ -397,14 +406,20 @@ function findCardsError({ cards, expenses, recurring = [], spending = [] }, toda
   return adrift ? `el gasto que se repite ${adrift.description} es de una tarjeta que no está en el backup` : null
 }
 
-function findCategoriesError({ categories }) {
+function findCategoriesError({ categories, merchants = [] }) {
   if (!Array.isArray(categories)) return 'el backup no tiene las categorías'
   const bad = categories.find((category) => !isValidCategory(category))
   if (bad) return `la categoría ${bad.name ?? '(sin nombre)'} tiene datos inválidos`
   if (firstRepeated(categories.map((category) => category.id))) return 'hay una categoría repetida'
   const misplaced = categories.find((category) => findParentError(category, categories))
   if (misplaced) return `la categoría ${misplaced.name} no puede ser subcategoría: ${findParentError(misplaced, categories)}`
-  return categories.map((category) => findKeywordError(category, categories)).find(Boolean) ?? null
+  const keywordError = categories.map((category) => findKeywordError(category, categories)).find(Boolean)
+  if (keywordError) return keywordError
+  if (!Array.isArray(merchants)) return 'los nombres de comercios tienen datos inválidos'
+  const badMerchant = merchants.find((merchant) => !isValidMerchant(merchant))
+  if (badMerchant) return `el comercio ${badMerchant.name ?? '(sin nombre)'} tiene datos inválidos`
+  if (firstRepeated(merchants.map((merchant) => merchant.id))) return 'hay un comercio repetido'
+  return merchants.map((merchant) => findMerchantError(merchant, merchants)).find(Boolean) ?? null
 }
 
 function findAccountsError({ accounts, transfers }, today) {

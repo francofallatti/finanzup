@@ -6,20 +6,19 @@ FinanzUp junta en un solo lugar las finanzas de una persona: los gastos de todos
 
 | Pantalla | Dirección | Estado | Roadmap |
 | --- | --- | --- | --- |
-| Portfolio | `/` | En uso | `roadmap-portfolio.md` |
-| Tarjetas de crédito | `/credit-card` | En uso | `roadmap-creditcard.md` |
+| Gestor de gastos (el inicio) | `/` | Primera versión | `roadmap-expenses.md` |
 | Cuentas | `/accounts` | Primera versión | `roadmap-accounts.md` |
-| Gestor de gastos | `/expenses` | Primera versión | `roadmap-expenses.md` |
+| Tarjetas de crédito | `/credit-card` | En uso | `roadmap-creditcard.md` |
 | Presupuesto | `/budget` | Primera versión | `roadmap-budget.md` |
 | Categorías | `/categories` | En uso | `roadmap-categories.md` |
+| Portfolio | `/portfolio` | En uso | `roadmap-portfolio.md` |
 | Configuración | `/settings` | Primera versión | `roadmap-settings.md` |
 
 ## Pendiente
 
 ### 1. Nombre y estructura
 
-- [ ] **El gestor de gastos como inicio.** Cuando esté listo, `/` pasa a ser el gestor de gastos y el portfolio se muda a `/portfolio`. Cualquier dirección que no existe muestra el inicio.
-- [ ] **Reescribir el `README.md`** para la app entera cuando salgan las pantallas nuevas: hoy presenta el portfolio y nombra las tarjetas y el presupuesto; las cuentas, el gestor de gastos y las categorías solo aparecen en la parte de backups.
+- [ ] **Reescribir el `README.md`** para la app entera cuando salgan las pantallas nuevas: hoy dice que el inicio es el gestor de gastos, pero "Qué hace" sigue siendo la lista del portfolio, con las tarjetas y el presupuesto al final; las cuentas, el gestor de gastos y las categorías casi no aparecen.
 - [ ] **Cambiar de pantalla sin recargar.** Hoy cada enlace del menú recarga la página. Con siete pantallas conviene un router chico (o uno propio sobre `history`), manteniendo que cada pantalla cargue solo su código.
 - [ ] **Partir `App.css` por pantalla.** Un solo archivo para todas las pantallas va a crecer con cada una: dejar los tokens y lo común en uno y lo propio de cada pantalla aparte.
 
@@ -39,7 +38,7 @@ FinanzUp junta en un solo lugar las finanzas de una persona: los gastos de todos
 ### 5. Calidad técnica
 
 - [ ] **Agregar `.gitattributes`**: git avisa de cambios de fin de línea (LF a CRLF) en varios archivos.
-- [ ] **Tests de los componentes.** Los cálculos, los validadores y la API tienen tests. De las pantallas, los tienen todos los componentes de tarjetas (ver `roadmap-creditcard.md`) y parte de categorías (la pantalla, su formulario y el buscador de íconos); faltan portfolio, cuentas, gestor de gastos, presupuesto y configuración. La forma de escribirlos ya está armada (Testing Library sobre jsdom).
+- [ ] **Tests de los componentes.** Los cálculos, los validadores y la API tienen tests. De las pantallas, los tienen todos los componentes de tarjetas (ver `roadmap-creditcard.md`) y parte de categorías (la pantalla, su formulario y el buscador de íconos), además del selector de moneda (`CurrencyToggle`); faltan portfolio, cuentas, gestor de gastos, presupuesto y configuración. La forma de escribirlos ya está armada (Testing Library sobre jsdom).
 
 ### 6. Conexiones y configuración
 
@@ -49,6 +48,7 @@ FinanzUp junta en un solo lugar las finanzas de una persona: los gastos de todos
 
 ### 1. Nombre y estructura
 
+- [x] **El gestor de gastos como inicio.** `/` es el gestor de gastos, primero en el menú, y el portfolio se mudó a `/portfolio`. Cualquier dirección que no existe muestra el inicio, también `/expenses`, donde estaba.
 - [x] **Carpeta del proyecto renombrada** a `FinanzUp`, lo último que conservaba el nombre viejo. La memoria de Claude Code, que va por ruta, se movió con ella.
 - [x] **La app se llama FinanzUp**, con su ícono (el `chart-spline` de Lucide) en la pestaña del navegador y en el menú lateral. Cambiaron también el título de cada pantalla y el nombre del ejecutable (`FinanzUp.exe`).
 - [x] **Pantallas en una sola lista** (`src/screens.js`): el menú, la app y el servidor local la leen, así sumar una pantalla es agregarla ahí con su ícono y su contenido.

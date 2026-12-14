@@ -4,10 +4,10 @@ import { APP_NAME, SCREENS } from '../screens.js'
 
 // The icon of each screen (SCREENS, in screens.js) in the menu.
 export const SCREEN_ICONS = {
-  '/': ChartPie,
+  '/': Wallet,
   '/credit-card': CreditCard,
   '/accounts': Landmark,
-  '/expenses': Wallet,
+  '/portfolio': ChartPie,
   '/budget': Target,
   '/categories': Tags,
   '/settings': Settings,

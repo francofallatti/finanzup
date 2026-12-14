@@ -9,7 +9,7 @@ import { backupKind, findBackupError, parseBackupCsv, summarizeRestore } from '.
 // Exports the data of a screen to a CSV and restores it from one: the catalog and the
 // transactions on the portfolio (`assets`, `transactions`, with its target allocation, `targets`), the credit cards and their
 // expenses on the cards screen (`cards`, `expenses`) and the categories on theirs
-// (`categories`, which also passes the `expenses` that use them, only to warn about the
+// (`categories`, with the names of the shops, `merchants`, which also passes the `expenses` that use them, only to warn about the
 // ones a restore leaves without a category) and the accounts and their transfers on theirs
 // (`accounts`, `transfers`), the movements on the expense manager (`movements`) and the
 // budget, as its backup holds it (`budget`, `groups`). Each
@@ -23,6 +23,7 @@ export default function BackupModal({
   recurring,
   spending,
   categories,
+  merchants,
   accounts,
   transfers,
   movements,
@@ -39,7 +40,7 @@ export default function BackupModal({
     : cards
       ? { cards, expenses, recurring: recurring ?? [], spending: spending ?? [] }
       : categories
-        ? { categories }
+        ? { categories, merchants: merchants ?? [] }
         : accounts
           ? { accounts, transfers }
           : { assets, transactions, targets: targets ?? [] }

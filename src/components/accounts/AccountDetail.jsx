@@ -76,7 +76,7 @@ export default function AccountDetail({
         {link && (
           <p className="modal__hint">
             <ChartSpline size={13} /> El saldo es lo que valen hoy {link.key === 'stock' ? 'las acciones y el efectivo' : 'las cripto'}{' '}
-            del <a href="/">portfolio</a>
+            del <a href="/portfolio">portfolio</a>
             {account.dollar && `, al dólar ${PORTFOLIO_DOLLARS.find((dollar) => dollar.key === account.dollar).label} de hoy`}.
             {value === null && ' Todavía no hay cotización de ese dólar.'} Las transferencias de abajo no lo cambian.
           </p>

@@ -150,16 +150,17 @@ export const saveSettings = (settings) => request('/api/settings', 'PUT', settin
 // the expenses of the cards (with the cards, which say when each installment is paid) and
 // the movements of the expense manager.
 export async function loadCategoryData() {
-  const [categories, cardExpenses, movements, cards] = await Promise.all(
-    ['/api/categories', '/api/card-expenses', '/api/movements', '/api/cards'].map(read),
+  // The names of the shops are only here to go in the backup of the categories.
+  const [categories, cardExpenses, movements, cards, merchants] = await Promise.all(
+    ['/api/categories', '/api/card-expenses', '/api/movements', '/api/cards', '/api/merchants'].map(read),
   )
-  return { categories, cardExpenses, movements, cards }
+  return { categories, cardExpenses, movements, cards, merchants }
 }
 
 // What the settings screen starts with: everything that goes in a backup, by its kind, and
 // the settings (the Finnhub key).
 export async function loadSettingsData() {
-  const [assets, transactions, targets, cards, expenses, recurring, spending, categories, accounts, transfers, movements, repeating, budget, settings, ping] = await Promise.all(
+  const [assets, transactions, targets, cards, expenses, recurring, spending, categories, merchants, accounts, transfers, movements, repeating, budget, settings, ping] = await Promise.all(
     [
       '/api/assets',
       '/api/transactions',
@@ -169,6 +170,7 @@ export async function loadSettingsData() {
       '/api/card-recurring',
       '/api/card-spending',
       '/api/categories',
+      '/api/merchants',
       '/api/accounts',
       '/api/transfers',
       '/api/movements',
@@ -183,7 +185,7 @@ export async function loadSettingsData() {
     version: ping.version ?? null,
     portfolio: { assets, transactions, targets },
     cards: { cards, expenses, recurring, spending },
-    categories: { categories },
+    categories: { categories, merchants },
     accounts: { accounts, transfers },
     movements: { movements, repeating },
     budget: budgetToBackup(budget),

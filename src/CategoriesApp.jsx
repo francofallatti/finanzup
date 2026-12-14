@@ -67,6 +67,8 @@ function MonthAmount({ spent, kind, previousLabel }) {
 // which categories are in use, and how much went through each one in the month on screen.
 export default function CategoriesApp({ initial }) {
   const [categories, setCategories] = useState(initial.categories)
+  // The names of the shops (edited in the settings): they go in the backup of the categories.
+  const [merchants, setMerchants] = useState(initial.merchants ?? [])
   const [cardExpenses, setCardExpenses] = useState(initial.cardExpenses)
   const [movements, setMovements] = useState(initial.movements)
   // Everything filed under a category, both together.
@@ -274,6 +276,7 @@ export default function CategoriesApp({ initial }) {
   const restore = async (backup) => {
     await restoreBackup(backup)
     setCategories(backup.categories)
+    setMerchants(backup.merchants ?? [])
   }
 
   return (
@@ -581,7 +584,7 @@ export default function CategoriesApp({ initial }) {
       )}
 
       {backupOpen && (
-        <BackupModal categories={categories} expenses={expenses} onRestore={restore} onClose={closeBackup} />
+        <BackupModal categories={categories} merchants={merchants} expenses={expenses} onRestore={restore} onClose={closeBackup} />
       )}
     </div>
   )

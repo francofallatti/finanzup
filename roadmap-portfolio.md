@@ -1,6 +1,6 @@
 # Roadmap: portfolio
 
-Qué falta en la pantalla del portfolio (`/`), qué mejorar y en qué orden. Arriba va lo pendiente y al final lo hecho, los dos con las mismas secciones numeradas. Al terminar algo, marcalo con `[x]`, pasalo a su sección dentro de "Hecho" y actualizá `CLAUDE.md` si cambió la arquitectura.
+Qué falta en la pantalla del portfolio (`/portfolio`; hasta el 14/12/2026 era el inicio, `/`), qué mejorar y en qué orden. Arriba va lo pendiente y al final lo hecho, los dos con las mismas secciones numeradas. Al terminar algo, marcalo con `[x]`, pasalo a su sección dentro de "Hecho" y actualizá `CLAUDE.md` si cambió la arquitectura.
 
 Lo que es de toda la app (el ejecutable, el menú, las herramientas) está en `ROADMAP.md`. Hasta el cambio de nombre a FinanzUp, este era el roadmap general: por eso tiene casi toda la historia.
 

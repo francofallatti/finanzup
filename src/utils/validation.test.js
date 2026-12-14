@@ -10,6 +10,7 @@ import {
   isValidTargets,
   isValidSpending,
   isValidCategory,
+  isValidMerchant,
   isValidMovement,
   isValidSettings,
   isValidTransaction,
@@ -368,6 +369,24 @@ describe('isValidBudget', () => {
     expect(isValidBudget({ income: 1000, groups: [], extra: true })).toBe(false)
     expect(isValidBudget({ income: 1000 })).toBe(false)
     expect(isValidBudget(null)).toBe(false)
+  })
+})
+
+describe('isValidMerchant', () => {
+  const merchant = { id: 'm1', name: 'Uber', patterns: ['UBER', 'UBR PENDING'] }
+
+  it('accepts a name with its patterns', () => {
+    expect(isValidMerchant(merchant)).toBe(true)
+  })
+
+  it('rejects a missing name or id, and patterns that are empty, repeated or not a list', () => {
+    expect(isValidMerchant({ ...merchant, name: '' })).toBe(false)
+    expect(isValidMerchant({ ...merchant, name: ' Uber' })).toBe(false)
+    expect(isValidMerchant({ ...merchant, id: undefined })).toBe(false)
+    expect(isValidMerchant({ ...merchant, patterns: [] })).toBe(false)
+    expect(isValidMerchant({ ...merchant, patterns: ['UBER', 'uber'] })).toBe(false)
+    expect(isValidMerchant({ ...merchant, patterns: 'UBER' })).toBe(false)
+    expect(isValidMerchant({ id: 'm1', name: 'Uber' })).toBe(false)
   })
 })
 

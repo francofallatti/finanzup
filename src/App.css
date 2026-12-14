@@ -1118,6 +1118,7 @@ body {
 }
 
 .modal__form input,
+.modal__form textarea,
 .modal__form select {
   padding: 10px;
   background: var(--surface-2);
@@ -2598,7 +2599,7 @@ tbody tr:hover {
   font-size: 13px;
 }
 
-/* Expense manager (/expenses) */
+/* Expense manager (/) */
 
 .budget-month .icon-button:disabled {
   opacity: 0.3;
@@ -3235,6 +3236,30 @@ h3 .categories__spent {
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+/* What hangs from a row of the settings (the descriptions under "Gestionar descripción"):
+   folded with the button of the row, and set in from it. */
+.settings__fold {
+  align-self: flex-start;
+  margin-top: 6px;
+}
+
+.settings__row--sub {
+  margin-left: 34px;
+  padding: 10px 4px 10px 14px;
+  border-left: 2px solid var(--border);
+}
+
+/* A form with one field (trying a description). */
+.modal--small {
+  max-width: 380px;
+}
+
+/* The texts of a shop, one per line. */
+.modal__form textarea {
+  font-family: inherit;
+  resize: vertical;
 }
 
 /* A choice in a row of the settings screen (the dollar of the accounts' total). */

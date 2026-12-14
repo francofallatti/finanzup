@@ -1,6 +1,6 @@
 # Roadmap: configuración
 
-Qué va a tener la pantalla de configuración (`/settings`) y en qué orden. La idea: un solo lugar para lo que hoy está repartido por la app (la key de Finnhub en el menú, un botón "Backup" en cada pantalla, las preferencias que cada pantalla recuerda por su lado) y para lo que vale para toda la app. Por ahora tiene los backups (el de cada pantalla y el de toda la app), las conexiones y la key de Finnhub; lo demás sigue repartido. Arriba va lo pendiente y al final lo hecho.
+Qué va a tener la pantalla de configuración (`/settings`) y en qué orden. La idea: un solo lugar para lo que hoy está repartido por la app (la key de Finnhub en el menú, un botón "Backup" en cada pantalla, las preferencias que cada pantalla recuerda por su lado) y para lo que vale para toda la app. Por ahora tiene los backups (el de cada pantalla y el de toda la app), las conexiones y la key de Finnhub, el dólar del total de las cuentas, los nombres de comercios, empezar de cero, las categorías de arranque y la versión; lo demás sigue repartido. Arriba va lo pendiente y al final lo hecho.
 
 Lo de abajo son sugerencias para ir eligiendo: nada está decidido.
 
@@ -19,7 +19,7 @@ Lo de abajo son sugerencias para ir eligiendo: nada está decidido.
 ### 3. Preferencias de la app
 
 - [ ] **Las preferencias con los datos, no con el navegador**: la moneda, el menú abierto o cerrado, el orden de la tabla, "Top 5 | Todos", el último color y la fecha del último backup viven en `localStorage`, así que no viajan a otra compu ni entran en un backup. Pasarlas a `settings.json`.
-- [ ] **Pantalla de inicio**: cuál se abre en `/` (hoy el portfolio; el plan es que sea el gestor de gastos).
+- [ ] **Pantalla de inicio**: elegir cuál se abre en `/` (hoy es siempre el gestor de gastos).
 - [ ] **Qué pantallas se ven en el menú** y en qué orden, para esconder las que no se usan.
 - [ ] **Volver a los valores de fábrica**: borrar lo recordado en el navegador.
 - [ ] **Tema**: hoy solo hay tema oscuro.
@@ -31,6 +31,10 @@ Lo de abajo son sugerencias para ir eligiendo: nada está decidido.
 ### 5. Acerca de
 
 - [ ] **Enlaces a los roadmaps** o a un resumen de lo que viene.
+
+### 6. Importación
+
+- [ ] **Guardar un nombre de comercio desde la vista previa de una importación**, al ver un texto que ninguno toma. Depende de la importación de resúmenes.
 
 ## Hecho
 
@@ -55,3 +59,7 @@ Lo de abajo son sugerencias para ir eligiendo: nada está decidido.
 ### 5. Acerca de
 
 - [x] **Versión de la app** y enlace a la última publicada: la configuración muestra la versión del ejecutable y avisa si en GitHub hay una más nueva. Cada Release lleva su versión adentro.
+
+### 6. Importación
+
+- [x] **Gestionar descripción** (los nombres de comercios), en la sección "Tarjetas de crédito": una lista donde cada comercio tiene el nombre con el que se guarda y los textos con los que lo trae el resumen ("UBER", "UBR PENDING" → "Uber"). Un texto coincide si contiene alguno, sin mirar mayúsculas ni acentos, y gana el más largo. Con "Probar" se pega un texto del resumen y se ve cómo quedaría. Van en el backup de las categorías. Es el primer paso de la importación de resúmenes (`roadmap-creditcard.md`): todavía nada los usa.

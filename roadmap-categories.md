@@ -8,7 +8,7 @@ Las categorías son de toda la app: las usa el gestor de gastos (`roadmap-expens
 
 ### 3. Más adelante
 
-- [ ] **Usar las reglas al importar un resumen**: que cada gasto importado llegue con la categoría que proponen las palabras clave. Depende de que exista la importación de resúmenes (`roadmap-creditcard.md`).
+- [ ] **Usar las reglas al importar un resumen**: que cada gasto importado llegue con la categoría que proponen las palabras clave. Se aplican sobre el nombre del comercio ya limpio ("Uber", no "UBR PENDING"; ver los nombres de comercios en `roadmap-settings.md`). Depende de que exista la importación de resúmenes (`roadmap-creditcard.md`).
 
 ## Hecho
 

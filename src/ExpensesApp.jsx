@@ -24,7 +24,7 @@ import { localDay } from './utils/validation.js'
 // 'dic 26', from '2026-12'.
 const monthLabel = (month) => formatMonth(new Date(`${month}-15T12:00`))
 
-// The expense manager (/expenses): what came in and what went out in a month, day by day
+// The expense manager, the home of the app (/): what came in and what went out in a month, day by day
 // and by category, in pesos and in dollars, each on its own. It keeps its own document
 // (movements.json); the categories and the accounts are only read. The payments of card
 // statements that were sent here (`expenses` in the payment) show as expenses too: they are
@@ -160,7 +160,7 @@ export default function ExpensesApp({ initial }) {
 
   return (
     <div className="app">
-      <AppMenu menu={menu} current="/expenses" />
+      <AppMenu menu={menu} current="/" />
       <header className="header">
         <div className="header__aside">
           <MenuButton menu={menu} />

@@ -1,6 +1,7 @@
 // What the write endpoints (server/api.js) accept in each JSON document.
 import { ACCOUNT_CURRENCIES, PORTFOLIO_DOLLARS, PORTFOLIO_LINKS } from './accounts.js'
 import { CATEGORY_ICONS, CATEGORY_KINDS, areValidKeywords } from './categories.js'
+import { areValidPatterns } from './merchants.js'
 import { CARD_NETWORKS } from './cards.js'
 
 // Local date, with the time of day when it's known.
@@ -334,6 +335,11 @@ export const isValidTransfer = (transfer, today = localDay()) =>
 // A category (categories.json): `kind` says whether it is for expenses or for income, and
 // `icon` is one of CATEGORY_ICONS. A subcategory has `parentId`; the API checks that it fits.
 // `keywords` are the texts that file an expense under it on their own (see suggestCategory).
+// A merchant (merchants.json): the `name` an imported expense is saved under when its text
+// has one of the `patterns` (see matchMerchant). The API checks that it shares none.
+export const isValidMerchant = (merchant) =>
+  isText(merchant.id) && isText(merchant.name) && merchant.name === merchant.name.trim() && areValidPatterns(merchant.patterns)
+
 export const isValidCategory = (category) =>
   isText(category.id) &&
   isText(category.name) &&

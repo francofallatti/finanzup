@@ -37,8 +37,10 @@ import {
   isValidTargets,
   isValidSpending,
   isValidTransaction,
+  isValidMerchant,
   isValidTransfer,
 } from '../src/utils/validation.js'
+import { findMerchantError } from '../src/utils/merchants.js'
 import { restoreData } from '../scripts/restoreData.js'
 import { writeJson as writeJsonFile } from './jsonFile.js'
 import { STARTER_ASSETS } from './starterAssets.js'
@@ -71,7 +73,9 @@ const EMPTY_DOCUMENTS = {
   [SPENDING_FILE]: [],
   // The categories of the whole app (/categories).
   'categories.json': STARTER_CATEGORIES,
-  // The expense manager (/expenses): what came in and what went out.
+  // The names an import saves the shops under (/settings).
+  'merchants.json': [],
+  // The expense manager (/): what came in and what went out.
   'movements.json': [],
   // Its movements that repeat every month.
   [MOVEMENT_RULES_FILE]: [],
@@ -86,7 +90,7 @@ const EMPTY_DOCUMENTS = {
 const EMPTY_BACKUPS = {
   portfolio: { assets: STARTER_ASSETS, transactions: [], targets: [] },
   cards: { cards: [], expenses: [], recurring: [], spending: [] },
-  categories: { categories: STARTER_CATEGORIES },
+  categories: { categories: STARTER_CATEGORIES, merchants: [] },
   accounts: { accounts: [], transfers: [] },
   movements: { movements: [], repeating: [] },
   budget: budgetToBackup(EMPTY_DOCUMENTS[BUDGET_FILE]),
@@ -448,6 +452,15 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null 
       uniqueKey: 'id',
       idKey: 'id',
       editable: { key: 'id', fields: ['type', 'description', 'amount', 'currency', 'categoryId', 'accountId', 'day'] },
+    },
+    // The names of the shops: a name and a pattern are of one merchant.
+    '/api/merchants': {
+      file: dataFile('merchants.json'),
+      validate: (merchant) =>
+        isValidMerchant(merchant) && !findMerchantError(merchant, readJson(dataFile('merchants.json'))),
+      uniqueKey: 'id',
+      idKey: 'id',
+      editable: { key: 'id', fields: ['name', 'patterns'] },
     },
     '/api/categories': {
       file: dataFile('categories.json'),

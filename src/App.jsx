@@ -286,7 +286,7 @@ export default function App({ initial, keyAsked }) {
   return (
     <MoneyContext.Provider value={money}>
       <div className="app">
-        <AppMenu menu={menu} current="/" connections={connections} />
+        <AppMenu menu={menu} current="/portfolio" connections={connections} />
         <PortfolioHeader totals={totals} dayChange={dayChange} results={results} returns={returns}>
           <MenuButton menu={menu} connections={connections} />
           <CurrencyToggle currency={currency} rates={dollar.rates} failed={dollar.failed} onChange={changeCurrency} />

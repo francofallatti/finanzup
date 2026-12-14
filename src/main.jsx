@@ -22,12 +22,12 @@ const LOADERS = {
     const [{ default: CreditCardsApp }, data] = await Promise.all([import('./CreditCardsApp.jsx'), loadCardData()])
     return <CreditCardsApp initial={data} />
   },
-  '/': async () => {
+  '/portfolio': async () => {
     const [{ default: App }, { settings, ...data }] = await Promise.all([import('./App.jsx'), loadData()])
     setFinnhubKey(settings.finnhubKey)
     return <App initial={data} keyAsked={settings.keyAsked} />
   },
-  '/expenses': async () => {
+  '/': async () => {
     const [{ default: ExpensesApp }, data] = await Promise.all([import('./ExpensesApp.jsx'), loadMovementData()])
     return <ExpensesApp initial={data} />
   },
@@ -57,7 +57,7 @@ const LOADERS = {
     return <SettingsApp initial={data} />
   },
 }
-// Any other address shows the portfolio.
+// Any other address shows the home, the expense manager ('/expenses', where it used to be, too).
 const address = window.location.pathname.replace(/\/+$/, '') || '/'
 const path = LOADERS[address] ? address : '/'
 // The dev server marks its tabs ('CI · Categorías · FinanzUp'), to tell them from the ones of

@@ -135,12 +135,20 @@ const categories = [
   { id: 'k3', name: 'Verdulería', color: '#4ade80', icon: 'shopping-cart', kind: 'expense', parentId: 'k1' },
 ]
 
+// The names of the shops go in the backup of the categories.
+const merchants = [
+  { id: 'm1', name: 'Uber', patterns: ['UBER', 'PAYU*AR*UBER, "SA"'] },
+  { id: 'm2', name: 'Bazar casa', patterns: ['Bazar del Centro'] },
+]
+
 describe('the backup of the categories', () => {
-  it('rebuilds exactly the categories, in a file of its own', () => {
-    const csv = toBackupCsv({ categories })
-    expect(csv.split('\r\n')[0]).toBe('record,id,name,color,icon,kind,parentId,keywords,archived')
-    expect(parseBackupCsv(csv)).toEqual({ categories })
-    expect(parseBackupCsv(toBackupCsv({ categories: [] }))).toEqual({ categories: [] })
+  it('rebuilds exactly the categories and the names of the shops, in a file of its own', () => {
+    const csv = toBackupCsv({ categories, merchants })
+    expect(csv.split('\r\n')[0]).toBe('record,id,name,color,icon,kind,parentId,keywords,archived,patterns')
+    expect(parseBackupCsv(csv)).toEqual({ categories, merchants })
+    expect(parseBackupCsv(toBackupCsv({ categories }))).toEqual({ categories, merchants: [] })
+    expect(parseBackupCsv(toBackupCsv({ categories: [] }))).toEqual({ categories: [], merchants: [] })
+    expect(backupKind({ merchants })).toBe('categories')
     expect(backupKind({ categories })).toBe('categories')
     expect(backupFileName(new Date(2026, 10, 5), 'categories')).toBe('categories-backup-2026-11-05.csv')
     // The other files are still told apart from it.
@@ -151,7 +159,7 @@ describe('the backup of the categories', () => {
   it('reads a file exported before there were subcategories, keywords or archived ones', () => {
     const [{ keywords, ...main }] = categories
     const old = ['record,id,name,color,icon,kind', 'category,k1,Supermercado,#4ade80,shopping-cart,expense', 'end,1,,,,', '']
-    expect(parseBackupCsv(old.join('\n'))).toEqual({ categories: [main] })
+    expect(parseBackupCsv(old.join('\n'))).toEqual({ categories: [main], merchants: [] })
   })
 
   it('accepts valid categories and rejects the ones that are not', () => {
@@ -166,10 +174,21 @@ describe('the backup of the categories', () => {
     expect(findBackupError({ ...cardData, categories }, TODAY)).toMatch(/mezcla/)
   })
 
+  it('accepts valid names of shops and rejects the ones that are not', () => {
+    expect(findBackupError({ categories, merchants }, TODAY)).toBeNull()
+    expect(findBackupError({ categories, merchants: [{ ...merchants[0], patterns: [] }] }, TODAY)).toMatch(/comercio Uber/)
+    expect(findBackupError({ categories, merchants: [merchants[0], merchants[0]] }, TODAY)).toMatch(/comercio repetido/)
+    expect(findBackupError({ categories, merchants: [...merchants, { id: 'm3', name: 'Viajes', patterns: ['uber'] }] }, TODAY)).toMatch(
+      /"uber" ya es un texto de Viajes/,
+    )
+    expect(findBackupError({ categories, merchants: [...merchants, { id: 'm3', name: 'uber', patterns: ['DIDI'] }] }, TODAY)).toMatch(/se llama uber/i)
+  })
+
   it('compares the categories with the ones there are', () => {
     const current = { categories: [{ ...categories[0], name: 'Súper' }, { ...categories[1], id: 'k9' }] }
     expect(summarizeRestore(current, { categories })).toEqual({
       categories: { total: 3, added: 2, changed: 1, removed: 1 },
+      merchants: { total: 0, added: 0, changed: 0, removed: 0 },
     })
   })
 })
@@ -537,7 +556,7 @@ describe('the backup of the whole app', () => {
   const backups = {
     portfolio: { assets: [{ symbol: 'USDT', name: 'Tether', type: 'crypto', color: '#26a17b', price: 1 }], transactions: [], targets: [] },
     cards: { cards: [card], expenses: [expense], recurring: [], spending: [] },
-    categories: { categories: [] },
+    categories: { categories: [], merchants: [] },
     accounts: { accounts: [], transfers: [] },
     movements: { movements: [], repeating: [] },
     budget: budgetToBackup({ income: 1000, groups: [] }),

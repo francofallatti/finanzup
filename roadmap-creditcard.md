@@ -19,7 +19,7 @@ Lo que es de toda la app está en `ROADMAP.md`.
 ### 3. Uso diario
 
 - [ ] **Buscar y ordenar en la tabla de gastos** (por descripción, por monto), y paginar cuando sean muchos.
-- [ ] **Importar el resumen** del banco (PDF o CSV) en vez de cargar gasto por gasto.
+- [ ] **Importar el resumen** del banco (PDF o CSV) en vez de cargar gasto por gasto. Los nombres de comercios ya están (Configuración, ver `roadmap-settings.md`): falta leer el archivo y una vista previa con el texto del resumen, el nombre con el que se guarda y la categoría, editable antes de confirmar. Cada gasto importado guarda también el texto original, para no duplicar al reimportar. Hace falta un resumen de ejemplo.
 - [ ] **Pagar los dólares de un resumen desde una cuenta en dólares.** Hoy el pago sale entero de una cuenta en pesos, con los dólares a su cotización.
 - [ ] **Aviso al pasar el límite** al cargar un gasto. Hoy se puede cargar igual y la barra queda en rojo.
 
@@ -41,7 +41,7 @@ Lo que es de toda la app está en `ROADMAP.md`.
 - [x] **Cuotas.** Un gasto se carga con su total y la cantidad de cuotas; cada una cae en un mes.
 - [x] **Día de cierre y de vencimiento por tarjeta.** Lo comprado después del cierre entra en el resumen siguiente, y cada cuota se da por pagada cuando pasa su vencimiento. "Vence este mes" y "Vence el mes que viene" salen de esas fechas, igual que el gráfico por mes. Una tarjeta sin esos días sigue como antes: cada cuota vence a fin de mes.
 - [x] **Fechas reales de cada resumen.** El banco corre el cierre y el vencimiento unos días cada mes: en el formulario de la tarjeta se corrigen las fechas del resumen del mes pasado, de este y del que viene. Los que no se cargan siguen estimados con los días fijos.
-- [x] **Aviso de fechas estimadas.** El panel de tarjetas avisa mientras el resumen abierto, o el que cerró y todavía no venció, sigue con fechas estimadas, con un botón para cargarlas. En el formulario de la tarjeta, "Ver resúmenes anteriores" deja corregir los más viejos que el del mes pasado.
+- [x] **Aviso de fechas estimadas.** El panel de tarjetas avisa mientras el resumen abierto, o el que cerró y todavía no venció, sigue con fechas estimadas (hoy, un punto amarillo en la rueda, y un calendario al lado de esa tarjeta para cargarlas). En el formulario de la tarjeta, "Ver resúmenes anteriores" deja corregir los más viejos que el del mes pasado.
 - [x] **Los resúmenes cerrados no se mueven.** Cambiar el día de cierre o de vencimiento de una tarjeta vale para los resúmenes abiertos: los que ya cerraron quedan guardados con las fechas que tenían, así los gastos viejos no cambian de resumen.
 - [x] **Gastos en dólares.** Un gasto se carga en pesos o en dólares. Los de dólares se ven en dólares en la tabla y cuentan en pesos, al dólar tarjeta de hoy, en el límite y el gráfico.
 - [x] **Pago mínimo o parcial.** El pago de un resumen se carga en un formulario: fecha, todo o una parte (o nada). Lo que queda sin pagar pasa al resumen siguiente, sigue ocupando límite y se ve como saldo financiado.
@@ -56,14 +56,14 @@ Lo que es de toda la app está en `ROADMAP.md`.
 
 ### 2. Lo que quedó afuera de la imagen de referencia
 
-- [x] **Límite de gasto mensual**, con su anillo de avance: un tope propio para lo que se compra con las tarjetas en el mes, aparte del límite del banco. Es uno solo para todas las tarjetas, en pesos; cuenta cada compra entera el mes en que se hace, aunque sea en cuotas. El anillo se pone rojo al pasarse y dice cuánto queda o por cuánto se pasó. Va en el backup de las tarjetas.
+- [x] **Límite de gasto mensual**, con su barra de avance (empezó como un anillo): un tope propio para lo que se compra con las tarjetas en el mes, aparte del límite del banco. Es uno solo para todas las tarjetas, en pesos; cuenta cada compra entera el mes en que se hace, aunque sea en cuotas. La barra se pone roja al pasarse y dice cuánto queda o por cuánto se pasó. Va en el backup de las tarjetas.
 
 ### 3. Uso diario
 
 - [x] **Gastos que se repiten** (suscripciones, débitos automáticos): se marcan con "Se repite todos los meses" y la app carga uno cada mes, en su día, también los de los meses en que estuvo cerrada. Cada mes es un gasto aparte: cambiar el precio en el último vale para lo que viene y no toca los anteriores. Al borrar uno pregunta si es solo ese o si no se repite más.
 - [x] **Los gastos que se repiten en "Vence el mes que viene".** Lo que las suscripciones van a cargar de acá a fin del mes que viene ya cuenta en "Vence este mes" y "Vence el mes que viene", cada cargo en el resumen que le toca. No ocupa límite ni aparece en la tabla hasta que llega su día.
 - [x] **Recordar la vista del gráfico** (día, mes o año) y la tarjeta elegida entre visitas, en el navegador.
-- [x] **Carrusel de tarjetas y pantalla que no se mueve** (issue #1 del repo público): los botones redondos debajo de la tarjeta pasan a la anterior y a la siguiente (todas, cada una, y de vuelta a todas); la lista para editar y quitar se abre con la rueda "Administrar tarjetas" del encabezado, en un formulario aparte (`ManageCardsModal`). El gráfico de gastos ya no se estira con el panel, y las columnas de la tabla de gastos tienen ancho fijo.
+- [x] **Carrusel de tarjetas y pantalla que no se mueve** (issue #1 del repo público): los botones redondos debajo de la tarjeta pasan a la anterior y a la siguiente (todas, cada una, y de vuelta a todas); la lista para editar y quitar se abre con la rueda del encabezado ("Configuración de tarjetas"), en un formulario aparte (`ManageCardsModal`). El gráfico de gastos ya no se estira con el panel, y las columnas de la tabla de gastos tienen ancho fijo.
 - [x] **Tarjetas como un mazo animado**: se pasa de una a otra deslizando la de arriba (o con las flechas), que al pasar el mouse se levanta, se inclina y brilla. Cada tarjeta lleva chip, contactless y el logo de su marca (Visa, Mastercard o American Express: se elige en su formulario o sale del nombre), y una de color oscuro tiene texto claro y más reflejo.
 
 ### 4. Calidad técnica

@@ -1,8 +1,8 @@
 # Roadmap: gestor de gastos
 
-Qué va a tener el gestor de gastos (`/expenses`) y en qué orden. Hoy tiene la primera pantalla: los movimientos del mes, con su saldo, dos gráficos y el formulario. Arriba va lo pendiente y al final lo hecho.
+Qué va a tener el gestor de gastos (`/`) y en qué orden. Hoy tiene los movimientos del mes, en pesos y en dólares, con su saldo, dos gráficos, el formulario, los que se repiten y los pagos de las tarjetas. Arriba va lo pendiente y al final lo hecho.
 
-Va a ser el inicio de la app (ver `ROADMAP.md`): lo que entra y lo que sale todos los días, en un solo lugar.
+Es el inicio de la app: lo que entra y lo que sale todos los días, en un solo lugar.
 
 ## Pendiente
 
@@ -15,11 +15,11 @@ Va a ser el inicio de la app (ver `ROADMAP.md`): lo que entra y lo que sale todo
 ### 4. Uso diario
 
 - [ ] **Importar el resumen del banco o de la billetera** (CSV) en vez de cargar movimiento por movimiento.
-- [ ] **Pasar a ser el inicio** (`/`) cuando esté estable.
 
 ## Hecho
 
 - [x] **La dirección `/expenses`**, en el menú lateral.
+- [x] **Pasó a ser el inicio** (`/`), primero en el menú. `/expenses` lo sigue mostrando, como cualquier dirección que no es una pantalla; el portfolio está en `/portfolio`.
 - [x] **Documento de movimientos** (`movements.json`): `{ id, date, type, amount, description, categoryId? }`, con `type` en `income` o `expense`. Con su validador (`isValidMovement`), su endpoint (`/api/movements`) y sus tests. No se guarda nada derivado: saldos y totales se calculan (`utils/movements.js`).
 - [x] **La pantalla**: el mes elegido arriba (lo que entró, lo que salió y el saldo), los movimientos agrupados por día y el formulario para agregar, editar y borrar.
 - [x] **Navegar por mes**, con el mes actual al entrar.
