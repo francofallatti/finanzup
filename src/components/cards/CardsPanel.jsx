@@ -1,19 +1,9 @@
-import { useState } from 'react'
-import { CalendarClock, ChevronDown, ChevronUp, History, Pencil, Plus, Trash2 } from 'lucide-react'
-import ConfirmButton from '../ConfirmButton.jsx'
-import { DOLLAR_NAMES, dollarKind, isPartialPayment, usedShare } from '../../utils/cards.js'
+import { ChevronLeft, ChevronRight, History, Plus, Settings } from 'lucide-react'
+import CardDeck from './CardDeck.jsx'
+import { DOLLAR_NAMES, NEARLY_FULL, dollarKind, isPartialPayment, usedShare } from '../../utils/cards.js'
 import { formatARS, formatIsoDate, formatMonth, formatPesosAndDollars } from '../../utils/format.js'
 
-// Only the last four digits are ever kept; a card without them shows none.
-const maskedNumber = (card) => (card.last4 ? `•••• ${card.last4}` : '••••')
-
-// When the open statement closes and is paid ('· cierra el 28/11, vence el 04/12'), for a
-// card that has its days or the real dates loaded.
 const shortDay = (date) => formatIsoDate(date).slice(0, 5)
-const closingNote = ({ closingDay, statement }) =>
-  closingDay || !statement.estimated
-    ? ` · cierra el ${shortDay(statement.closing)}, vence el ${shortDay(statement.due)}${statement.estimated ? ' (estimado)' : ''}`
-    : ''
 
 const monthLabel = (month) => formatMonth(new Date(`${month}-15T12:00`))
 
@@ -41,39 +31,20 @@ const pesosNote = (card) => {
 
 const hasAmounts = ({ pesos, usd }) => pesos > 0 || usd > 0
 
-// "el resumen de dic 26 tiene" or "los resúmenes de nov 26 y dic 26 tienen".
-const estimatedNote = (statements) => {
-  const names = statements.map(({ month }) => monthLabel(month)).join(' y ')
-  return statements.length === 1 ? `el resumen de ${names} tiene` : `los resúmenes de ${names} tienen`
-}
-
-// From this share of the limit on, the meters turn red.
-const NEARLY_FULL = 90
 const meterClass = (share) => (share >= NEARLY_FULL ? ' is-full' : '')
 
-// The card itself, in its color.
-function CardFace({ card }) {
-  return (
-    <div className="card-face" style={{ '--card-color': card.color }}>
-      <div className="card-face__row">
-        <span>Tarjeta de crédito</span>
-        <span>{maskedNumber(card)}</span>
-      </div>
-      <strong className="card-face__name">{card.name}</strong>
-      <div className="card-face__row">
-        <span>Límite</span>
-        <span>{formatARS(card.limit)}</span>
-      </div>
-    </div>
-  )
-}
-
-// The empty frame of a card: where the next one goes.
+// The frame of a card that is not there yet, grey and dashed, with a plus in the middle:
+// touching it adds the first one.
 function EmptyCard({ onAdd }) {
   return (
-    <button type="button" className="card-face card-face--empty" onClick={onAdd}>
-      <Plus size={20} />
-      Agregar tarjeta
+    <button
+      type="button"
+      className="card-face card-face--empty"
+      aria-label="Agregar tarjeta"
+      title="Agregar tarjeta"
+      onClick={onAdd}
+    >
+      <Plus size={40} strokeWidth={1.5} />
     </button>
   )
 }
@@ -103,9 +74,11 @@ function LimitMeter({ label, used, limit }) {
   )
 }
 
-// The cards, stacked: the selected one on top (or the first) and the meter of how much of
-// the limit is in use, of that card or of all of them. The round button unfolds the list,
-// with a bar per card, where they are edited, deleted and added.
+// The cards, as a deck (CardDeck): the selected one on top (or the first) and the meter of how much of
+// the limit is in use, of that card or of all of them. The round buttons under it go through
+// them like a carousel, and so does dragging the card on top: all of them, then each card,
+// and back to all. The gear in the header (`onManage`) opens the list where they are edited,
+// deleted and added (ManageCardsModal).
 // `cards` come with their usage (cardUsage) and `total` is the one of all (totalUsage).
 // What is measured against the limit is in pesos, dollars included; what falls due is
 // listed per currency.
@@ -114,41 +87,33 @@ function LimitMeter({ label, used, limit }) {
 // (`onPay(card, month)` opens the form): from then on it stops taking limit, but for what
 // the payment leaves unpaid. With dollars on it, it says what it all adds up to in pesos and
 // at which dollar. `onOpenHistory` opens the list of the statements that already closed.
-// A card whose current statements still have estimated dates says so, with a button that
-// opens its form to load the real ones.
+// While a card's current statements still have estimated dates, the gear carries a dot: the
+// real ones are loaded from the settings.
 export default function CardsPanel({
   cards,
   total,
   selectedId,
   onSelect,
   onAdd,
-  onEdit,
-  onDelete,
+  onManage,
   onPay,
   onOpenHistory,
 }) {
-  const [expanded, setExpanded] = useState(false)
-  const [error, setError] = useState('')
-  const top = cards.find((card) => card.id === selectedId) ?? cards[0]
-  const behind = cards.filter((card) => card !== top).slice(0, 2)
   const metered = cards.find((card) => card.id === selectedId) ?? null
+  // The stops of the carousel: all the cards together, then each one.
+  const stops = ['all', ...cards.map((card) => card.id)]
+  const step = (by) => {
+    const at = stops.indexOf(metered ? metered.id : 'all')
+    onSelect(stops[(at + by + stops.length) % stops.length])
+  }
 
   // The statements to pay: closed, not yet due and with something on them.
   const toPay = (metered ? [metered] : cards).filter(
     ({ closed }) => closed.pending && (closed.pesos > 0 || closed.usd > 0),
   )
 
-  // The cards with a statement still on estimated dates.
-  const toConfirm = (metered ? [metered] : cards).filter((card) => card.toConfirm.length > 0)
-
-  const remove = async (card) => {
-    setError('')
-    try {
-      await onDelete(card.id)
-    } catch (deleteError) {
-      setError(deleteError.message)
-    }
-  }
+  // Something is still to be loaded in the settings: a statement on estimated dates.
+  const pending = cards.some((card) => card.toConfirm.length > 0)
 
   return (
     <div className="card cards-panel">
@@ -164,8 +129,19 @@ export default function CardsPanel({
             >
               <History size={14} /> Resúmenes
             </button>
-            <button type="button" className="add-button add-button--small" onClick={onAdd}>
-              <Plus size={14} /> Agregar tarjeta
+            <button
+              type="button"
+              className="ghost-button ghost-button--icon"
+              aria-label="Configuración de tarjetas"
+              title={
+                pending
+                  ? 'Configuración: hay resúmenes con fechas estimadas para cargar'
+                  : 'Configuración: las tarjetas (editar, quitar, agregar) y el límite de gasto mensual'
+              }
+              onClick={onManage}
+            >
+              <Settings size={16} />
+              {pending && <span className="ghost-button__dot" data-testid="settings-pending" />}
             </button>
           </div>
         )}
@@ -174,26 +150,38 @@ export default function CardsPanel({
       {cards.length === 0 ? (
         <div className="cards-panel__empty">
           <EmptyCard onAdd={onAdd} />
-          <p className="chart__note">Todavía no hay tarjetas. Agregá la primera para empezar a cargar gastos.</p>
+          <p className="chart__note">Todavía no hay tarjetas. Tocá el + para agregar la primera y empezar a cargar gastos.</p>
         </div>
       ) : (
         <>
           <div className="cards-panel__top">
             <div className="card-stack">
-              <CardFace card={top} />
-              {behind.map((card) => (
-                <span key={card.id} className="card-stack__peek" style={{ '--card-color': card.color }} />
-              ))}
-              <button
-                type="button"
-                className="card-stack__toggle"
-                aria-expanded={expanded}
-                aria-label={expanded ? 'Plegar las tarjetas' : 'Ver todas las tarjetas'}
-                title={expanded ? 'Plegar las tarjetas' : 'Ver todas las tarjetas'}
-                onClick={() => setExpanded(!expanded)}
-              >
-                {expanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-              </button>
+              <CardDeck cards={cards} activeId={metered?.id} spread={!metered} onStep={step} />
+              {cards.length > 1 && (
+                <div className="card-stack__nav">
+                  <button
+                    type="button"
+                    className="card-stack__toggle"
+                    aria-label="Tarjeta anterior"
+                    title="Tarjeta anterior"
+                    onClick={() => step(-1)}
+                  >
+                    <ChevronLeft size={18} />
+                  </button>
+                  <span className="card-stack__position" aria-live="polite">
+                    {metered ? `${metered.name} · ${cards.indexOf(metered) + 1} de ${cards.length}` : 'Todas las tarjetas'}
+                  </span>
+                  <button
+                    type="button"
+                    className="card-stack__toggle"
+                    aria-label="Tarjeta siguiente"
+                    title="Tarjeta siguiente"
+                    onClick={() => step(1)}
+                  >
+                    <ChevronRight size={18} />
+                  </button>
+                </div>
+              )}
             </div>
 
             <LimitMeter
@@ -282,89 +270,6 @@ export default function CardsPanel({
             </ul>
           )}
 
-          {toConfirm.length > 0 && (
-            <ul className="estimate-list" aria-label="Resúmenes con fechas estimadas">
-              {toConfirm.map((card) => (
-                <li key={card.id}>
-                  <CalendarClock size={14} />
-                  <span>
-                    {card.name}: {estimatedNote(card.toConfirm)} fechas estimadas.
-                  </span>
-                  <button
-                    type="button"
-                    className="statement__reset"
-                    title="El banco corre el cierre y el vencimiento unos días cada mes: cargá las de tu resumen"
-                    onClick={() => onEdit(card)}
-                  >
-                    Cargar fechas
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          {expanded && (
-            <ul className="card-list">
-              {cards.map((card) => {
-                const share = usedShare(card.used, card.limit)
-                const selected = card.id === selectedId
-                return (
-                  <li key={card.id} className={`card-list__item${selected ? ' is-selected' : ''}`}>
-                    <button
-                      type="button"
-                      className="card-list__main"
-                      aria-pressed={selected}
-                      title={selected ? 'Ver todas las tarjetas' : `Ver solo ${card.name}`}
-                      onClick={() => onSelect(selected ? 'all' : card.id)}
-                    >
-                      <span className="card-list__chip" style={{ '--card-color': card.color }} />
-                      <span className="card-list__name">
-                        {card.name}{' '}
-                        <span className="muted">
-                          {maskedNumber(card)}
-                          {closingNote(card)}
-                        </span>
-                      </span>
-                      <span className="card-list__amounts">
-                        {formatARS(card.used)} <span className="muted">/ {formatARS(card.limit)}</span>
-                      </span>
-                      <span className={`card-list__bar${meterClass(share)}`}>
-                        <span style={{ width: `${share}%` }} />
-                      </span>
-                    </button>
-                    <div className="order__actions">
-                      <button
-                        type="button"
-                        className="order__edit"
-                        aria-label={`Editar ${card.name}`}
-                        onClick={() => onEdit(card)}
-                      >
-                        <Pencil size={14} />
-                      </button>
-                      <ConfirmButton
-                        className="order__delete"
-                        ariaLabel={`Quitar ${card.name}`}
-                        confirmLabel={
-                          card.expenseCount > 1
-                            ? `¿Quitar con sus ${card.expenseCount} gastos?`
-                            : card.expenseCount
-                              ? '¿Quitar con su gasto?'
-                              : '¿Quitar?'
-                        }
-                        onConfirm={() => remove(card)}
-                      >
-                        <Trash2 size={14} />
-                      </ConfirmButton>
-                    </div>
-                  </li>
-                )
-              })}
-              <li>
-                <EmptyCard onAdd={onAdd} />
-              </li>
-            </ul>
-          )}
-          {error && <p className="modal__error">{error}</p>}
         </>
       )}
     </div>

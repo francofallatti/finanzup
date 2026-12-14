@@ -113,6 +113,11 @@ describe('isValidSettings', () => {
 describe('isValidCard', () => {
   const card = { id: 'c1', name: 'Visa', limit: 500000, color: '#60a5fa' }
 
+  it('accepts the network drawn on it, one of the known ones', () => {
+    expect(isValidCard({ ...card, network: 'amex' })).toBe(true)
+    expect(isValidCard({ ...card, network: 'diners' })).toBe(false)
+  })
+
   it('accepts a card, with or without its last four digits', () => {
     expect(isValidCard(card)).toBe(true)
     expect(isValidCard({ ...card, last4: '0042' })).toBe(true)

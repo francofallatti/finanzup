@@ -370,7 +370,7 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null 
         const used = new Set(readJson(dataFile('card-expenses.json')).map((expense) => expense.cardId))
         return ids.some((id) => used.has(id)) ? 'No se puede borrar una tarjeta que tiene gastos' : null
       },
-      editable: { key: 'id', fields: ['name', 'last4', 'limit', 'color', 'closingDay', 'dueDay', 'statements', 'payments', 'dollar'] },
+      editable: { key: 'id', fields: ['name', 'last4', 'limit', 'color', 'closingDay', 'dueDay', 'statements', 'payments', 'dollar', 'network'] },
     },
     '/api/card-expenses': {
       file: dataFile('card-expenses.json'),

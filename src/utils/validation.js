@@ -1,6 +1,7 @@
 // What the write endpoints (server/api.js) accept in each JSON document.
 import { ACCOUNT_CURRENCIES, PORTFOLIO_DOLLARS, PORTFOLIO_LINKS } from './accounts.js'
 import { CATEGORY_ICONS, CATEGORY_KINDS, areValidKeywords } from './categories.js'
+import { CARD_NETWORKS } from './cards.js'
 
 // Local date, with the time of day when it's known.
 const TRANSACTION_DATE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/
@@ -216,6 +217,8 @@ export const isValidCard = (card) =>
   isOptional(card.payments, isPaymentList) &&
   // Without it, the dollars count at the card dollar.
   isOptional(card.dollar, (dollar) => dollar === 'official') &&
+  // The mark on the card. Without it, the name says.
+  isOptional(card.network, (network) => CARD_NETWORKS.includes(network)) &&
   // The day it closes and the day it is paid go together.
   (card.closingDay === undefined) === (card.dueDay === undefined)
 

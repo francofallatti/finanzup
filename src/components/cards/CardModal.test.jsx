@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import CardModal from './CardModal.jsx'
 import { TODAY, expenses, visa } from './cardFixtures.js'
+import { estimatedStatements } from '../../utils/cards.js'
 
 afterEach(cleanup)
 
@@ -22,6 +23,33 @@ const saved = async (onSubmit) => {
 const statementOf = (month) => screen.getByText(`Resumen de ${month}`, { exact: false }).closest('.statement')
 
 describe('CardModal', () => {
+  it('shows only the dates of a card, and saves the rest of it as it was', async () => {
+    const { onSubmit } = setup({ editing: visa, only: 'dates' })
+    expect(screen.getByRole('heading', { name: 'Fechas de Visa' })).toBeTruthy()
+    expect(screen.queryByLabelText('Nombre')).toBeNull()
+    expect(screen.queryByLabelText('Marca')).toBeNull()
+    expect(screen.getByLabelText('Día de cierre (opcional)').value).toBe('5')
+    fireEvent.change(within(statementOf('dic 26')).getByLabelText('Vence'), { target: { value: '2026-12-22' } })
+    save()
+    const card = await saved(onSubmit)
+    expect(card).toMatchObject({ id: 'c1', name: 'Visa', limit: 1000000, color: '#60a5fa', last4: '0042' })
+    // January, the open one, was left as estimated: saving confirms it as it is.
+    expect(card.statements).toEqual([
+      { month: '2026-12', closing: '2026-12-05', due: '2026-12-22' },
+      { month: '2027-01', closing: '2027-01-05', due: '2027-01-20' },
+    ])
+  })
+
+  it('confirms the estimated dates when saving without touching them', async () => {
+    const { onSubmit } = setup({ editing: visa, only: 'dates' })
+    const card = await (save(), saved(onSubmit))
+    expect(card.statements).toEqual([
+      { month: '2026-12', closing: '2026-12-05', due: '2026-12-20' },
+      { month: '2027-01', closing: '2027-01-05', due: '2027-01-20' },
+    ])
+    expect(estimatedStatements(card, TODAY)).toEqual([])
+  })
+
   it('does not save without a name or a limit, nor with half of the digits or of the days', () => {
     const { onSubmit } = setup()
     save()
@@ -91,7 +119,11 @@ describe('CardModal', () => {
     expect(statementOf('ene 27').textContent).toMatch(/estimado/)
 
     const card = await (save(), saved(onSubmit))
-    expect(card.statements).toEqual([{ month: '2026-12', closing: '2026-12-07', due: '2026-12-20' }])
+    // January went back to its estimate, and saving confirms it there.
+    expect(card.statements).toEqual([
+      { month: '2026-12', closing: '2026-12-07', due: '2026-12-20' },
+      { month: '2027-01', closing: '2027-01-05', due: '2027-01-20' },
+    ])
     expect(card).toMatchObject({ id: 'c1', name: 'Visa', closingDay: 5, dueDay: 20, last4: '0042' })
   })
 
@@ -114,7 +146,9 @@ describe('CardModal', () => {
     const card = await (save(), saved(onSubmit))
     expect(card.closingDay).toBe(15)
     expect(card.statements).toContainEqual({ month: '2026-12', closing: '2026-12-05', due: '2026-12-20' })
-    expect(card.statements.every((statement) => statement.month <= '2026-12')).toBe(true)
+    // The open one is confirmed with the new day, as the form showed it.
+    expect(card.statements).toContainEqual({ month: '2027-01', closing: '2027-01-15', due: '2027-01-20' })
+    expect(card.statements.every((statement) => statement.month <= '2027-01')).toBe(true)
   })
 
   it('shows the older statements on demand, back to the first expense of the card', () => {

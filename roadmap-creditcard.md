@@ -63,6 +63,8 @@ Lo que es de toda la app está en `ROADMAP.md`.
 - [x] **Gastos que se repiten** (suscripciones, débitos automáticos): se marcan con "Se repite todos los meses" y la app carga uno cada mes, en su día, también los de los meses en que estuvo cerrada. Cada mes es un gasto aparte: cambiar el precio en el último vale para lo que viene y no toca los anteriores. Al borrar uno pregunta si es solo ese o si no se repite más.
 - [x] **Los gastos que se repiten en "Vence el mes que viene".** Lo que las suscripciones van a cargar de acá a fin del mes que viene ya cuenta en "Vence este mes" y "Vence el mes que viene", cada cargo en el resumen que le toca. No ocupa límite ni aparece en la tabla hasta que llega su día.
 - [x] **Recordar la vista del gráfico** (día, mes o año) y la tarjeta elegida entre visitas, en el navegador.
+- [x] **Carrusel de tarjetas y pantalla que no se mueve** (issue #1 del repo público): los botones redondos debajo de la tarjeta pasan a la anterior y a la siguiente (todas, cada una, y de vuelta a todas); la lista para editar y quitar se abre con la rueda "Administrar tarjetas" del encabezado, en un formulario aparte (`ManageCardsModal`). El gráfico de gastos ya no se estira con el panel, y las columnas de la tabla de gastos tienen ancho fijo.
+- [x] **Tarjetas como un mazo animado**: se pasa de una a otra deslizando la de arriba (o con las flechas), que al pasar el mouse se levanta, se inclina y brilla. Cada tarjeta lleva chip, contactless y el logo de su marca (Visa, Mastercard o American Express: se elige en su formulario o sale del nombre), y una de color oscuro tiene texto claro y más reflejo.
 
 ### 4. Calidad técnica
 

@@ -8,6 +8,7 @@ import ExpensesTable from './components/cards/ExpensesTable.jsx'
 import RecurringDeleteModal from './components/cards/RecurringDeleteModal.jsx'
 import PaymentModal from './components/cards/PaymentModal.jsx'
 import StatementsModal from './components/cards/StatementsModal.jsx'
+import ManageCardsModal from './components/cards/ManageCardsModal.jsx'
 import SpendingChart from './components/cards/SpendingChart.jsx'
 import SpendingLimit from './components/cards/SpendingLimit.jsx'
 import SpendingLimitModal from './components/cards/SpendingLimitModal.jsx'
@@ -62,7 +63,8 @@ export default function CreditCardsApp({ initial }) {
     setFilter(next)
     savePreference(FILTER_KEY, next)
   }, [])
-  // null when closed; `card` or `expense` is the one being edited.
+  // null when closed; `card` or `expense` is the one being edited (`only: 'dates'` opens
+  // the card's form with just its dates).
   const [cardModal, setCardModal] = useState(null)
   const [expenseModal, setExpenseModal] = useState(null)
   const [backupOpen, setBackupOpen] = useState(false)
@@ -70,6 +72,8 @@ export default function CreditCardsApp({ initial }) {
   // list of past statements is open: it hides while a payment is.
   const [paymentModal, setPaymentModal] = useState(null)
   const [historyOpen, setHistoryOpen] = useState(false)
+  // The list where the cards are edited, deleted and added: it hides while a card's form is open.
+  const [manageOpen, setManageOpen] = useState(false)
   // The monthly spending limit, the user's own: `[{ monthly }]`, or `[]` without one.
   const [spending, setSpending] = useState(initial.spending)
   const [limitOpen, setLimitOpen] = useState(false)
@@ -139,6 +143,7 @@ export default function CreditCardsApp({ initial }) {
         dueDay: fields.dueDay ?? null,
         statements: fields.statements ?? null,
         dollar: fields.dollar ?? null,
+        network: fields.network ?? null,
       }
       await updateItem('/api/cards', id, changes)
       setCards((prev) => prev.map((item) => (item.id === id ? card : item)))
@@ -329,7 +334,6 @@ export default function CreditCardsApp({ initial }) {
       <SpendingLimit
         progress={progress}
         month={formatMonth(new Date(`${monthOf(today)}-15T12:00`))}
-        onEdit={() => setLimitOpen(true)}
       />
 
       <section className="charts charts--cards">
@@ -339,8 +343,7 @@ export default function CreditCardsApp({ initial }) {
           selectedId={selectedCard?.id ?? null}
           onSelect={setCardFilter}
           onAdd={() => setCardModal({ card: null })}
-          onEdit={(card) => setCardModal({ card })}
-          onDelete={deleteCard}
+          onManage={() => setManageOpen(true)}
           onPay={(card, month) => setPaymentModal({ cardId: card.id, month })}
           onOpenHistory={() => setHistoryOpen(true)}
         />
@@ -372,11 +375,27 @@ export default function CreditCardsApp({ initial }) {
       {cardModal && (
         <CardModal
           editing={cardModal.card}
+          only={cardModal.only}
           usedColors={cards.map((card) => card.color)}
           expenses={expenses}
           today={today}
           onSubmit={saveCard}
           onClose={closeCardModal}
+        />
+      )}
+
+      {manageOpen && !cardModal && !limitOpen && cards.length > 0 && (
+        <ManageCardsModal
+          cards={usage}
+          selectedId={selectedCard?.id ?? null}
+          onSelect={setCardFilter}
+          onAdd={() => setCardModal({ card: null })}
+          onEdit={(card) => setCardModal({ card })}
+          onDates={(card) => setCardModal({ card, only: 'dates' })}
+          onDelete={deleteCard}
+          monthlyLimit={monthlyLimit}
+          onEditLimit={() => setLimitOpen(true)}
+          onClose={() => setManageOpen(false)}
         />
       )}
 

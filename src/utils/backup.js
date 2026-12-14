@@ -47,7 +47,7 @@ const TRANSACTION_FIELDS = [
 ]
 // The target allocation of the portfolio goes with it.
 const TARGET_FIELDS = ['kind', 'key', 'percent']
-const CARD_FIELDS = ['id', 'name', 'limit', 'color', 'last4', 'closingDay', 'dueDay', 'statements', 'payments', 'dollar']
+const CARD_FIELDS = ['id', 'name', 'limit', 'color', 'last4', 'closingDay', 'dueDay', 'statements', 'payments', 'dollar', 'network']
 const EXPENSE_FIELDS = ['id', 'cardId', 'date', 'description', 'amount', 'installments', 'currency', 'categoryId', 'recurringId']
 // The expenses that repeat go with the cards.
 const RECURRING_FIELDS = ['id', 'cardId', 'description', 'amount', 'currency', 'categoryId', 'day', 'last']
@@ -89,7 +89,7 @@ const KINDS = {
     columns: ['record', ...new Set([...EXPENSE_FIELDS, ...CARD_FIELDS, ...RECURRING_FIELDS, ...SPENDING_FIELDS])],
     // A file from before the payments of the statements, the dollar of the card or the
     // categories: every release since the first one with cards can still be restored.
-    optional: ['payments', 'dollar', 'categoryId', 'recurringId', 'day', 'last', 'monthly'],
+    optional: ['payments', 'dollar', 'network', 'categoryId', 'recurringId', 'day', 'last', 'monthly'],
     file: 'cards-backup',
   },
   categories: {

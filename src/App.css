@@ -1476,8 +1476,38 @@ tbody tr:hover {
   gap: 16px;
 }
 
+/* One row per figure: its name on the left and the amount on the right. */
 .cards-panel__stats {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
   margin-top: 16px;
+}
+
+.cards-panel__stats div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cards-panel__stats dt {
+  font-size: 13px;
+}
+
+/* The amount at the right end and, to its left, what is already paid of it. */
+.cards-panel__stats dd {
+  display: flex;
+  flex-direction: row-reverse;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: 2px 10px;
+  margin: 0;
+  text-align: right;
+}
+
+.cards-panel__stats dd .label {
+  font-size: 12px;
 }
 
 .cards-panel__empty .card-face {
@@ -1493,28 +1523,93 @@ tbody tr:hover {
   align-items: center;
 }
 
-/* A card, in its own color. The text is dark: the palette is all light tones. */
+/* A card, in its own color. The text is dark on the light tones of the palette and light on
+   a dark color (`--card-ink`). */
 .card-face {
+  position: relative;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   width: 100%;
   max-width: 380px;
   aspect-ratio: 1.586;
-  padding: 16px;
+  padding: 16px 18px;
+  overflow: hidden;
   border-radius: 14px;
   background: linear-gradient(135deg, var(--card-color), color-mix(in srgb, var(--card-color) 62%, #1c1c24));
-  color: #111;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+  color: var(--card-ink, #111);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.08),
+    0 10px 24px rgba(0, 0, 0, 0.35);
+}
+
+/* A dark card: a touch of light from the corner and a brighter edge, like metal. */
+.card-face--dark {
+  background:
+    radial-gradient(120% 90% at 0% 0%, rgba(255, 255, 255, 0.16), transparent 60%),
+    linear-gradient(135deg, color-mix(in srgb, var(--card-color) 86%, #fff), var(--card-color) 45%, color-mix(in srgb, var(--card-color) 70%, #000));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 10px 24px rgba(0, 0, 0, 0.45);
+}
+
+.card-face > * {
+  position: relative;
+}
+
+/* A band of light across the card: it moves with the mouse (`--glare-x`). */
+.card-face > .card-face__sheen,
+.card-face > .card-face__glare {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.card-face__sheen {
+  background: linear-gradient(
+    110deg,
+    transparent 36%,
+    rgba(255, 255, 255, 0.07) 43%,
+    rgba(255, 255, 255, 0.2) 50%,
+    rgba(255, 255, 255, 0.07) 57%,
+    transparent 64%
+  );
+  background-size: 200% 100%;
+  background-position: calc(100% - var(--glare-x, 50%)) 0;
+  opacity: 0.55;
+}
+
+.card-face--dark .card-face__sheen {
+  opacity: 1;
+}
+
+/* The glare under the pointer: only on the card on top, while the mouse is over it. */
+.card-face__glare {
+  background: radial-gradient(
+    circle at var(--glare-x, 50%) var(--glare-y, 50%),
+    rgba(255, 255, 255, 0.28),
+    rgba(255, 255, 255, 0.08) 30%,
+    transparent 60%
+  );
+  opacity: 0;
+  transition: opacity 0.25s ease-out;
+}
+
+.card-deck__card.is-front:hover .card-face__glare {
+  opacity: 1;
 }
 
 .card-face__row {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   gap: 12px;
+  min-height: 24px;
   font-size: 12px;
   font-weight: 600;
-  opacity: 0.8;
+  opacity: 0.85;
 }
 
 .card-face__name {
@@ -1524,46 +1619,210 @@ tbody tr:hover {
   white-space: nowrap;
 }
 
+.card-face__number {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+}
+
+.card-face__chip-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.card-face__chip {
+  width: 40px;
+  border-radius: 6px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+.card-face__waves {
+  width: 18px;
+  opacity: 0.7;
+}
+
+/* The mark of the network, top right. */
+.card-face__network {
+  flex-shrink: 0;
+  height: 24px;
+  opacity: 1;
+}
+
+.card-face__network--visa {
+  height: auto;
+  font-size: 22px;
+  font-style: italic;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: #1a1f71;
+}
+
+.card-face--dark .card-face__network--visa {
+  color: #fff;
+}
+
+.card-face__network--amex {
+  display: grid;
+  place-items: center;
+  padding: 0 6px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.7);
+  background: #016fd0;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+/* The deck: every card in the same place, the ones behind lower, smaller and darker. */
+.card-deck {
+  --deck-step: 11px;
+  position: relative;
+  width: 100%;
+  max-width: 380px;
+  aspect-ratio: 1.586;
+  /* Room for the edges of the cards behind, the same folded or spread. */
+  margin-bottom: calc(var(--deck-behind, 0) * 20px);
+}
+
+.card-deck--spread {
+  --deck-step: 20px;
+}
+
+.card-deck__card {
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  transform: translateY(calc(var(--depth) * var(--deck-step))) scale(calc(1 - var(--depth) * 0.06));
+  transform-origin: bottom center;
+  filter: brightness(calc(1 - var(--depth) * 0.14));
+  transition:
+    transform 0.45s cubic-bezier(0.23, 1, 0.32, 1),
+    filter 0.45s ease-out,
+    opacity 0.3s ease-out;
+  user-select: none;
+}
+
+.card-deck__card.is-hidden {
+  opacity: 0;
+}
+
+.card-deck__card.is-front {
+  touch-action: pan-y;
+}
+
+.card-deck__card.is-front[tabindex] {
+  cursor: grab;
+}
+
+.card-deck__card.is-front:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+/* With the mouse over it, the card on top lifts and tilts toward the pointer. */
+@media (hover: hover) {
+  .card-deck__card.is-front:hover {
+    transform: perspective(900px) translateY(-10px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+    transition:
+      transform 0.15s ease-out,
+      filter 0.45s ease-out;
+  }
+}
+
+/* While it is dragged it follows the pointer: the transform comes inline. */
+.card-deck__card.is-front.is-dragging {
+  cursor: grabbing;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-deck__card,
+  .card-deck__card.is-front:hover,
+  .card-face__glare {
+    transition: none;
+  }
+}
+
 /* The frame where the next card goes. */
 .card-face--empty {
   flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  background: none;
-  border: 2px dashed var(--border);
+  background: color-mix(in srgb, var(--muted) 8%, transparent);
+  border: 2px dashed color-mix(in srgb, var(--muted) 55%, transparent);
   box-shadow: none;
   color: var(--muted);
-  font: inherit;
-  font-size: 14px;
   cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
 }
 
-.card-face--empty:hover {
+.card-face--empty:hover,
+.card-face--empty:focus-visible {
+  background: color-mix(in srgb, var(--muted) 14%, transparent);
   border-color: var(--accent);
   color: var(--text);
 }
 
-/* The edge of the cards behind the one on top. */
-.card-stack__peek {
-  width: 88%;
-  max-width: 334px;
-  height: 12px;
-  border-radius: 0 0 12px 12px;
-  background: color-mix(in srgb, var(--card-color) 72%, #000);
+/* The carousel under the card: the one before, which one is on top, the one after. */
+.card-stack__nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  max-width: 380px;
+  margin-top: 10px;
 }
 
-.card-stack__peek + .card-stack__peek {
-  width: 76%;
-  max-width: 288px;
+.card-stack__position {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A round button with only an icon, like the gear that opens the cards to manage. */
+.ghost-button--icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 9px;
+}
+
+/* Something in there is still to be done. */
+.ghost-button__dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 10px;
+  height: 10px;
+  background: #facc15;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+}
+
+.order__edit--pending,
+.order__edit--pending:hover {
+  color: #facc15;
+}
+
+/* After .card-list in the file, so it needs the extra weight to win. */
+.card-list.card-list--modal {
+  margin: 0 0 16px;
 }
 
 .card-stack__toggle {
   display: grid;
   place-items: center;
+  flex-shrink: 0;
   width: 34px;
   height: 34px;
-  margin-top: 10px;
   background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: 50%;
@@ -1708,32 +1967,6 @@ tbody tr:hover {
   font-size: 12px;
 }
 
-.estimate-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 12px 0 0;
-  padding: 0;
-  list-style: none;
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.estimate-list li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.estimate-list li span {
-  flex: 1;
-  min-width: 0;
-}
-
-.estimate-list svg {
-  flex-shrink: 0;
-}
-
 .statement-list__text {
   display: flex;
   flex-direction: column;
@@ -1744,12 +1977,6 @@ tbody tr:hover {
 
 .statement-list__text .muted {
   font-size: 13px;
-}
-
-.card-list .card-face--empty {
-  max-width: none;
-  aspect-ratio: auto;
-  padding: 14px;
 }
 
 .chart-tooltip--stacked {
@@ -2935,65 +3162,79 @@ h3 .categories__spent {
 }
 
 /* The monthly spending limit of the cards screen (SpendingLimit): a ring and its numbers. */
+/* The monthly spending limit: one line that fills up. */
 .spending-limit {
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 16px;
+  gap: 8px;
+  padding-top: 12px;
+  padding-bottom: 12px;
 }
 
-.spending-limit__ring {
-  position: relative;
-  flex-shrink: 0;
-  width: 72px;
-  height: 72px;
-}
-
-.spending-limit__ring svg {
-  display: block;
-  transform: rotate(-90deg);
-}
-
-.spending-limit__ring circle {
-  fill: none;
-  stroke: var(--border);
-  stroke-width: 8;
-}
-
-.spending-limit__ring circle + circle {
-  stroke: var(--accent);
-  stroke-linecap: round;
-  transition: stroke-dashoffset 0.3s;
-}
-
-.spending-limit.is-over .spending-limit__ring circle + circle {
-  stroke: var(--down);
-}
-
-.spending-limit__ring span {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.spending-limit__text {
+.spending-limit__row {
   display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 200px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
 }
 
-.spending-limit__text strong {
-  font-size: 20px;
-}
-
-.spending-limit__text strong .muted {
+.spending-limit__amounts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
   font-size: 14px;
-  font-weight: 400;
+}
+
+.spending-limit__bar {
+  height: 8px;
+  overflow: hidden;
+  background: var(--border);
+  border-radius: 999px;
+}
+
+.spending-limit__bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 999px;
+  transition: width 0.3s;
+}
+
+.spending-limit.is-over .spending-limit__bar span {
+  background: var(--down);
+}
+
+/* A setting in the cards' settings: what it is, and the button that changes it. */
+.manage-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border-radius: 10px;
+}
+
+.manage-setting__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.manage-setting .ghost-button {
+  flex-shrink: 0;
+  padding: 6px 14px;
+}
+
+.modal h4.manage-heading {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 /* A choice in a row of the settings screen (the dollar of the accounts' total). */
@@ -3004,4 +3245,42 @@ h3 .categories__spent {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 8px;
+}
+
+/* The chart next to the cards keeps its size: the panel of the cards grows with its lists
+   (the statements to pay, the cards unfolded) and would stretch it otherwise. */
+/* The expenses of the cards: every column has its width, so they stay in place whichever
+   card is chosen. The description takes what is left. */
+.expenses-table {
+  min-width: 1080px;
+  table-layout: fixed;
+}
+
+.expenses-table td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.expenses-table__date {
+  width: 100px;
+}
+
+.expenses-table__category {
+  width: 18%;
+}
+
+.expenses-table__card {
+  width: 70px;
+}
+
+.expenses-table__installments {
+  width: 90px;
+}
+
+.expenses-table__amount {
+  width: 125px;
+}
+
+.expenses-table__actions {
+  width: 110px;
 }

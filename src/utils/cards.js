@@ -85,6 +85,20 @@ export const isPartialPayment = (payment) => payment?.pesos !== undefined || pay
 // How each dollar is called: "dólar tarjeta", "dólar oficial".
 export const DOLLAR_NAMES = { card: 'tarjeta', official: 'oficial' }
 
+// The networks a card can be of: the mark drawn on it.
+export const CARD_NETWORKS = ['visa', 'mastercard', 'amex']
+
+const NETWORK_HINTS = [
+  ['visa', /visa/],
+  ['mastercard', /master/],
+  ['amex', /amex|american/],
+]
+
+// The network of a card: the one chosen in its form (`network`) or, without it, the one its
+// name gives away ("Visa Banco"). null when neither says.
+export const cardNetwork = (card) =>
+  card.network ?? NETWORK_HINTS.find(([, hint]) => hint.test(card.name.toLowerCase()))?.[0] ?? null
+
 // Which dollar the expenses in dollars of `card` count at: 'card' (the card dollar, for who
 // pays them in pesos) or 'official' (`card.dollar`). It is the one a statement counts at
 // until it is paid; each payment then says which one it was paid at.
@@ -191,6 +205,9 @@ export function expenseStatus(expense, card, today, rateOf) {
 export const hasDollars = (expenses) => expenses.some((expense) => expense.currency === 'USD')
 
 // How full something is, as a % between 0 and 100 (a card over its limit shows full).
+// From this share of the limit on, the meters and the bars turn red.
+export const NEARLY_FULL = 90
+
 export const usedShare = (used, limit) => (limit > 0 ? Math.min(Math.max((used / limit) * 100, 0), 100) : 0)
 
 const byId = (cards) => new Map(cards.map((card) => [card.id, card]))

@@ -2,7 +2,14 @@ import { useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import ColorPicker from '../ColorPicker.jsx'
 import { useCloseOnEscape } from '../../hooks/useCloseOnEscape.js'
-import { addMonths, closedStatements, monthOf, statementMonth, statementOf } from '../../utils/cards.js'
+import {
+  addMonths,
+  closedStatements,
+  estimatedStatements,
+  monthOf,
+  statementMonth,
+  statementOf,
+} from '../../utils/cards.js'
 import { pickColor } from '../../utils/colors.js'
 import { formatMonth } from '../../utils/format.js'
 
@@ -19,7 +26,10 @@ const monthLabel = (month) => formatMonth(new Date(`${month}-15T12:00`))
 // Changing those days only moves the statements still open: the ones already closed are
 // saved with the dates they had, so the `expenses` of the card stay on their statement.
 // It also asks which dollar the expenses in dollars count at until they are paid.
-export default function CardModal({ editing = null, usedColors, expenses, today, onSubmit, onClose }) {
+// With `only="dates"` it shows just the days and the dates of the statements of `editing`:
+// the rest of the card is saved as it was.
+export default function CardModal({ editing = null, only = null, usedColors, expenses, today, onSubmit, onClose }) {
+  const datesOnly = only === 'dates' && editing !== null
   const [form, setForm] = useState(() => ({
     name: editing?.name ?? '',
     last4: editing?.last4 ?? '',
@@ -28,6 +38,7 @@ export default function CardModal({ editing = null, usedColors, expenses, today,
     dueDay: editing?.dueDay ? String(editing.dueDay) : '',
     color: editing?.color ?? pickColor(`card-${usedColors.length}`, usedColors),
     dollar: editing?.dollar ?? 'card',
+    network: editing?.network ?? '',
   }))
   // The statements with real dates, by month: `{ closing, due }`. The others are estimated.
   const [statements, setStatements] = useState(() =>
@@ -90,9 +101,17 @@ export default function CardModal({ editing = null, usedColors, expenses, today,
     const loaded = Object.entries(statements).map(([month, dates]) => ({ month, ...dates }))
     // With other days, what already closed is saved as it was (the loaded dates win).
     const kept = daysChanged ? closedStatements({ ...editing, statements: loaded }, expenses, today) : []
-    const realStatements = [...kept.filter(({ month }) => !statements[month]), ...loaded].sort((a, b) =>
-      a.month.localeCompare(b.month),
-    )
+    const saved = [...kept.filter(({ month }) => !statements[month]), ...loaded]
+    // Saving confirms the dates on screen: the statements that matter today (the open one
+    // and the one still to be paid) stop being an estimate even when nothing was corrected.
+    if (hasDays) {
+      for (let left = 3; left > 0; left -= 1) {
+        const pending = estimatedStatements({ closingDay, dueDay, statements: saved }, today)
+        if (pending.length === 0) break
+        saved.push(...pending.map(({ month, closing, due }) => ({ month, closing, due })))
+      }
+    }
+    const realStatements = saved.sort((a, b) => a.month.localeCompare(b.month))
     const wrong = loaded.find(
       ({ month, closing, due }) =>
         !closing || !due || due <= closing || monthOf(closing) < addMonths(month, -1) || monthOf(closing) > addMonths(month, 1),
@@ -117,6 +136,7 @@ export default function CardModal({ editing = null, usedColors, expenses, today,
         // Marked from the panel, not from this form.
         ...(editing?.payments && { payments: editing.payments }),
         ...(form.dollar === 'official' && { dollar: 'official' }),
+        ...(form.network && { network: form.network }),
       })
     } catch (saveError) {
       setError(saveError.message)
@@ -134,13 +154,17 @@ export default function CardModal({ editing = null, usedColors, expenses, today,
     >
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="card-modal-title">
         <div className="modal__header">
-          <h3 id="card-modal-title">{editing ? 'Editar tarjeta' : 'Agregar tarjeta'}</h3>
+          <h3 id="card-modal-title">
+            {datesOnly ? `Fechas de ${editing.name}` : editing ? 'Editar tarjeta' : 'Agregar tarjeta'}
+          </h3>
           <button type="button" className="icon-button" onClick={onClose} aria-label="Cerrar">
             <X size={20} />
           </button>
         </div>
 
         <form className="modal__form" onSubmit={submit}>
+          {!datesOnly && (
+          <>
           <label>
             Nombre
             <input type="text" value={form.name} onChange={update('name')} placeholder="Visa Banco…" autoFocus />
@@ -164,6 +188,8 @@ export default function CardModal({ editing = null, usedColors, expenses, today,
               />
             </label>
           </div>
+          </>
+          )}
 
           <div className="modal__row">
             <label>
@@ -196,6 +222,22 @@ export default function CardModal({ editing = null, usedColors, expenses, today,
             pagada cuando termina su mes.
           </p>
 
+          {!datesOnly && (
+          <>
+          <label>
+            Marca
+            <select value={form.network} onChange={update('network')}>
+              <option value="">Según el nombre</option>
+              <option value="visa">Visa</option>
+              <option value="mastercard">Mastercard</option>
+              <option value="amex">American Express</option>
+            </select>
+          </label>
+          <p className="modal__hint">
+            Es el logo que se dibuja en la tarjeta. Sin elegirla, sale del nombre («Visa Banco»); si el nombre no
+            la dice, va sin logo.
+          </p>
+
           <label>
             Gastos en dólares
             <select value={form.dollar} onChange={update('dollar')}>
@@ -207,12 +249,15 @@ export default function CardModal({ editing = null, usedColors, expenses, today,
             Es el dólar al que cuentan contra el límite mientras no se pagan. Al pagar cada resumen se elige a
             cuál se pagó.
           </p>
+          </>
+          )}
 
           {hasValidDays && (
             <div className="field">
               Fechas de cada resumen
               <p className="modal__hint">
-                El banco las corre unos días cada mes. Corregí las estimadas con las de tu resumen.
+                El banco las corre unos días cada mes. Corregí las estimadas con las de tu resumen. Al guardar, las
+                del resumen abierto y las del que falta pagar quedan confirmadas como están.
               </p>
               {daysChanged && (
                 <p className="modal__hint">
@@ -251,12 +296,16 @@ export default function CardModal({ editing = null, usedColors, expenses, today,
             </div>
           )}
 
-          <div className="field">
-            Color
-            <ColorPicker inline value={form.color} onChange={(color) => setForm((prev) => ({ ...prev, color }))} />
-          </div>
+          {!datesOnly && (
+            <>
+              <div className="field">
+                Color
+                <ColorPicker inline value={form.color} onChange={(color) => setForm((prev) => ({ ...prev, color }))} />
+              </div>
 
-          <p className="modal__hint">Del número de la tarjeta solo se guardan esos cuatro dígitos.</p>
+              <p className="modal__hint">Del número de la tarjeta solo se guardan esos cuatro dígitos.</p>
+            </>
+          )}
           {error && <p className="modal__error">{error}</p>}
 
           <div className="modal__actions">

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import CardsPanel from './CardsPanel.jsx'
 import { TODAY, dollars, expenses, master, visa } from './cardFixtures.js'
 import { cardUsage, totalUsage } from '../../utils/cards.js'
@@ -12,8 +12,7 @@ const setup = ({ cards = [visa, master], list = expenses, ...props } = {}) => {
   const handlers = {
     onSelect: vi.fn(),
     onAdd: vi.fn(),
-    onEdit: vi.fn(),
-    onDelete: vi.fn().mockResolvedValue(),
+    onManage: vi.fn(),
     onPay: vi.fn(),
     onOpenHistory: vi.fn(),
   }
@@ -71,47 +70,45 @@ describe('CardsPanel', () => {
     expect(screen.getByText(/Saldo financiado/).textContent).toMatch(/60\.000/)
   })
 
-  it('says which statements still have estimated dates and opens the card to load them', () => {
-    const { onEdit, usage } = setup()
-    const estimated = screen.getByRole('list', { name: 'Resúmenes con fechas estimadas' })
-    expect(estimated.textContent).toMatch(/Visa: .* fechas estimadas/)
-    expect(estimated.textContent).not.toMatch(/Master/)
-    fireEvent.click(within(estimated).getByRole('button', { name: 'Cargar fechas' }))
-    expect(onEdit).toHaveBeenCalledWith(usage[0])
+  it('marks the gear while a statement still has estimated dates', () => {
+    setup()
+    expect(screen.getByTestId('settings-pending')).toBeTruthy()
+    expect(screen.queryByText(/fechas estimadas\./)).toBeNull()
+    cleanup()
+
+    const real = [{ month: '2026-12', closing: '2026-12-05', due: '2026-12-20' }, { month: '2027-01', closing: '2027-01-05', due: '2027-01-20' }]
+    setup({ cards: [{ ...visa, statements: real }, master] })
+    expect(screen.queryByTestId('settings-pending')).toBeNull()
   })
 
-  it('unfolds the cards to choose one, and choosing it again goes back to all', () => {
-    const { onSelect } = setup({ selectedId: 'c2' })
+  it('opens the cards to manage with the gear next to the statements', () => {
+    const { onManage } = setup()
     expect(screen.queryByRole('button', { name: 'Editar Visa' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Ver todas las tarjetas' }))
-    expect(screen.getByRole('button', { name: 'Plegar las tarjetas' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Configuración de tarjetas' }))
+    expect(onManage).toHaveBeenCalledTimes(1)
+  })
 
-    const visaRow = screen.getByTitle('Ver solo Visa')
-    expect(visaRow.textContent).toMatch(/•••• 0042 · cierra el 05\/01, vence el 20\/01 \(estimado\)/)
-    fireEvent.click(visaRow)
+  it('goes through the cards with the buttons under the card: all, each one, and all again', () => {
+    const { onSelect } = setup()
+    expect(screen.getByText('Todas las tarjetas')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Tarjeta siguiente' }))
     expect(onSelect).toHaveBeenLastCalledWith('c1')
-    fireEvent.click(screen.getByRole('button', { pressed: true }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tarjeta anterior' }))
+    expect(onSelect).toHaveBeenLastCalledWith('c2')
+  })
+
+  it('says which card is on top, and goes back to all after the last one', () => {
+    const { onSelect } = setup({ selectedId: 'c2' })
+    expect(screen.getByText('Master · 2 de 2')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Tarjeta siguiente' }))
     expect(onSelect).toHaveBeenLastCalledWith('all')
+    fireEvent.click(screen.getByRole('button', { name: 'Tarjeta anterior' }))
+    expect(onSelect).toHaveBeenLastCalledWith('c1')
   })
 
-  it('edits a card and deletes it in two clicks, warning about its expenses', async () => {
-    const { onEdit, onDelete, usage } = setup()
-    fireEvent.click(screen.getByRole('button', { name: 'Ver todas las tarjetas' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Editar Master' }))
-    expect(onEdit).toHaveBeenCalledWith(usage[1])
-
-    fireEvent.click(screen.getByRole('button', { name: 'Quitar Visa' }))
-    expect(onDelete).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: '¿Quitar con sus 2 gastos?' }))
-    await waitFor(() => expect(onDelete).toHaveBeenCalledWith('c1'))
-  })
-
-  it('says why a card could not be deleted', async () => {
-    setup({ onDelete: vi.fn().mockRejectedValue(new Error('No se puede borrar')) })
-    fireEvent.click(screen.getByRole('button', { name: 'Ver todas las tarjetas' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Quitar Master' }))
-    fireEvent.click(screen.getByRole('button', { name: '¿Quitar con su gasto?' }))
-    expect(await screen.findByText('No se puede borrar')).toBeTruthy()
+  it('has nowhere to go with a single card', () => {
+    setup({ cards: [visa] })
+    expect(screen.queryByRole('button', { name: 'Tarjeta siguiente' })).toBeNull()
   })
 
   it('turns the meter red from 90% of the limit, and opens the past statements', () => {
@@ -120,5 +117,36 @@ describe('CardsPanel', () => {
     expect(screen.getByRole('meter', { name: 'Master' }).className).toMatch(/is-full/)
     fireEvent.click(screen.getByRole('button', { name: /Resúmenes/ }))
     expect(onOpenHistory).toHaveBeenCalledTimes(1)
+  })
+
+  it('passes to the next card when the one on top is dragged far enough to the left', () => {
+    const { onSelect } = setup()
+    const top = screen.getByRole('group', { name: /Visa: deslizá/ })
+    fireEvent.pointerDown(top, { clientX: 200, button: 0 })
+    fireEvent.pointerMove(top, { clientX: 180 })
+    fireEvent.pointerUp(top)
+    expect(onSelect).not.toHaveBeenCalled()
+
+    fireEvent.pointerDown(top, { clientX: 200, button: 0 })
+    fireEvent.pointerMove(top, { clientX: 80 })
+    fireEvent.pointerUp(top)
+    expect(onSelect).toHaveBeenLastCalledWith('c1')
+  })
+
+  it('goes back with a drag to the right, and with the arrow keys', () => {
+    const { onSelect } = setup({ selectedId: 'c2' })
+    const top = screen.getByRole('group', { name: /Master: deslizá/ })
+    fireEvent.pointerDown(top, { clientX: 100, button: 0 })
+    fireEvent.pointerMove(top, { clientX: 220 })
+    fireEvent.pointerUp(top)
+    expect(onSelect).toHaveBeenLastCalledWith('c1')
+    fireEvent.keyDown(top, { key: 'ArrowRight' })
+    expect(onSelect).toHaveBeenLastCalledWith('all')
+  })
+
+  it('draws the mark of each card, from its network or from its name', () => {
+    setup({ cards: [visa, { ...master, name: 'La del banco', network: 'amex' }] })
+    expect(screen.getByRole('img', { name: 'Visa' })).toBeTruthy()
+    expect(screen.getByRole('img', { name: 'American Express', hidden: true })).toBeTruthy()
   })
 })

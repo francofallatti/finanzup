@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { cardNetwork } from './cards.js'
 import {
   accountPayments,
   addMonths,
@@ -804,5 +805,18 @@ describe('expenses that repeat', () => {
     ]
     expect(isLastCharge(charges[1], charges)).toBe(true)
     expect(isLastCharge(charges[0], charges)).toBe(false)
+  })
+})
+
+describe('cardNetwork', () => {
+  it('is the one chosen for the card, whatever its name says', () => {
+    expect(cardNetwork({ name: 'Visa Banco', network: 'amex' })).toBe('amex')
+  })
+
+  it('comes from the name while none is chosen', () => {
+    expect(cardNetwork({ name: 'Visa Banco' })).toBe('visa')
+    expect(cardNetwork({ name: 'MASTER black' })).toBe('mastercard')
+    expect(cardNetwork({ name: 'American Express' })).toBe('amex')
+    expect(cardNetwork({ name: 'La del banco' })).toBeNull()
   })
 })

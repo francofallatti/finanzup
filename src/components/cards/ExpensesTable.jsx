@@ -87,7 +87,19 @@ export default function ExpensesTable({
       {error && <p className="modal__error">{error}</p>}
 
       <div className="table-wrapper">
-        <table>
+        <table className="expenses-table">
+          {/* Fixed widths: the columns stay where they are whichever card is chosen. */}
+          <colgroup>
+            <col className="expenses-table__date" />
+            <col />
+            <col className="expenses-table__category" />
+            <col className="expenses-table__card" />
+            <col className="expenses-table__installments" />
+            <col className="expenses-table__amount" />
+            <col className="expenses-table__amount" />
+            <col className="expenses-table__amount" />
+            <col className="expenses-table__actions" />
+          </colgroup>
           <thead>
             <tr>
               <th>Fecha</th>
@@ -117,7 +129,7 @@ export default function ExpensesTable({
               return (
                 <tr key={expense.id}>
                   <td>{formatIsoDate(expense.date)}</td>
-                  <td>
+                  <td title={expense.description}>
                     {expense.description}
                     {repeatingIds.has(expense.recurringId) && (
                       <span className="expense-repeats" title="Se repite todos los meses">
@@ -125,7 +137,7 @@ export default function ExpensesTable({
                       </span>
                     )}
                   </td>
-                  <td>
+                  <td title={category ? categoryLabel(category, categories) : undefined}>
                     {category ? (
                       <span className="asset-name">
                         <CategoryIcon icon={category.icon} color={category.color} small />
