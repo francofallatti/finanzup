@@ -9,7 +9,6 @@ Es la base del gestor de gastos (`roadmap-expenses.md`) y del presupuesto (`road
 ### 3. Con el resto de la app
 
 - [ ] **El presupuesto sobre lo disponible**: que el presupuesto no cuente la plata reservada.
-- [ ] **El total en el inicio**: el gestor de gastos ya es el inicio; falta mostrar ahí el total de las cuentas.
 
 ### 4. Más adelante
 
@@ -42,3 +41,4 @@ Es la base del gestor de gastos (`roadmap-expenses.md`) y del presupuesto (`road
 ### 3. Con el resto de la app
 
 - [x] **Cuentas atadas al portfolio**: una cuenta puede tomar su saldo de una parte del portfolio (`portfolio` en `accounts.json`: acciones y efectivo, o cripto) en vez de cargarlo a mano. Se elige en el formulario ("De dónde sale el saldo"), cada parte va en una sola cuenta y el saldo sigue las cotizaciones en vivo. En pesos, se elige a qué dólar de hoy se pasa (`dollar`: CCL, MEP, oficial o blue; arranca en el CCL, el del portfolio). Sus transferencias se listan pero no lo cambian, y ni el gestor de gastos ni el pago de un resumen la ofrecen.
+- [x] **El total en el inicio**: arriba del saldo del mes, el gestor de gastos muestra lo disponible en las cuentas de las que se gasta (sin las reservadas ni las atadas al portfolio), pesos y dólares por separado, con un desplegable: "Total" o una cuenta. Elegir una muestra lo que tiene y deja los totales, los gráficos y la lista en lo que pasó por ella. El total completo, con todo convertido, sigue en Cuentas.

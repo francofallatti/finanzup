@@ -1263,6 +1263,32 @@ body {
 }
 
 /* Wraps on narrow screens instead of squeezing six transaction types into one row. */
+/* Over the balance of the month, in the expense manager: the choice of account and what
+   the accounts have. */
+.header__accounts {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.header__held {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.header__held strong {
+  font-size: 18px;
+}
+
+.header__held:hover strong {
+  text-decoration: underline;
+}
+
 .segmented--full {
   display: flex;
   flex-wrap: wrap;

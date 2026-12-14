@@ -90,11 +90,20 @@ export async function loadAccountData() {
 // What the expense manager starts with: its movements and the rules of the ones that repeat
 // (`repeating`), the categories and the accounts they
 // name, and the cards with their expenses, for the payments of statements that go to it.
+// The transfers between the accounts are only to know what each account has.
 export async function loadMovementData() {
-  const [movements, repeating, categories, accounts, cards, cardExpenses] = await Promise.all(
-    ['/api/movements', '/api/movement-recurring', '/api/categories', '/api/accounts', '/api/cards', '/api/card-expenses'].map(read),
+  const [movements, repeating, categories, accounts, cards, cardExpenses, transfers] = await Promise.all(
+    [
+      '/api/movements',
+      '/api/movement-recurring',
+      '/api/categories',
+      '/api/accounts',
+      '/api/cards',
+      '/api/card-expenses',
+      '/api/transfers',
+    ].map(read),
   )
-  return { movements, repeating, categories, accounts, cards, cardExpenses }
+  return { movements, repeating, categories, accounts, cards, cardExpenses, transfers }
 }
 
 // The movements and the rules of the ones that repeat, read again: the server loads the ones

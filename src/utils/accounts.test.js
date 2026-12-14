@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  spendingBalances,
   accountEntries,
   accountLedger,
   accountsSummary,
@@ -330,5 +331,29 @@ describe('the side of a transfer in the portfolio', () => {
   it('lets a transfer say its dollars only between two accounts in pesos', () => {
     expect(findTransferError(transfer({ fromId: 'p', toId: 's', usd: 98.5 }), all)).toBeNull()
     expect(findTransferError(transfer({ fromId: 'u', toId: 'c', usd: 100 }), all)).toMatch(/dólares/)
+  })
+})
+
+describe('spendingBalances', () => {
+  it('gives what each account to spend from has, and what they add up to in each currency', () => {
+    const broker = { id: 'a9', name: 'Broker', color: '#a78bfa', currency: 'USD', balance: 9999, portfolio: 'stock' }
+    const transfers = [{ id: 't1', date: '2026-11-02', fromId: 'a1', toId: 'a2', amount: 150000, received: 100 }]
+    const entries = [
+      { id: 'movement-m1', date: '2026-11-03', accountId: 'a1', amount: -20000.5 },
+      { id: 'movement-m2', date: '2026-11-04', accountId: 'a3', amount: 50 },
+    ]
+
+    const result = spendingBalances([bank, dollars, emergency, broker], transfers, entries)
+
+    expect(result.accounts.map(({ account, balance }) => [account.id, balance])).toEqual([
+      ['a1', 129999.5],
+      ['a2', 600],
+    ])
+    expect(result.pesos).toBe(129999.5)
+    expect(result.usd).toBe(600)
+  })
+
+  it('adds up to nothing without accounts', () => {
+    expect(spendingBalances([])).toEqual({ accounts: [], pesos: 0, usd: 0 })
   })
 })

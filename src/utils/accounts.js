@@ -123,6 +123,20 @@ export const currentBalance = (account, transfers, entries = [], linked = {}) =>
     ? linkedBalance(account, linked)
     : (toCents(account.balance) + toCents(transfersNet(transfers, account.id)) + toCents(entriesNet(entries, account.id))) / 100
 
+// The accounts money is spent from, with what each has: `{ accounts: [{ account, balance }],
+// pesos, usd }`, the last two what they add up to in each currency (pesos and dollars are not
+// added to each other). The ones tied to the portfolio are left out (what they have is an
+// investment, and no movement names them), and so are the reserved ones: money that is not
+// to be touched. `entries` have to be in the currency of their account.
+export function spendingBalances(accounts, transfers = [], entries = []) {
+  const list = accounts
+    .filter((account) => !account.portfolio && !account.reserved)
+    .map((account) => ({ account, balance: currentBalance(account, transfers, entries) }))
+  const sum = (currency) =>
+    list.reduce((cents, { account, balance }) => (account.currency === currency ? cents + toCents(balance) : cents), 0) / 100
+  return { accounts: list, pesos: sum('ARS'), usd: sum('USD') }
+}
+
 // The movements of an account, the oldest first (the ones of a day, in the order they were
 // saved, the transfers before the entries): each transfer it is part of (`transfer`) and
 // each entry of it (`entry`), with what it added to it (`amount`, negative when it

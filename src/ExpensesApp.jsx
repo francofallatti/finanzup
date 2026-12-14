@@ -10,7 +10,8 @@ import MovementsList from './components/movements/MovementsList.jsx'
 import RecurringDeleteModal from './components/cards/RecurringDeleteModal.jsx'
 import { deleteItems, learnKeyword, loadMovements, restoreBackup, saveItem, updateItem } from './services/dataStore.js'
 import { useCardDollars } from './hooks/useCardDollars.js'
-import { addMonths, monthOf, paymentMovements } from './utils/cards.js'
+import { accountEntries, spendingBalances } from './utils/accounts.js'
+import { accountPayments, addMonths, monthOf, paymentMovements } from './utils/cards.js'
 import { formatIn, formatMonth } from './utils/format.js'
 import {
   MOVEMENT_CURRENCIES,
@@ -31,6 +32,9 @@ const monthLabel = (month) => formatMonth(new Date(`${month}-15T12:00`))
 // statements that were sent here (`expenses` in the payment) show as expenses too: they are
 // not saved as movements, and are changed from the cards screen. The movements that repeat
 // (movement-recurring.json) are loaded by the server every month, as plain movements.
+// Over the balance of the month goes what the accounts to spend from have (spendingBalances;
+// the ones tied to the portfolio and the reserved ones are not there), with a choice: all of them, or one. One
+// account narrows everything below to what went through it: the totals, the charts and the list.
 export default function ExpensesApp({ initial }) {
   const [movements, setMovements] = useState(initial.movements)
   // The rules of the movements that repeat.
@@ -39,7 +43,9 @@ export default function ExpensesApp({ initial }) {
   // The movement of a rule that is about to be deleted: it asks whether the rule stops too.
   const [deleting, setDeleting] = useState(null)
   const closeDeleting = useCallback(() => setDeleting(null), [])
-  const { accounts, cards, cardExpenses } = initial
+  const { accounts, cards, cardExpenses, transfers } = initial
+  // 'all', or the id of the account everything on screen is narrowed to.
+  const [accountFilter, setAccountFilter] = useState('all')
   // Only read, but for the keyword a movement teaches the category it was filed under by hand.
   const [categories, setCategories] = useState(initial.categories)
   const today = localDay()
@@ -70,7 +76,30 @@ export default function ExpensesApp({ initial }) {
       })),
     [cards, cardExpenses, today, dollars],
   )
-  const shown = useMemo(() => monthMovements([...movements, ...fromCards], month), [movements, fromCards, month])
+  // What the accounts to spend from have today: their balance, their transfers, the payments
+  // of card statements made from them (in pesos) and the movements, each in its currency.
+  const balances = useMemo(() => {
+    const currencyOf = new Map(accounts.map((account) => [account.id, account.currency]))
+    const payments = accountPayments(cards, cardExpenses, today, dollars)
+    const entries = accountEntries(payments, movements).filter(
+      (entry) => currencyOf.get(entry.accountId) === (entry.movement?.currency ?? 'ARS'),
+    )
+    return spendingBalances(accounts, transfers, entries)
+  }, [accounts, transfers, cards, cardExpenses, today, dollars, movements])
+  const chosen = balances.accounts.find(({ account }) => account.id === accountFilter) ?? null
+  // What the accounts have, each currency on its own: of the chosen one, or of all of them.
+  const held = chosen
+    ? formatIn(chosen.balance, chosen.account.currency)
+    : ['ARS', 'USD']
+        .filter((currency) => balances.accounts.some(({ account }) => account.currency === currency))
+        .map((currency) => formatIn(currency === 'USD' ? balances.usd : balances.pesos, currency))
+        .join(' y ')
+  // Everything on screen: the movements and the payments of statements, of the chosen account.
+  const scoped = useMemo(() => {
+    const all = [...movements, ...fromCards]
+    return chosen ? all.filter((movement) => movement.accountId === chosen.account.id) : all
+  }, [movements, fromCards, chosen])
+  const shown = useMemo(() => monthMovements(scoped, month), [scoped, month])
   const totals = useMemo(() => totalsByCurrency(shown), [shown])
   // The currencies the month has movements in: pesos alone when it has none.
   const used = MOVEMENT_CURRENCIES.filter((currency) => inCurrency(shown, currency).length > 0)
@@ -82,7 +111,7 @@ export default function ExpensesApp({ initial }) {
   // The month before, in the currency of the charts: what each category is compared with.
   const previousMonth = addMonths(month, -1)
   // Every movement in that currency, of any month: the chart of the months and the month before.
-  const allCharted = useMemo(() => inCurrency([...movements, ...fromCards], charted), [movements, fromCards, charted])
+  const allCharted = useMemo(() => inCurrency(scoped, charted), [scoped, charted])
   const previousMovements = useMemo(() => monthMovements(allCharted, previousMonth), [allCharted, previousMonth])
   const chartToggle = currencies.length > 1 && (
     <div className="segmented" role="group" aria-label="Moneda del gráfico">
@@ -173,6 +202,37 @@ export default function ExpensesApp({ initial }) {
         </div>
 
         <div className="header__total">
+          {balances.accounts.length > 0 && (
+            <div className="header__accounts">
+              {balances.accounts.length > 1 && (
+                <select
+                  className="settings__select"
+                  aria-label="Cuenta"
+                  value={chosen ? chosen.account.id : 'all'}
+                  onChange={(event) => setAccountFilter(event.target.value)}
+                >
+                  <option value="all">Total</option>
+                  {balances.accounts.map(({ account }) => (
+                    <option key={account.id} value={account.id}>
+                      {account.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <a
+                className="header__held"
+                href="/accounts"
+                title={
+                  chosen
+                    ? `Lo que tiene ${chosen.account.name} hoy. Abajo se ve solo lo que pasó por ella.`
+                    : 'Lo que tienen hoy las cuentas de las que se gasta, sin las reservadas ni las atadas al portfolio. El total completo está en Cuentas.'
+                }
+              >
+                <span className="label">{chosen ? `En ${chosen.account.name}` : 'Disponible en tus cuentas'}</span>
+                <strong>{held}</strong>
+              </a>
+            </div>
+          )}
           <div className="budget-month">
             <button type="button" className="icon-button" aria-label="Mes anterior" onClick={() => setMonth(addMonths(month, -1))}>
               <ChevronLeft size={18} />
