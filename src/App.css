@@ -1638,9 +1638,9 @@ tbody tr:hover {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
 }
 
-.card-face__waves {
-  width: 18px;
-  opacity: 0.7;
+/* The top row has only the mark of the network: it stays on the right. */
+.card-face__row--end {
+  justify-content: flex-end;
 }
 
 /* The mark of the network, top right. */
@@ -3308,4 +3308,100 @@ h3 .categories__spent {
 
 .expenses-table__actions {
   width: 110px;
+}
+
+/* Importing the statement of a card (StatementImportModal.jsx). */
+.modal--import {
+  max-width: 1040px;
+}
+
+.import {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+
+.import p {
+  margin: 0;
+}
+
+.import__source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.import__card,
+.import__remember {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.import__card select,
+.import-table select,
+.import-table input[type='text'] {
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.import__file,
+.import__total {
+  font-size: 13px;
+}
+
+.import__rows {
+  max-height: 52vh;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.import-table {
+  width: 100%;
+  min-width: 760px;
+}
+
+.import-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+
+.import-table td {
+  padding-top: 7px;
+  padding-bottom: 7px;
+  vertical-align: top;
+}
+
+.import-table input[type='text'],
+.import-table select {
+  width: 100%;
+  min-width: 150px;
+}
+
+.import-table__note {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.import-table__note em {
+  font-style: normal;
+  color: var(--accent);
+}
+
+.import-table__row--off {
+  opacity: 0.55;
 }

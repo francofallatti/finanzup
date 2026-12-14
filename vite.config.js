@@ -32,6 +32,8 @@ export default defineConfig(({ mode }) => ({
         codeSplitting: {
           // Without the priority, React ends up in `charts`, which also depends on it.
           groups: [
+            // The PDF reader (importing a statement) is loaded only when a file is chosen.
+            { name: 'pdf', test: /node_modules[\\/]pdfjs-dist[\\/]/, priority: 3 },
             { name: 'vendor', test: /node_modules[\\/](react|react-dom|scheduler|lucide-react)[\\/]/, priority: 2 },
             { name: 'charts', test: /node_modules/, priority: 1 },
           ],

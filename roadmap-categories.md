@@ -6,9 +6,7 @@ Las categorías son de toda la app: las usa el gestor de gastos (`roadmap-expens
 
 ## Pendiente
 
-### 3. Más adelante
-
-- [ ] **Usar las reglas al importar un resumen**: que cada gasto importado llegue con la categoría que proponen las palabras clave. Se aplican sobre el nombre del comercio ya limpio ("Uber", no "UBR PENDING"; ver los nombres de comercios en `roadmap-settings.md`). Depende de que exista la importación de resúmenes (`roadmap-creditcard.md`).
+Nada por ahora.
 
 ## Hecho
 
@@ -38,3 +36,4 @@ Las categorías son de toda la app: las usa el gestor de gastos (`roadmap-expens
 - [x] **Archivar** una categoría que ya no se usa, sin perder su historia: "Archivar", en su formulario. Sus gastos siguen con su nombre y sus totales; deja de ofrecerse al cargar uno nuevo y va a "Archivadas", debajo de su lista, desde donde se desarchiva.
 - [x] **Buscar un ícono** por nombre en la lista completa: cada ícono tiene sus nombres en español ("auto", "nafta", "mascota") y el buscador también encuentra por tema.
 - [x] **Subcategorías** (Servicios → Luz, Gas, Internet): un nivel, con su nombre, ícono y color. Se agregan con el "+" de la categoría, se mueven con "Dentro de" y un gasto se puede cargar en la categoría o en una de sus subcategorías.
+- [x] **Usar las reglas al importar un resumen**: cada consumo importado llega con la categoría que proponen las palabras clave, buscadas en el nombre del comercio ya limpio ("Uber") y, si no, en el texto del resumen.

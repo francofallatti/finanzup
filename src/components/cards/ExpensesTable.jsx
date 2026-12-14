@@ -23,6 +23,7 @@ export default function ExpensesTable({
   cardFilter,
   onFilterChange,
   onOpenBackup,
+  onOpenImport,
   onAdd,
   onEdit,
   onDelete,
@@ -72,6 +73,17 @@ export default function ExpensesTable({
           <button type="button" className="ghost-button" onClick={onOpenBackup}>
             Backup
           </button>
+          {onOpenImport && (
+            <button
+              type="button"
+              className="ghost-button"
+              disabled={cards.length === 0}
+              title={cards.length === 0 ? 'Primero agregá una tarjeta' : 'Cargar los consumos desde el PDF del resumen'}
+              onClick={onOpenImport}
+            >
+              Importar resumen
+            </button>
+          )}
           <button
             type="button"
             className="add-button"
@@ -129,7 +141,13 @@ export default function ExpensesTable({
               return (
                 <tr key={expense.id}>
                   <td>{formatIsoDate(expense.date)}</td>
-                  <td title={expense.description}>
+                  <td
+                    title={
+                      expense.statementText
+                        ? `${expense.description} · en el resumen: ${expense.statementText}`
+                        : expense.description
+                    }
+                  >
                     {expense.description}
                     {repeatingIds.has(expense.recurringId) && (
                       <span className="expense-repeats" title="Se repite todos los meses">

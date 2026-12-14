@@ -51,3 +51,30 @@ describe('findMerchantError', () => {
     expect(findMerchantError({ id: 'm9', name: 'Viajes', patterns: ['ubr pending'] }, merchants)).toMatch(/"UBR PENDING".*Uber/)
   })
 })
+
+describe('learnPattern', () => {
+  const known = [{ id: 'm1', name: 'Taxi', patterns: ['PAYU*AR*TAXI'] }]
+
+  it('adds a text to the merchant that already has that name', async () => {
+    const { learnPattern } = await import('./merchants.js')
+    const result = learnPattern(known, { id: 'm2', name: 'taxi', pattern: ' TAXI  PENDING ' })
+    expect(result.isNew).toBe(false)
+    expect(result.merchant).toEqual({ id: 'm1', name: 'Taxi', patterns: ['PAYU*AR*TAXI', 'TAXI PENDING'] })
+    expect(result.merchants).toEqual([result.merchant])
+  })
+
+  it('makes a new merchant for a new name', async () => {
+    const { learnPattern } = await import('./merchants.js')
+    const result = learnPattern(known, { id: 'm2', name: 'Kiosco', pattern: 'KIOSCO LA ESQUINA' })
+    expect(result.isNew).toBe(true)
+    expect(result.merchants).toEqual([...known, { id: 'm2', name: 'Kiosco', patterns: ['KIOSCO LA ESQUINA'] }])
+  })
+
+  it('gives null when the text is already taken, or something is empty', async () => {
+    const { learnPattern } = await import('./merchants.js')
+    expect(learnPattern(known, { id: 'm2', name: 'Remis', pattern: 'payu*ar*taxi' })).toBeNull()
+    expect(learnPattern(known, { id: 'm2', name: 'Taxi', pattern: 'PAYU*AR*TAXI' })).toBeNull()
+    expect(learnPattern(known, { id: 'm2', name: ' ', pattern: 'ALGO' })).toBeNull()
+    expect(learnPattern(known, { id: 'm2', name: 'Algo', pattern: '  ' })).toBeNull()
+  })
+})

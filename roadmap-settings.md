@@ -32,10 +32,6 @@ Lo de abajo son sugerencias para ir eligiendo: nada está decidido.
 
 - [ ] **Enlaces a los roadmaps** o a un resumen de lo que viene.
 
-### 6. Importación
-
-- [ ] **Guardar un nombre de comercio desde la vista previa de una importación**, al ver un texto que ninguno toma. Depende de la importación de resúmenes.
-
 ## Hecho
 
 ### 1. Lo que ya existe, en un solo lugar
@@ -63,3 +59,4 @@ Lo de abajo son sugerencias para ir eligiendo: nada está decidido.
 ### 6. Importación
 
 - [x] **Gestionar descripción** (los nombres de comercios), en la sección "Tarjetas de crédito": una lista donde cada comercio tiene el nombre con el que se guarda y los textos con los que lo trae el resumen ("UBER", "UBR PENDING" → "Uber"). Un texto coincide si contiene alguno, sin mirar mayúsculas ni acentos, y gana el más largo. Con "Probar" se pega un texto del resumen y se ve cómo quedaría. Van en el backup de las categorías. Es el primer paso de la importación de resúmenes (`roadmap-creditcard.md`): todavía nada los usa.
+- [x] **Guardar una descripción desde la vista previa de una importación**: la que se escribe sobre un texto del resumen queda como comercio nuevo, o como un texto más del que ya tiene ese nombre ("Recordar las descripciones que cambié").

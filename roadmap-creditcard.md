@@ -6,10 +6,6 @@ Lo que es de toda la app está en `ROADMAP.md`.
 
 ## Pendiente
 
-### 1. Para que los números coincidan con el resumen
-
-- [ ] **"PERCEP.AFIP RG 4815 30%": no sumar.** Anotado tal cual; falta que el usuario explique el detalle.
-
 ### 2. Lo que quedó afuera de la imagen de referencia
 
 - [ ] **Ingresos y gastos totales del mes**, con la variación contra el mes anterior. Los ingresos ya se cargan en el gestor de gastos (`roadmap-expenses.md`): falta traerlos acá, o mostrar esto allá.
@@ -19,7 +15,9 @@ Lo que es de toda la app está en `ROADMAP.md`.
 ### 3. Uso diario
 
 - [ ] **Buscar y ordenar en la tabla de gastos** (por descripción, por monto), y paginar cuando sean muchos.
-- [ ] **Importar el resumen** del banco (PDF o CSV) en vez de cargar gasto por gasto. Los nombres de comercios ya están (Configuración, ver `roadmap-settings.md`): falta leer el archivo y una vista previa con el texto del resumen, el nombre con el que se guarda y la categoría, editable antes de confirmar. Cada gasto importado guarda también el texto original, para no duplicar al reimportar. Hace falta un resumen de ejemplo.
+- [ ] **Importar resúmenes de otros bancos y en CSV.** Hoy lee el PDF de Visa y de Mastercard del Banco Galicia (`readStatement`): otro formato es otro lector que entregue las mismas filas.
+- [ ] **Los impuestos y las percepciones de un resumen importado**: hoy vienen como una fila más, sin tildar, y se elige cuáles cargar. Falta pulir: una categoría propia, recordar cuáles se cargan siempre y la devolución de una percepción ("DEV PER…"), que no se lee.
+- [ ] **Devoluciones en un resumen importado**: un renglón negativo se saltea.
 - [ ] **Pagar los dólares de un resumen desde una cuenta en dólares.** Hoy el pago sale entero de una cuenta en pesos, con los dólares a su cotización.
 - [ ] **Aviso al pasar el límite** al cargar un gasto. Hoy se puede cargar igual y la barra queda en rojo.
 
@@ -54,6 +52,10 @@ Lo que es de toda la app está en `ROADMAP.md`.
 - [x] **Datos aparte**: `cards.json` y `card-expenses.json`, sin tocar los del portfolio.
 - [x] **La pantalla en el `README.md`**: qué hace y su backup.
 
+### 1. Para que los números coincidan con el resumen
+
+- [x] **"PERCEP.AFIP RG 4815 30%": no sumar.** Al importar un resumen, los impuestos y las percepciones vienen como una fila más, sin tildar: no se suman salvo que se elijan.
+
 ### 2. Lo que quedó afuera de la imagen de referencia
 
 - [x] **Límite de gasto mensual**, con su barra de avance (empezó como un anillo): un tope propio para lo que se compra con las tarjetas en el mes, aparte del límite del banco. Es uno solo para todas las tarjetas, en pesos; cuenta cada compra entera el mes en que se hace, aunque sea en cuotas. La barra se pone roja al pasarse y dice cuánto queda o por cuánto se pasó. Va en el backup de las tarjetas.
@@ -65,6 +67,7 @@ Lo que es de toda la app está en `ROADMAP.md`.
 - [x] **Recordar la vista del gráfico** (día, mes o año) y la tarjeta elegida entre visitas, en el navegador.
 - [x] **Carrusel de tarjetas y pantalla que no se mueve** (issue #1 del repo público): los botones redondos debajo de la tarjeta pasan a la anterior y a la siguiente (todas, cada una, y de vuelta a todas); la lista para editar y quitar se abre con la rueda del encabezado ("Configuración de tarjetas"), en un formulario aparte (`ManageCardsModal`). El gráfico de gastos ya no se estira con el panel, y las columnas de la tabla de gastos tienen ancho fijo.
 - [x] **Tarjetas como un mazo animado**: se pasa de una a otra deslizando la de arriba (o con las flechas), que al pasar el mouse se levanta, se inclina y brilla. Cada tarjeta lleva chip, contactless y el logo de su marca (Visa, Mastercard o American Express: se elige en su formulario o sale del nombre), y una de color oscuro tiene texto claro y más reflejo.
+- [x] **Importar el resumen** del banco: "Importar resumen", en la barra de la tabla, lee el PDF (Visa y Mastercard del Banco Galicia) sin que salga de la compu y muestra cada consumo con la descripción con la que se guarda (por los nombres de comercios), su categoría (por las palabras clave) y su cuota, todo editable antes de confirmar. Una cuota se carga como su compra entera, en su fecha. Los impuestos y las percepciones vienen como una fila más, sin tildar. Marca lo ya importado (por comprobante y día) y lo parecido a algo cargado a mano (mismo día y monto, sin mirar los centavos ni el último dígito en pesos), que arranca sin tildar y dice a cuál se parece, carga las fechas de cierre y vencimiento que trae el resumen y recuerda las descripciones corregidas.
 
 ### 4. Calidad técnica
 

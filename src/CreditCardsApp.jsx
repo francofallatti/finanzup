@@ -7,6 +7,7 @@ import ExpenseModal from './components/cards/ExpenseModal.jsx'
 import ExpensesTable from './components/cards/ExpensesTable.jsx'
 import RecurringDeleteModal from './components/cards/RecurringDeleteModal.jsx'
 import PaymentModal from './components/cards/PaymentModal.jsx'
+import StatementImportModal from './components/cards/StatementImportModal.jsx'
 import StatementsModal from './components/cards/StatementsModal.jsx'
 import ManageCardsModal from './components/cards/ManageCardsModal.jsx'
 import SpendingChart from './components/cards/SpendingChart.jsx'
@@ -21,6 +22,7 @@ import {
   saveSpending,
   updateItem,
 } from './services/dataStore.js'
+import { readPdfText } from './services/pdfText.js'
 import { readPreference, savePreference } from './services/preferences.js'
 import { useCardDollars } from './hooks/useCardDollars.js'
 import {
@@ -36,6 +38,7 @@ import {
   upcomingCharges,
 } from './utils/cards.js'
 import { formatARS, formatMonth, formatPesosAndDollars } from './utils/format.js'
+import { learnPattern } from './utils/merchants.js'
 import { localDay } from './utils/validation.js'
 
 // Where the card the screen is narrowed to is remembered.
@@ -68,6 +71,10 @@ export default function CreditCardsApp({ initial }) {
   const [cardModal, setCardModal] = useState(null)
   const [expenseModal, setExpenseModal] = useState(null)
   const [backupOpen, setBackupOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
+  // The names of the shops are edited in the settings; here an import reads them, and adds
+  // the descriptions typed over a text of the statement.
+  const [merchants, setMerchants] = useState(initial.merchants ?? [])
   // The statement whose payment is being loaded (`{ cardId, month }`), and whether the
   // list of past statements is open: it hides while a payment is.
   const [paymentModal, setPaymentModal] = useState(null)
@@ -120,6 +127,7 @@ export default function CreditCardsApp({ initial }) {
   const closeExpenseModal = useCallback(() => setExpenseModal(null), [])
   const closeDeletingCharge = useCallback(() => setDeletingCharge(null), [])
   const closeBackup = useCallback(() => setBackupOpen(false), [])
+  const closeImport = useCallback(() => setImportOpen(false), [])
   const closePaymentModal = useCallback(() => setPaymentModal(null), [])
   const closeHistory = useCallback(() => setHistoryOpen(false), [])
   const closeLimit = useCallback(() => setLimitOpen(false), [])
@@ -201,7 +209,12 @@ export default function CreditCardsApp({ initial }) {
     const rule = old && recurring.find((item) => item.id === old.recurringId)
     const starts = repeats && !rule
     const recurringId = starts ? `rec-${crypto.randomUUID()}` : old?.recurringId
-    const expense = { ...fields, ...(recurringId && { recurringId }) }
+    // One imported from a statement keeps what tells it apart on the next import.
+    const imported = old && {
+      ...(old.statementText && { statementText: old.statementText }),
+      ...(old.voucher && { voucher: old.voucher }),
+    }
+    const expense = { ...fields, ...(recurringId && { recurringId }), ...imported }
     await storeExpense(expense)
 
     if (starts) {
@@ -248,6 +261,31 @@ export default function CreditCardsApp({ initial }) {
   const deleteExpense = async (id) => {
     await deleteItems('/api/card-expenses', [id])
     setExpenses((prev) => prev.filter((expense) => expense.id !== id))
+  }
+
+  // Loads what an imported statement brings. First the descriptions to remember and the
+  // dates of the statement, then each expense: if one can't be saved, the ones before it
+  // stay, and importing the file again skips them.
+  const importStatement = async ({ card, expenses: imported, statements, learned }) => {
+    let known = merchants
+    for (const { name, pattern } of learned) {
+      const result = learnPattern(known, { id: `mer-${crypto.randomUUID()}`, name, pattern })
+      if (!result) continue
+      if (result.isNew) await saveItem('/api/merchants', result.merchant)
+      else await updateItem('/api/merchants', result.merchant.id, { patterns: result.merchant.patterns })
+      known = result.merchants
+      setMerchants(known)
+    }
+    if (statements.length > 0) {
+      const merged = [...(card.statements ?? []), ...statements].sort((a, b) => a.month.localeCompare(b.month))
+      await updateItem('/api/cards', card.id, { statements: merged })
+      setCards((prev) => prev.map((item) => (item.id === card.id ? { ...item, statements: merged } : item)))
+    }
+    for (const expense of imported) {
+      await saveItem('/api/card-expenses', expense)
+      setExpenses((prev) => [...prev, expense])
+    }
+    setImportOpen(false)
   }
 
   // Replaces the cards and every expense with the ones in a backup.
@@ -365,6 +403,7 @@ export default function CreditCardsApp({ initial }) {
         cardFilter={selectedCard?.id ?? 'all'}
         onFilterChange={setCardFilter}
         onOpenBackup={() => setBackupOpen(true)}
+        onOpenImport={() => setImportOpen(true)}
         onAdd={() => setExpenseModal({ expense: null })}
         onEdit={(expense) => setExpenseModal({ expense })}
         onDelete={deleteExpense}
@@ -430,6 +469,20 @@ export default function CreditCardsApp({ initial }) {
           spending={spending}
           onRestore={restore}
           onClose={closeBackup}
+        />
+      )}
+
+      {importOpen && (
+        <StatementImportModal
+          cards={cards}
+          expenses={expenses}
+          merchants={merchants}
+          categories={categories}
+          today={today}
+          initialCardId={selectedCard?.id}
+          readFile={readPdfText}
+          onImport={importStatement}
+          onClose={closeImport}
         />
       )}
 

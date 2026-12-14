@@ -197,6 +197,12 @@ describe('isValidCardExpense', () => {
     expect(validExpense({ ...expense, installments: 1, date: TODAY })).toBe(true)
   })
 
+  it('accepts what an imported one keeps from its statement, as text', () => {
+    expect(validExpense({ ...expense, statementText: 'PAYU*AR*TAXI', voucher: '004411' })).toBe(true)
+    expect(validExpense({ ...expense, voucher: 3027 })).toBe(false)
+    expect(validExpense({ ...expense, statementText: '' })).toBe(false)
+  })
+
   it('accepts a category id, and rejects one that is not text', () => {
     expect(validExpense({ ...expense, categoryId: 'cat-supermercado' })).toBe(true)
     expect(validExpense({ ...expense, categoryId: '' })).toBe(false)

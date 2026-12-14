@@ -78,7 +78,17 @@ const recurring = [
   { id: 'r1', cardId: 'c2', description: 'Nube, "plan familiar"', amount: 4.5, currency: 'USD', categoryId: 'cat-servicios', day: 31, last: '2026-10' },
   { id: 'r2', cardId: 'c1', description: 'Internet', amount: 25000, day: 5, last: '2026-09' },
 ]
-const cardData = { cards, expenses: [...expenses, { ...expenses[1], id: 'r1-2026-10', installments: 1, recurringId: 'r1' }], recurring, spending: [{ monthly: 400000 }] }
+const cardData = {
+  cards,
+  expenses: [
+    ...expenses,
+    { ...expenses[1], id: 'r1-2026-10', installments: 1, recurringId: 'r1' },
+    // One imported from a statement.
+    { ...expenses[1], id: 'imp-1', statementText: 'PAYU*AR*TAXI', voucher: '004411' },
+  ],
+  recurring,
+  spending: [{ monthly: 400000 }],
+}
 
 describe('the backup of the cards', () => {
   it('rebuilds exactly the cards and their expenses', () => {
@@ -122,7 +132,7 @@ describe('the backup of the cards', () => {
     const summary = summarizeRestore({ cards: [cards[0]], expenses: [] }, cardData)
     expect(summary).toEqual({
       cards: { total: 2, added: 1, changed: 0, removed: 0 },
-      expenses: { total: 3, added: 3, changed: 0, removed: 0 },
+      expenses: { total: 4, added: 4, changed: 0, removed: 0 },
       recurring: { total: 2, added: 2, changed: 0, removed: 0 },
       spending: { total: 1, added: 1, changed: 0, removed: 0 },
     })

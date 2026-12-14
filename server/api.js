@@ -387,7 +387,7 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null 
       idKey: 'id',
       editable: {
         key: 'id',
-        fields: ['cardId', 'date', 'description', 'amount', 'installments', 'currency', 'categoryId', 'recurringId'],
+        fields: ['cardId', 'date', 'description', 'amount', 'installments', 'currency', 'categoryId', 'recurringId', 'statementText', 'voucher'],
       },
     },
     // The expenses that repeat: each rule charges a plain expense every month (`chargeRecurring`).

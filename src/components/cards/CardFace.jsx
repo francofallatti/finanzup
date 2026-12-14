@@ -27,7 +27,7 @@ function NetworkMark({ network }) {
   )
 }
 
-// The chip and the waves of a contactless card.
+// The chip of the card.
 function Chip() {
   return (
     <span className="card-face__chip-row" aria-hidden="true">
@@ -48,9 +48,6 @@ function Chip() {
           strokeWidth="1.2"
         />
       </svg>
-      <svg className="card-face__waves" viewBox="0 0 22 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-        <path d="M4 9a6 6 0 0 1 0 6M9 6a11 11 0 0 1 0 12M14 3a16 16 0 0 1 0 18" />
-      </svg>
     </span>
   )
 }
@@ -68,8 +65,7 @@ export default function CardFace({ card }) {
     >
       <span className="card-face__sheen" aria-hidden="true" />
       <span className="card-face__glare" aria-hidden="true" />
-      <div className="card-face__row">
-        <span>Tarjeta de crédito</span>
+      <div className="card-face__row card-face__row--end">
         <NetworkMark network={cardNetwork(card)} />
       </div>
       <Chip />

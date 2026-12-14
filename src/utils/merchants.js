@@ -56,3 +56,23 @@ export function matchMerchant(text, merchants) {
 // spaces around, and one between words) when none claims it.
 export const merchantName = (text, merchants) =>
   matchMerchant(text, merchants)?.merchant.name ?? (text ?? '').replace(/\s+/g, ' ').trim()
+
+// `merchants` with `pattern` kept under `name` (what an import learned from a description
+// typed over a text of the statement): one more text of the merchant that has that name, or a
+// new merchant (`id`). `{ merchants, merchant, isNew }`, or null when it can't be kept: the
+// name or the text is empty, or the text is already of another one.
+export function learnPattern(merchants, { id, name, pattern }) {
+  const tidy = (text) => text.replace(/\s+/g, ' ').trim()
+  const known = merchants.find((merchant) => normalizeText(merchant.name) === normalizeText(name))
+  const wanted = tidy(pattern)
+  const merchant = known
+    ? { ...known, patterns: [...known.patterns, wanted] }
+    : { id, name: tidy(name), patterns: [wanted] }
+  if (!merchant.name || !normalizeText(wanted) || !areValidPatterns(merchant.patterns)) return null
+  if (findMerchantError(merchant, merchants)) return null
+  return {
+    merchants: known ? merchants.map((item) => (item === known ? merchant : item)) : [...merchants, merchant],
+    merchant,
+    isNew: !known,
+  }
+}

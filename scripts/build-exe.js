@@ -17,6 +17,8 @@ const OUT_FILE = path.join('dist-exe', 'FinanzUp')
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
+  // The worker of the PDF library (the import of statements) is a module.
+  '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json',
   '.svg': 'image/svg+xml',

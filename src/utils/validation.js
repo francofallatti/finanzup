@@ -243,7 +243,11 @@ export const isValidCardExpense = (expense, today = localDay()) =>
   // The category it belongs to (categories.json); the API checks that it exists.
   isOptional(expense.categoryId, isText) &&
   // The rule that charged it, if it is one that repeats (card-recurring.json).
-  isOptional(expense.recurringId, isText)
+  isOptional(expense.recurringId, isText) &&
+  // One imported from a statement keeps what the statement called it and its voucher, which
+  // tell it apart when the statement is imported again.
+  isOptional(expense.statementText, isText) &&
+  isOptional(expense.voucher, isText)
 
 // An expense that repeats every month (card-recurring.json): what is charged on `day`, and
 // `last`, the month of the last charge made.
