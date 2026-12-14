@@ -17,6 +17,7 @@ import { getFinnhubKey, isFinnhubKeyAccepted, setFinnhubKey } from './services/f
 import { APP_NAME, SCREENS } from './screens.js'
 import { BACKUP_KINDS, backupFingerprint } from './utils/backup.js'
 import { DEFAULT_TOTAL_DOLLAR, TOTAL_DOLLARS, TOTAL_DOLLAR_KEY, totalDollar } from './utils/accounts.js'
+import { CARD_DOLLAR_KEY, DOLLAR_NAMES, dollarKind } from './utils/cards.js'
 import { missingStarters } from './utils/categories.js'
 import { readPreference, savePreference } from './services/preferences.js'
 import { formatDate } from './utils/format.js'
@@ -109,6 +110,14 @@ export default function SettingsApp({ initial }) {
   const changeAccountsDollar = (next) => {
     setAccountsDollar(next)
     savePreference(TOTAL_DOLLAR_KEY, next)
+  }
+  // The dollar a new card starts with: read by the form of a card, per browser.
+  const [cardDollar, setCardDollar] = useState(() =>
+    dollarKind({ dollar: readPreference(CARD_DOLLAR_KEY, 'card') }),
+  )
+  const changeCardDollar = (next) => {
+    setCardDollar(next)
+    savePreference(CARD_DOLLAR_KEY, next)
   }
   const [error, setError] = useState('')
   const [finnhubKey, setKey] = useState(getFinnhubKey)
@@ -331,6 +340,30 @@ export default function SettingsApp({ initial }) {
                   onChange={(event) => changeAccountsDollar(event.target.value)}
                 >
                   {TOTAL_DOLLARS.map(({ key, label }) => (
+                    <option key={key} value={key}>
+                      Dólar {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </li>
+            <li className="settings__row">
+              <CreditCard size={20} className="settings__icon" aria-hidden="true" />
+              <div className="settings__main">
+                <strong>Dólar de una tarjeta nueva</strong>
+                <span className="muted">
+                  Con cuál arranca «Gastos en dólares» al agregar una tarjeta: tarjeta si los pagás en pesos, oficial
+                  si los pagás con tus dólares. Las que ya están no cambian. Se recuerda en este navegador.
+                </span>
+              </div>
+              <div className="settings__actions">
+                <select
+                  className="settings__select"
+                  aria-label="Dólar de una tarjeta nueva"
+                  value={cardDollar}
+                  onChange={(event) => changeCardDollar(event.target.value)}
+                >
+                  {Object.entries(DOLLAR_NAMES).map(([key, label]) => (
                     <option key={key} value={key}>
                       Dólar {label}
                     </option>

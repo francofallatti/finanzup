@@ -13,6 +13,7 @@ import ManageCardsModal from './components/cards/ManageCardsModal.jsx'
 import SpendingChart from './components/cards/SpendingChart.jsx'
 import SpendingLimit from './components/cards/SpendingLimit.jsx'
 import SpendingLimitModal from './components/cards/SpendingLimitModal.jsx'
+import StatementsToPay from './components/cards/StatementsToPay.jsx'
 import {
   deleteItems,
   learnKeyword,
@@ -374,6 +375,8 @@ export default function CreditCardsApp({ initial }) {
         month={formatMonth(new Date(`${monthOf(today)}-15T12:00`))}
       />
 
+      <StatementsToPay cards={usage} financed={total.financed} onPay={(card, month) => setPaymentModal({ cardId: card.id, month })} />
+
       <section className="charts charts--cards">
         <CardsPanel
           cards={usage}
@@ -382,7 +385,6 @@ export default function CreditCardsApp({ initial }) {
           onSelect={setCardFilter}
           onAdd={() => setCardModal({ card: null })}
           onManage={() => setManageOpen(true)}
-          onPay={(card, month) => setPaymentModal({ cardId: card.id, month })}
           onOpenHistory={() => setHistoryOpen(true)}
         />
         <SpendingChart

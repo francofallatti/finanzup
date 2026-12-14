@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import CardsPanel from './CardsPanel.jsx'
 import { TODAY, dollars, expenses, master, visa } from './cardFixtures.js'
 import { cardUsage, totalUsage } from '../../utils/cards.js'
@@ -13,7 +13,6 @@ const setup = ({ cards = [visa, master], list = expenses, ...props } = {}) => {
     onSelect: vi.fn(),
     onAdd: vi.fn(),
     onManage: vi.fn(),
-    onPay: vi.fn(),
     onOpenHistory: vi.fn(),
   }
   const usage = cardUsage(cards, list, TODAY, dollars).map((card) => ({
@@ -47,27 +46,11 @@ describe('CardsPanel', () => {
     expect(screen.getByText('Disponible · Master').nextSibling.textContent).toMatch(/450\.000/)
   })
 
-  it('lists the statement that closed and is still to be paid, and opens its payment', () => {
-    const { onPay, usage } = setup()
-    const toPay = screen.getByRole('list', { name: 'Resúmenes para pagar' })
-    expect(within(toPay).getAllByRole('listitem')).toHaveLength(1)
-    expect(toPay.textContent).toMatch(/Visa · resumen de dic/)
-    expect(toPay.textContent).toMatch(/100\.000 y US\$10\.00/)
-    expect(toPay.textContent).toMatch(/vence el 20\/12 \(estimado\)/)
-    expect(toPay.textContent).toMatch(/Todo en pesos: \$\s115\.000, al dólar tarjeta de hoy/)
-    fireEvent.click(within(toPay).getByRole('button', { name: 'Registrar pago' }))
-    expect(onPay).toHaveBeenCalledWith(usage[0], '2026-12')
-  })
-
-  it('shows a paid statement as paid, with what a part left', () => {
+  it('leaves the statements to pay and what is financed to their strip', () => {
     const paid = { ...visa, payments: [{ month: '2026-12', date: '2026-12-08', pesos: 40000, usd: 10, dollar: 'card', rate: 1400 }] }
     setup({ cards: [paid, master] })
-    const toPay = screen.getByRole('list', { name: 'Resúmenes para pagar' })
-    expect(toPay.textContent).toMatch(/pago parcial el 08\/12/)
-    expect(toPay.textContent).toMatch(/Sin pagar: \$\s60\.000/)
-    expect(toPay.textContent).toMatch(/al dólar tarjeta de \$\s1\.400/)
-    expect(within(toPay).getByRole('button', { name: 'Editar pago' })).toBeTruthy()
-    expect(screen.getByText(/Saldo financiado/).textContent).toMatch(/60\.000/)
+    expect(screen.queryByText(/Saldo financiado/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Editar pago' })).toBeNull()
   })
 
   it('marks the gear while a statement still has estimated dates', () => {

@@ -3,13 +3,16 @@ import { X } from 'lucide-react'
 import ColorPicker from '../ColorPicker.jsx'
 import { useCloseOnEscape } from '../../hooks/useCloseOnEscape.js'
 import {
+  CARD_DOLLAR_KEY,
   addMonths,
   closedStatements,
+  dollarKind,
   estimatedStatements,
   monthOf,
   statementMonth,
   statementOf,
 } from '../../utils/cards.js'
+import { readPreference } from '../../services/preferences.js'
 import { pickColor } from '../../utils/colors.js'
 import { formatMonth } from '../../utils/format.js'
 
@@ -37,7 +40,8 @@ export default function CardModal({ editing = null, only = null, usedColors, exp
     closingDay: editing?.closingDay ? String(editing.closingDay) : '',
     dueDay: editing?.dueDay ? String(editing.dueDay) : '',
     color: editing?.color ?? pickColor(`card-${usedColors.length}`, usedColors),
-    dollar: editing?.dollar ?? 'card',
+    // A new card starts with the dollar chosen in the settings.
+    dollar: dollarKind(editing ?? { dollar: readPreference(CARD_DOLLAR_KEY, 'card') }),
     network: editing?.network ?? '',
   }))
   // The statements with real dates, by month: `{ closing, due }`. The others are estimated.

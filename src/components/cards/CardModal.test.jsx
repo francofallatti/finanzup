@@ -5,7 +5,10 @@ import CardModal from './CardModal.jsx'
 import { TODAY, expenses, visa } from './cardFixtures.js'
 import { estimatedStatements } from '../../utils/cards.js'
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  localStorage.clear()
+})
 
 const setup = (props = {}) => {
   const onSubmit = vi.fn().mockResolvedValue()
@@ -77,6 +80,20 @@ describe('CardModal', () => {
     expect(card.id).toBeTruthy()
     expect(card.color).toMatch(/^#[0-9a-f]{6}$/)
     expect(card.color).not.toBe('#f87171')
+  })
+
+  it('starts a new card with the dollar chosen in the settings, and a saved one with its own', () => {
+    setup()
+    expect(screen.getByLabelText('Gastos en dólares').value).toBe('card')
+    cleanup()
+
+    localStorage.setItem('new-card-dollar', 'official')
+    setup()
+    expect(screen.getByLabelText('Gastos en dólares').value).toBe('official')
+    cleanup()
+
+    setup({ editing: visa })
+    expect(screen.getByLabelText('Gastos en dólares').value).toBe('card')
   })
 
   it('saves the digits, the days and the dollar of the card', async () => {

@@ -14,7 +14,6 @@ Lo de abajo son sugerencias para ir eligiendo: nada está decidido.
 
 - [ ] **La moneda de arranque** de cada pantalla (USD o ARS). Hoy cada una recuerda la última elegida en el navegador (`localStorage`), y en uno nuevo vuelve a la de fábrica.
 - [ ] **Una sola moneda para ver todo** (está en `ROADMAP.md`): que el selector USD | ARS valga para toda la app.
-- [ ] **El dólar de arranque de una tarjeta nueva** (tarjeta u oficial).
 
 ### 3. Preferencias de la app
 
@@ -46,6 +45,7 @@ Lo de abajo son sugerencias para ir eligiendo: nada está decidido.
 ### 2. Monedas y dólar
 
 - [x] **Elegir el dólar** con el que se suma el total de las cuentas: oficial (el de arranque), CCL, MEP o blue. Se elige acá, en "Monedas y dólar", y se recuerda en el navegador; la pantalla de cuentas muestra al lado de "USD | ARS" cuál es y a cuánto está. Es también el del "≈" de cada cuenta y el de la guía al transferir entre monedas.
+- [x] **El dólar de arranque de una tarjeta nueva** (tarjeta u oficial): "Dólar de una tarjeta nueva", en "Monedas y dólar". Se recuerda en el navegador y el formulario de una tarjeta nueva arranca con él; las que ya están no cambian.
 
 ### 4. Datos
 

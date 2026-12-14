@@ -3205,6 +3205,31 @@ h3 .categories__spent {
   background: var(--down);
 }
 
+/* The statements to pay, in a strip above the cards (StatementsToPay.jsx): side by side
+   while they fit. */
+.to-pay {
+  gap: 8px;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.to-pay__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+
+.to-pay__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 /* A setting in the cards' settings: what it is, and the button that changes it. */
 .manage-setting {
   display: flex;

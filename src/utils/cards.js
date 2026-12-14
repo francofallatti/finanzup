@@ -104,6 +104,11 @@ export const cardNetwork = (card) =>
 // until it is paid; each payment then says which one it was paid at.
 export const dollarKind = (card) => (card?.dollar === 'official' ? 'official' : 'card')
 
+// Where the dollar a new card starts with is remembered, per browser (`localStorage`): it is
+// chosen in the settings and read by the form of a card. Anything else saved there counts as
+// the card dollar (dollarKind).
+export const CARD_DOLLAR_KEY = 'new-card-dollar'
+
 // The rate of `day` in a history (a Map of 'YYYY-MM-DD' to pesos per dollar), or of the last
 // day before it that has one (weekends and holidays have none). null when there is none.
 const DAYS_BACK = 10
