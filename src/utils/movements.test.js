@@ -4,9 +4,14 @@ import {
   groupByDay,
   inCurrency,
   monthMovements,
+  filterMovements,
+  hasFilters,
+  NO_FILTERS,
+  monthlySeries,
   movementTotals,
   totalsByCategory,
   totalsByCurrency,
+  withCategoryChange,
   isLastOfRule,
   movementRule,
   recurringMovements,
@@ -177,5 +182,110 @@ describe('the movements that repeat', () => {
     ]
     expect(isLastOfRule(loaded[1], loaded)).toBe(true)
     expect(isLastOfRule(loaded[0], loaded)).toBe(false)
+  })
+})
+
+describe('withCategoryChange', () => {
+  it('says how much each category moved against the month before', () => {
+    const now = totalsByCategory(
+      [
+        movement({ amount: 300, categoryId: 'food' }),
+        movement({ amount: 100, categoryId: 'power' }),
+        movement({ amount: 50 }),
+      ],
+      categories,
+    )
+    const before = totalsByCategory(
+      [
+        movement({ amount: 200, categoryId: 'food' }),
+        movement({ amount: 100, categoryId: 'services' }),
+        movement({ amount: 100, categoryId: 'power' }),
+      ],
+      categories,
+    )
+
+    expect(withCategoryChange(now, before).map(({ category, previous, change }) => [category?.id ?? null, previous, change])).toEqual([
+      ['food', 200, 50],
+      ['services', 200, -50],
+      [null, 0, null],
+    ])
+  })
+
+  it('has nothing to compare with when the month before is empty', () => {
+    const now = totalsByCategory([movement({ amount: 300, categoryId: 'food' })], categories)
+    expect(withCategoryChange(now, [])).toEqual([{ ...now[0], previous: 0, change: null }])
+  })
+})
+
+describe('monthlySeries', () => {
+  it('gives the months that end in the one asked, the oldest first, with what was saved in each', () => {
+    const series = monthlySeries(
+      [
+        movement({ date: '2026-11-03', type: 'income', amount: 1000 }),
+        movement({ date: '2026-11-20', amount: 250.5 }),
+        movement({ date: '2027-01-10', amount: 400 }),
+        movement({ date: '2026-10-31', amount: 999 }),
+      ],
+      '2027-01',
+      3,
+    )
+
+    expect(series).toEqual([
+      { month: '2026-11', income: 1000, expense: 250.5, balance: 749.5 },
+      { month: '2026-12', income: 0, expense: 0, balance: 0 },
+      { month: '2027-01', income: 0, expense: 400, balance: -400 },
+    ])
+  })
+
+  it('covers six months unless told otherwise', () => {
+    expect(monthlySeries([], '2026-12').map((point) => point.month)).toEqual([
+      '2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12',
+    ])
+  })
+})
+
+describe('filterMovements', () => {
+  const accounts = [{ id: 'bank' }, { id: 'cash' }]
+  const list = [
+    movement({ id: 'a', description: 'Verdulería del barrio', amount: 1500, categoryId: 'food', accountId: 'cash' }),
+    movement({ id: 'b', description: 'Factura de luz', amount: 20000, categoryId: 'power', accountId: 'bank' }),
+    movement({ id: 'c', description: 'Internet', amount: 15000, categoryId: 'services', accountId: 'bank' }),
+    movement({ id: 'd', description: 'Sueldo', type: 'income', amount: 900000, categoryId: 'salary', accountId: 'bank' }),
+    movement({ id: 'e', description: 'Varios', amount: 300, categoryId: 'gone', accountId: 'gone' }),
+  ]
+  const ids = (filters) =>
+    filterMovements(list, { ...NO_FILTERS, ...filters }, { categories, accounts }).map(({ id }) => id)
+
+  it('leaves everything while nothing is asked', () => {
+    expect(hasFilters(NO_FILTERS)).toBe(false)
+    expect(ids({})).toEqual(['a', 'b', 'c', 'd', 'e'])
+  })
+
+  it('searches the description without minding capitals or accents', () => {
+    expect(hasFilters({ ...NO_FILTERS, text: 'x' })).toBe(true)
+    expect(ids({ text: 'VERDULERIA' })).toEqual(['a'])
+    expect(ids({ text: '  luz ' })).toEqual(['b'])
+  })
+
+  it('takes the subcategories with their main category, and the ones without any', () => {
+    expect(ids({ categoryId: 'services' })).toEqual(['b', 'c'])
+    expect(ids({ categoryId: 'power' })).toEqual(['b'])
+    expect(ids({ categoryId: 'none' })).toEqual(['e'])
+  })
+
+  it('narrows by account, and by the ones without it', () => {
+    expect(ids({ accountId: 'bank' })).toEqual(['b', 'c', 'd'])
+    expect(ids({ accountId: 'none' })).toEqual(['e'])
+  })
+
+  it('narrows by amount, from one, up to one or between two', () => {
+    expect(ids({ min: '15000' })).toEqual(['b', 'c', 'd'])
+    expect(ids({ max: '1500' })).toEqual(['a', 'e'])
+    expect(ids({ min: '1000', max: '20000' })).toEqual(['a', 'b', 'c'])
+    expect(ids({ min: 'abc' })).toEqual(['a', 'b', 'c', 'd', 'e'])
+  })
+
+  it('adds up the filters', () => {
+    expect(ids({ accountId: 'bank', categoryId: 'services', max: '15000' })).toEqual(['c'])
   })
 })

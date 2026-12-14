@@ -6,12 +6,6 @@ Es el inicio de la app: lo que entra y lo que sale todos los días, en un solo l
 
 ## Pendiente
 
-### 2. Categorías y análisis
-
-- [ ] **Variación de cada categoría** contra el mes anterior, en esta pantalla. Ya se ve en Categorías (`/categories`), que suma además las cuotas de las tarjetas; falta acá, al lado de la torta.
-- [ ] **Evolución por mes**: ingresos, gastos y ahorro de los últimos meses.
-- [ ] **Buscar y filtrar** la tabla por descripción, categoría, cuenta y monto.
-
 ### 4. Uso diario
 
 - [ ] **Importar el resumen del banco o de la billetera** (CSV) en vez de cargar movimiento por movimiento.
@@ -25,6 +19,9 @@ Es el inicio de la app: lo que entra y lo que sale todos los días, en un solo l
 - [x] **Navegar por mes**, con el mes actual al entrar.
 - [x] **Categoría en cada movimiento**, opcional y del tipo del movimiento. Borrar una categoría en uso pregunta a dónde pasan sus movimientos, igual que con los gastos de las tarjetas.
 - [x] **Gastos por categoría** del mes, en una torta, y **gastos por día**, en barras.
+- [x] **Buscar y filtrar** los movimientos del mes por descripción, categoría (una principal trae sus subcategorías), cuenta y monto (desde y hasta), además de las pestañas de gastos e ingresos. Dice cuántos quedan y "Limpiar" vuelve a todos.
+- [x] **Evolución por mes**: ingresos y gastos de los últimos seis meses, en barras, con la línea del ahorro (lo que entró menos lo que salió) y, debajo, cuánto se ahorró en total y por mes. Termina en el mes elegido y sigue la moneda de los gráficos.
+- [x] **Variación de cada categoría** contra el mes anterior, al lado de la torta: "+50%" (rojo si se gastó más, verde si menos) o "nuevo" si el mes anterior no tuvo nada, con lo de ese mes en el `title`. Si el mes anterior no tiene gastos, no se muestra nada. Compara solo lo de esta pantalla, en la moneda del gráfico; Categorías (`/categories`) suma además las cuotas de las tarjetas.
 - [x] **Cuenta en cada movimiento** (`accountId`, opcional): el formulario pregunta de qué cuenta en pesos sale el gasto o a cuál entra el ingreso, arranca con la última usada, y la cuenta sube o baja con él. Las transferencias entre cuentas están en la pantalla de cuentas.
 - [x] **Categoría y cuenta obligatorias** al cargar o editar un movimiento. Los que ya estaban sin alguna de las dos se marcan con un punto ámbar en la lista.
 - [x] **Pesos y dólares**, como en las tarjetas: cada movimiento en la moneda de su cuenta (`currency`) y los totales separados ("$ 150.000 y US$25.00"). Los gráficos muestran una moneda, con un selector si el mes tiene las dos.

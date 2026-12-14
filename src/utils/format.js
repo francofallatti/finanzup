@@ -92,3 +92,7 @@ export const formatTransactionDate = (date) =>
   date.length > 10 ? `${formatIsoDate(date)} ${date.slice(11, 16)}` : formatIsoDate(date)
 
 export const trendClass = (value) => (value >= 0 ? 'up' : 'down')
+
+// A change in percent, with its sign: "+50%", "−12%", "0%". It stops at 999%.
+export const formatChange = (change) =>
+  `${change > 0 ? '+' : change < 0 ? '−' : ''}${Math.min(Math.abs(change), 999).toFixed(0)}%`

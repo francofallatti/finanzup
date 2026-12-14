@@ -1,8 +1,8 @@
 import { useMemo } from 'react'
 import { Pie, PieChart, ResponsiveContainer, Sector, Tooltip } from 'recharts'
 import CategoryIcon from '../categories/CategoryIcon.jsx'
-import { totalsByCategory } from '../../utils/movements.js'
-import { formatIn } from '../../utils/format.js'
+import { totalsByCategory, withCategoryChange } from '../../utils/movements.js'
+import { formatChange, formatIn } from '../../utils/format.js'
 import { NEUTRAL_COLOR } from '../../utils/colors.js'
 
 // The slice of what has no category.
@@ -20,18 +20,24 @@ function SliceTooltip({ active, payload, currency }) {
 
 // What was spent under each main category (totalsByCategory): the donut and, next to it,
 // the list with the amount and the share of each. `movements` are the ones of the month in
-// `currency`, and `actions` what goes next to the title (the choice of currency).
-export default function CategoryChart({ movements, categories, currency = 'ARS', actions }) {
+// `currency`, and `actions` what goes next to the title (the choice of currency). With
+// `previous`, the movements of the month before in that currency, each one says how much it
+// moved against it ("+50%", red: spending more is the bad news), or "nuevo" when it had
+// nothing then; `previousLabel` is how that month reads ("nov 26"), for the `title`. While
+// that month has no expenses at all there is nothing to compare, and nothing is said.
+export default function CategoryChart({ movements, previous, previousLabel, categories, currency = 'ARS', actions }) {
+  const before = useMemo(() => totalsByCategory(previous ?? [], categories), [previous, categories])
+  const compared = before.length > 0
   const data = useMemo(
     () =>
-      totalsByCategory(movements, categories).map((item) => ({
+      withCategoryChange(totalsByCategory(movements, categories), before).map((item) => ({
         ...item,
         // Not `key`: Recharts spreads each item into its slice.
         id: item.category?.id ?? 'none',
         name: item.category?.name ?? 'Sin categoría',
         color: item.category?.color ?? NO_CATEGORY_COLOR,
       })),
-    [movements, categories],
+    [movements, before, categories],
   )
 
   return (
@@ -66,7 +72,10 @@ export default function CategoryChart({ movements, categories, currency = 'ARS',
 
           <ul className="category-chart__list">
             {data.map((item) => (
-              <li key={item.id}>
+              <li
+                key={item.id}
+                title={compared ? `${previousLabel}: ${formatIn(item.previous, currency)}` : undefined}
+              >
                 {item.category ? (
                   <CategoryIcon icon={item.category.icon} color={item.color} small />
                 ) : (
@@ -75,6 +84,13 @@ export default function CategoryChart({ movements, categories, currency = 'ARS',
                 <span className="category-chart__name">{item.name}</span>
                 <span className="muted">{item.share.toFixed(0)}%</span>
                 <strong>{formatIn(item.amount, currency)}</strong>
+                {compared && (
+                  <span
+                    className={`category-chart__change ${item.change === null || item.change === 0 ? 'muted' : item.change > 0 ? 'down' : 'up'}`}
+                  >
+                    {item.change === null ? 'nuevo' : formatChange(item.change)}
+                  </span>
+                )}
               </li>
             ))}
           </ul>

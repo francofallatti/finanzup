@@ -22,7 +22,7 @@ import { deleteItems, mergeCategory, reorderItems, restoreBackup, saveItem, upda
 import { useCardDollars } from './hooks/useCardDollars.js'
 import { monthSpending } from './utils/budget.js'
 import { addMonths, monthOf } from './utils/cards.js'
-import { formatMonth, formatPesosAndDollars } from './utils/format.js'
+import { formatChange, formatMonth, formatPesosAndDollars } from './utils/format.js'
 import { localDay } from './utils/validation.js'
 import {
   CATEGORY_KINDS,
@@ -42,7 +42,6 @@ const monthLabel = (month) => formatMonth(new Date(`${month}-15T12:00`))
 const hasAmounts = ({ pesos, usd }) => pesos > 0 || usd > 0
 
 // "+12%" or "−5%"; from 1000% on, without decimals worth reading, just "+999%".
-const formatChange = (change) => `${change > 0 ? '+' : change < 0 ? '−' : ''}${Math.min(Math.abs(change), 999).toFixed(0)}%`
 
 // What a category (or a whole list) took in the month, with how it moved against the one
 // before. `spent` is `{ pesos, usd, previous, change }`. More is bad news for an expense and

@@ -4,6 +4,7 @@
 // of the list all come from the movements.
 
 import { addMonths, recurringDate } from './cards.js'
+import { normalizeText } from './categories.js'
 
 const toCents = (amount) => Math.round(amount * 100)
 
@@ -114,6 +115,18 @@ export function totalsByCategory(movements, categories, type = 'expense') {
     .sort((a, b) => b.amount - a.amount)
 }
 
+// The totals by category of a month (totalsByCategory) with what each one was the month
+// before: `previous`, its amount then (0 when it had none), and `change`, how much it moved
+// in percent (null when there was nothing to compare with). `before` are the totals of that
+// other month, in the same currency. A category with nothing this month is not listed.
+export function withCategoryChange(totals, before) {
+  const amounts = new Map(before.map(({ category, amount }) => [category?.id ?? null, amount]))
+  return totals.map((item) => {
+    const previous = amounts.get(item.category?.id ?? null) ?? 0
+    return { ...item, previous, change: previous > 0 ? ((item.amount - previous) / previous) * 100 : null }
+  })
+}
+
 // One point per day of `month` ('YYYY-MM'), with what came in and what went out in it:
 // `{ date, income, expense }`. They have to be in one currency.
 export function dailySeries(movements, month) {
@@ -123,6 +136,16 @@ export function dailySeries(movements, month) {
     const date = `${month}-${String(index + 1).padStart(2, '0')}`
     const { income, expense } = movementTotals(movements.filter((movement) => movement.date === date))
     return { date, income, expense }
+  })
+}
+
+// One point per month, the `count` that end in `month` ('YYYY-MM'), the oldest first: `{ month,
+// income, expense, balance }`, as movementTotals gives them (`balance` is what was saved,
+// negative when more went out). They have to be in one currency.
+export function monthlySeries(movements, month, count = 6) {
+  return Array.from({ length: count }, (_, index) => {
+    const at = addMonths(month, index - count + 1)
+    return { month: at, ...movementTotals(monthMovements(movements, at)) }
   })
 }
 
@@ -141,4 +164,46 @@ export function groupByDay(movements) {
       const totals = totalsByCurrency(list)
       return { date, movements: list, net: { ARS: totals.ARS.balance, USD: totals.USD.balance } }
     })
+}
+
+// What the list of movements can be narrowed by: a text of the description, a category, an
+// account and the amount (`min` and `max`, as typed). Empty is "any"; 'none' in `categoryId`
+// or `accountId` asks for the ones without.
+export const NO_FILTERS = { text: '', categoryId: '', accountId: '', min: '', max: '' }
+
+export const hasFilters = (filters) => Object.keys(NO_FILTERS).some((key) => filters[key] !== '')
+
+const typedAmount = (text) => (text === '' || Number.isNaN(Number(text)) ? null : Number(text))
+
+// The movements that pass `filters`. The description is compared without minding capitals
+// or accents (normalizeText). A main category takes the ones of its subcategories too. A
+// movement whose category or account no longer exists counts as without it, as the list
+// shows it. The amount is compared as it is, whichever the currency and the type.
+export function filterMovements(movements, filters, { categories = [], accounts = [] } = {}) {
+  const text = normalizeText(filters.text ?? '')
+  const categoryById = new Map(categories.map((category) => [category.id, category]))
+  const accountIds = new Set(accounts.map((account) => account.id))
+  const min = typedAmount(filters.min ?? '')
+  const max = typedAmount(filters.max ?? '')
+
+  const inCategory = (movement) => {
+    const category = categoryById.get(movement.categoryId)
+    if (!filters.categoryId) return true
+    if (filters.categoryId === 'none') return !category
+    return category?.id === filters.categoryId || category?.parentId === filters.categoryId
+  }
+  const inAccount = (movement) => {
+    if (!filters.accountId) return true
+    if (filters.accountId === 'none') return !accountIds.has(movement.accountId)
+    return movement.accountId === filters.accountId
+  }
+
+  return movements.filter(
+    (movement) =>
+      (!text || normalizeText(movement.description).includes(text)) &&
+      inCategory(movement) &&
+      inAccount(movement) &&
+      (min === null || movement.amount >= min) &&
+      (max === null || movement.amount <= max),
+  )
 }

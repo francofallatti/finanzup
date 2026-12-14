@@ -1,10 +1,17 @@
 import { useState } from 'react'
-import { CreditCard, Pencil, Plus, Repeat, Trash2 } from 'lucide-react'
+import { CreditCard, Pencil, Plus, Repeat, Search, Trash2 } from 'lucide-react'
 import ConfirmButton from '../ConfirmButton.jsx'
 import CategoryIcon from '../categories/CategoryIcon.jsx'
-import { categoryLabel } from '../../utils/categories.js'
+import { categoryLabel, categoryTree } from '../../utils/categories.js'
 import { formatIn, formatLongDay } from '../../utils/format.js'
-import { MOVEMENT_CURRENCIES, currencyOf, groupByDay } from '../../utils/movements.js'
+import {
+  MOVEMENT_CURRENCIES,
+  NO_FILTERS,
+  currencyOf,
+  filterMovements,
+  groupByDay,
+  hasFilters,
+} from '../../utils/movements.js'
 
 const FILTERS = [
   { key: 'all', label: 'Todos' },
@@ -22,6 +29,9 @@ const signed = (amount, currency) => `${amount < 0 ? '−' : '+'}${formatIn(Math
 // changed here: it links to the cards screen. `repeatingIds` are the rules of the movements
 // that still repeat: the ones they loaded carry a mark, and deleting one asks first
 // (`onDeleteRepeating`) whether it is to stop.
+// Under the tabs, the search: a text of the description, a category, an account and the
+// amount, from and up to (filterMovements). It offers the categories and the accounts the
+// month has movements in, and says how many are left; it is kept when the month changes.
 export default function MovementsList({
   movements,
   categories,
@@ -35,8 +45,24 @@ export default function MovementsList({
 }) {
   const [filter, setFilter] = useState('all')
   const [error, setError] = useState('')
-  const shown = filter === 'all' ? movements : movements.filter((movement) => movement.type === filter)
+  const [filters, setFilters] = useState(NO_FILTERS)
+  const setField = (key) => (event) => setFilters((current) => ({ ...current, [key]: event.target.value }))
+  const filtering = hasFilters(filters)
+  const ofType = filter === 'all' ? movements : movements.filter((movement) => movement.type === filter)
+  const shown = filterMovements(ofType, filters, { categories, accounts })
   const categoryOf = (movement) => categories.find((category) => category.id === movement.categoryId)
+
+  // What the search offers: the categories and the accounts of the movements of the month,
+  // plus the one chosen. A main category is offered for its subcategories too.
+  const usedCategories = new Set([filters.categoryId])
+  for (const movement of movements) {
+    const category = categoryOf(movement)
+    if (category) usedCategories.add(category.id).add(category.parentId)
+  }
+  const categoryOptions = categoryTree(categories).filter((category) => usedCategories.has(category.id))
+  const accountOptions = accounts.filter(
+    (account) => account.id === filters.accountId || movements.some((movement) => movement.accountId === account.id),
+  )
 
   const remove = async (id) => {
     setError('')
@@ -70,13 +96,78 @@ export default function MovementsList({
         </div>
       </div>
 
+      {(movements.length > 0 || filtering) && (
+        <div className="movements__filters" role="search" aria-label="Buscar movimientos">
+          <label className="movements__search">
+            <Search size={14} aria-hidden="true" />
+            <input
+              type="search"
+              placeholder="Buscar por descripción"
+              aria-label="Buscar por descripción"
+              value={filters.text}
+              onChange={setField('text')}
+            />
+          </label>
+          <select aria-label="Categoría" value={filters.categoryId} onChange={setField('categoryId')}>
+            <option value="">Todas las categorías</option>
+            {categoryOptions.map((category) => (
+              <option key={category.id} value={category.id}>
+                {category.parentId ? `↳ ${category.name}` : category.name}
+              </option>
+            ))}
+            <option value="none">Sin categoría</option>
+          </select>
+          <select aria-label="Cuenta" value={filters.accountId} onChange={setField('accountId')}>
+            <option value="">Todas las cuentas</option>
+            {accountOptions.map((account) => (
+              <option key={account.id} value={account.id}>
+                {account.name}
+              </option>
+            ))}
+            <option value="none">Sin cuenta</option>
+          </select>
+          <input
+            type="number"
+            min="0"
+            step="any"
+            className="movements__amount"
+            placeholder="Monto desde"
+            aria-label="Monto desde"
+            value={filters.min}
+            onChange={setField('min')}
+          />
+          <input
+            type="number"
+            min="0"
+            step="any"
+            className="movements__amount"
+            placeholder="Monto hasta"
+            aria-label="Monto hasta"
+            value={filters.max}
+            onChange={setField('max')}
+          />
+          {filtering && (
+            <>
+              <span className="muted" aria-live="polite">
+                {shown.length} de {ofType.length}
+              </span>
+              <button type="button" className="ghost-button" onClick={() => setFilters(NO_FILTERS)}>
+                Limpiar
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
       {error && <p className="modal__error">{error}</p>}
 
       {shown.length === 0 && (
         <p className="movements__empty">
           {movements.length === 0
             ? 'Todavía no hay movimientos en este mes. Cargá lo que entra y lo que sale con "Agregar movimiento".'
-            : 'No hay movimientos de este tipo en el mes.'}
+            : filtering
+              ? 'Ningún movimiento del mes coincide con la búsqueda.'
+              : 'No hay movimientos de este tipo en el mes.'}
         </p>
       )}
 

@@ -476,6 +476,39 @@ body {
   text-align: center;
 }
 
+/* The chart of the months (MonthlyChart.jsx) and what each of its marks is. */
+.chart--months {
+  height: 260px;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0 0 4px;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.chart-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chart-legend__mark {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.chart-legend__mark--line {
+  height: 2px;
+  width: 14px;
+}
+
 .chart__note {
   margin: 8px 0 0;
   color: var(--muted);
@@ -2647,6 +2680,69 @@ tbody tr:hover {
 
 .category-chart__list .muted {
   font-size: 12px;
+}
+
+/* How much a category moved against the month before: the same width in every row, so the
+   amounts stay in a column. */
+.category-chart__change {
+  flex-shrink: 0;
+  width: 44px;
+  font-size: 12px;
+  text-align: right;
+}
+
+/* The search of the list of movements: a row that wraps, the text taking what is left. */
+.movements__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.movements__filters select,
+.movements__filters input {
+  padding: 6px 8px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.movements__search {
+  flex: 1 1 200px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.movements__filters .movements__search input {
+  flex: 1;
+  min-width: 0;
+  padding-left: 0;
+  padding-right: 0;
+  background: none;
+  border: none;
+  outline: none;
+}
+
+.movements__search:focus-within {
+  border-color: var(--accent);
+}
+
+.movements__filters .movements__amount {
+  width: 130px;
+}
+
+.movements__filters .muted {
+  font-size: 13px;
 }
 
 .movements__empty {

@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import AppMenu, { MenuButton, useAppMenu } from './components/AppMenu.jsx'
 import BackupModal from './components/BackupModal.jsx'
 import CategoryChart from './components/movements/CategoryChart.jsx'
+import MonthlyChart from './components/movements/MonthlyChart.jsx'
 import DailyChart from './components/movements/DailyChart.jsx'
 import MovementModal from './components/movements/MovementModal.jsx'
 import MovementsList from './components/movements/MovementsList.jsx'
@@ -78,6 +79,11 @@ export default function ExpensesApp({ initial }) {
   const split = (field) => currencies.map((currency) => formatIn(totals[currency][field], currency)).join(' y ')
   const charted = currencies.includes(chartCurrency) ? chartCurrency : currencies[0]
   const chartMovements = useMemo(() => inCurrency(shown, charted), [shown, charted])
+  // The month before, in the currency of the charts: what each category is compared with.
+  const previousMonth = addMonths(month, -1)
+  // Every movement in that currency, of any month: the chart of the months and the month before.
+  const allCharted = useMemo(() => inCurrency([...movements, ...fromCards], charted), [movements, fromCards, charted])
+  const previousMovements = useMemo(() => monthMovements(allCharted, previousMonth), [allCharted, previousMonth])
   const chartToggle = currencies.length > 1 && (
     <div className="segmented" role="group" aria-label="Moneda del gráfico">
       {currencies.map((currency) => (
@@ -206,8 +212,17 @@ export default function ExpensesApp({ initial }) {
 
       <section className="charts">
         <DailyChart movements={chartMovements} month={month} currency={charted} actions={chartToggle} />
-        <CategoryChart movements={chartMovements} categories={categories} currency={charted} actions={chartToggle} />
+        <CategoryChart
+          movements={chartMovements}
+          previous={previousMovements}
+          previousLabel={monthLabel(previousMonth)}
+          categories={categories}
+          currency={charted}
+          actions={chartToggle}
+        />
       </section>
+
+      <MonthlyChart movements={allCharted} month={month} currency={charted} actions={chartToggle} />
 
       <MovementsList
         movements={shown}
