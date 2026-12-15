@@ -330,41 +330,33 @@ export default function CreditCardsApp({ initial }) {
           <MenuButton menu={menu} connections={connections} />
         </div>
 
+        {/* What matters first is what falls due this month, not everything owed: the
+            installments of a year from now are in "Total a pagar", to the side. */}
         <div className="header__total">
-          <span className="label">Panel de mis tarjetas</span>
+          <span className="label">Vence este mes</span>
           <div className="header__value">
-            <strong>{formatPesosAndDollars(total.pesos.used, total.usd.used)}</strong>
+            <strong>{formatPesosAndDollars(total.pesos.due, total.usd.due)}</strong>
           </div>
-          <span className="label">en uso de {formatARS(total.limit)} de límite</span>
-          {withDollars &&
-            (knownKinds.length > 0 ? (
-              <span
-                className="label"
-                title="El límite es uno solo, en pesos: los dólares lo ocupan al dólar de hoy que usa cada tarjeta"
-              >
-                Contra el límite: {formatARS(total.used)}, con los US$ al dólar{' '}
-                {knownKinds.map((kind) => `${DOLLAR_NAMES[kind]} (${formatARS(dollars[kind])})`).join(' u ')}
-              </span>
-            ) : (
-              <span className="label down">Sin cotización del dólar: los US$ no cuentan contra el límite</span>
-            ))}
+          <DueNote usage={total} />
+          {withDollars && knownKinds.length === 0 && (
+            <span className="label down">Sin cotización del dólar: los US$ no cuentan contra el límite</span>
+          )}
         </div>
 
         <div className="gain-card gain-card--neutral">
-          <span className="label">Vence este mes</span>
-          <strong>{formatPesosAndDollars(total.pesos.due, total.usd.due)}</strong>
-          <DueNote usage={total} />
+          <span className="label">Vence el mes que viene</span>
+          <strong>{formatPesosAndDollars(total.pesos.dueNext, total.usd.dueNext)}</strong>
+          <DueNote usage={total} field="dueNext" />
           <dl className="gain-card__breakdown">
             <div>
-              <dt>Disponible</dt>
-              <dd className={total.available < 0 ? 'down' : undefined}>{formatARS(total.available)}</dd>
+              <dt title="Todo lo que falta pagar para dejar las tarjetas en cero: las cuotas de todos los meses que vienen">
+                Total a pagar
+              </dt>
+              <dd>{formatPesosAndDollars(total.pesos.used, total.usd.used)}</dd>
             </div>
             <div>
-              <dt>Vence el mes que viene</dt>
-              <dd>
-                {formatPesosAndDollars(total.pesos.dueNext, total.usd.dueNext)}
-                <DueNote usage={total} field="dueNext" />
-              </dd>
+              <dt title={`De ${formatARS(total.limit)} de límite`}>Disponible</dt>
+              <dd className={total.available < 0 ? 'down' : undefined}>{formatARS(total.available)}</dd>
             </div>
           </dl>
         </div>

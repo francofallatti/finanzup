@@ -13,7 +13,7 @@ export default function LearnKeyword({ category, description, keyword, onChange 
           checked={keyword !== null}
           onChange={(event) => onChange(event.target.checked ? toKeyword(description) : null)}
         />
-        <span>Recordar para la próxima: proponer {category.name} sola</span>
+        <span>Recordar para la próxima: proponer categoría {category.name}</span>
       </label>
       {keyword !== null && (
         <>

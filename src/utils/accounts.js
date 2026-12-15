@@ -123,6 +123,20 @@ export const currentBalance = (account, transfers, entries = [], linked = {}) =>
     ? linkedBalance(account, linked)
     : (toCents(account.balance) + toCents(transfersNet(transfers, account.id)) + toCents(entriesNet(entries, account.id))) / 100
 
+// How far an account is from its goal (`account.goal`, in its currency), with `balance` what
+// it has now: `{ goal, share, left, reached }`, `share` from 0 to 100 and `left` what is
+// missing (0 once it got there). null without a goal, or while the balance is not known.
+export function goalProgress(account, balance) {
+  if (!(account.goal > 0) || balance === null || balance === undefined) return null
+  const left = Math.max(toCents(account.goal) - toCents(balance), 0) / 100
+  return {
+    goal: account.goal,
+    share: Math.min(Math.max((balance / account.goal) * 100, 0), 100),
+    left,
+    reached: left === 0,
+  }
+}
+
 // The accounts money is spent from, with what each has: `{ accounts: [{ account, balance }],
 // pesos, usd }`, the last two what they add up to in each currency (pesos and dollars are not
 // added to each other). The ones tied to the portfolio are left out (what they have is an
@@ -293,4 +307,55 @@ export function accountsSummary(saved, rate, currency = 'USD', transfers = [], e
       return { account: saved[index], balance: account.balance, value, share: total ? (value / total) * 100 : known ? 0 : null }
     }),
   }
+}
+
+const nextDay = (date) => {
+  const [year, month, day] = date.split('-').map(Number)
+  return new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10)
+}
+const daysBefore = (date, days) => {
+  const [year, month, day] = date.split('-').map(Number)
+  return new Date(Date.UTC(year, month - 1, day - days)).toISOString().slice(0, 10)
+}
+
+// What each account had at the end of each day: `[{ date, balances: { [id]: balance } }]`, a
+// point per day up to `today`, each balance in the currency of its account. It starts the
+// day before the first movement of any of them (so the level they started at is there), and
+// no further back than `days` ago. An account is its balance loaded by hand plus what its
+// transfers and its entries moved up to each day, so a balance corrected by hand moves the
+// whole line: the correction has no date. The accounts tied to the portfolio have no history
+// here (what they are worth comes from prices) and are left out. Without any movement, [].
+export function balanceHistory(accounts, transfers, entries, today, days = 365) {
+  const own = accounts.filter((account) => !account.portfolio)
+  const ids = new Set(own.map((account) => account.id))
+  // What moved each account each day, in cents: `changes.get(date).get(id)`.
+  const changes = new Map()
+  const add = (date, id, cents) => {
+    if (!ids.has(id) || date > today) return
+    if (!changes.has(date)) changes.set(date, new Map())
+    changes.get(date).set(id, (changes.get(date).get(id) ?? 0) + cents)
+  }
+  for (const transfer of transfers) {
+    add(transfer.date, transfer.fromId, -toCents(transfer.amount))
+    add(transfer.date, transfer.toId, toCents(transferReceived(transfer)))
+  }
+  for (const entry of entries) add(entry.date, entry.accountId, toCents(entry.amount))
+  if (changes.size === 0) return []
+
+  const dates = [...changes.keys()].sort()
+  const earliest = daysBefore(today, days)
+  const start = daysBefore(dates[0], 1) < earliest ? earliest : daysBefore(dates[0], 1)
+  // Each account at the end of the day before `start`: what it has now, less what moved since.
+  const cents = new Map(own.map((account) => [account.id, toCents(account.balance)]))
+  for (const date of dates) {
+    if (date > start) break
+    for (const [id, change] of changes.get(date)) cents.set(id, cents.get(id) + change)
+  }
+
+  const points = []
+  for (let date = start; date <= today; date = nextDay(date)) {
+    if (date > start) for (const [id, change] of changes.get(date) ?? []) cents.set(id, cents.get(id) + change)
+    points.push({ date, balances: Object.fromEntries([...cents].map(([id, value]) => [id, value / 100])) })
+  }
+  return points
 }

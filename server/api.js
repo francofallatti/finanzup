@@ -424,7 +424,7 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null 
         const kept = rules.filter((rule) => !ids.includes(rule.accountId))
         if (kept.length !== rules.length) writeJson(dataFile(MOVEMENT_RULES_FILE), kept)
       },
-      editable: { key: 'id', fields: ['name', 'color', 'icon', 'currency', 'balance', 'reserved', 'portfolio', 'dollar'] },
+      editable: { key: 'id', fields: ['name', 'color', 'icon', 'currency', 'balance', 'reserved', 'portfolio', 'dollar', 'goal'] },
     },
     '/api/transfers': {
       file: dataFile('transfers.json'),

@@ -5,6 +5,7 @@ export const THEME = {
   surface2: 'var(--surface-2)',
   border: 'var(--border)',
   muted: 'var(--muted)',
+  text: 'var(--text)',
   up: 'var(--up)',
   down: 'var(--down)',
   accent2: 'var(--accent-2)',

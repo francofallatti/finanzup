@@ -12,8 +12,6 @@ Es la base del gestor de gastos (`roadmap-expenses.md`) y del presupuesto (`road
 
 ### 4. Más adelante
 
-- [ ] **Historia del total**: cómo fue cambiando, cuenta por cuenta.
-- [ ] **Objetivo por cuenta** (llegar a tanto en el fondo de emergencia), con su barra.
 - [ ] **Otras monedas** además de pesos y dólares.
 - [ ] **Pulir el detalle de una cuenta** (el panel lateral). Falta anotar qué.
 
@@ -42,3 +40,8 @@ Es la base del gestor de gastos (`roadmap-expenses.md`) y del presupuesto (`road
 
 - [x] **Cuentas atadas al portfolio**: una cuenta puede tomar su saldo de una parte del portfolio (`portfolio` en `accounts.json`: acciones y efectivo, o cripto) en vez de cargarlo a mano. Se elige en el formulario ("De dónde sale el saldo"), cada parte va en una sola cuenta y el saldo sigue las cotizaciones en vivo. En pesos, se elige a qué dólar de hoy se pasa (`dollar`: CCL, MEP, oficial o blue; arranca en el CCL, el del portfolio). Sus transferencias se listan pero no lo cambian, y ni el gestor de gastos ni el pago de un resumen la ofrecen.
 - [x] **El total en el inicio**: arriba del saldo del mes, el gestor de gastos muestra lo disponible en las cuentas de las que se gasta (sin las reservadas ni las atadas al portfolio), pesos y dólares por separado, con un desplegable: "Total" o una cuenta. Elegir una muestra lo que tiene y deja los totales, los gráficos y la lista en lo que pasó por ella. El total completo, con todo convertido, sigue en Cuentas.
+
+### 4. Más adelante
+
+- [x] **Objetivo por cuenta** (llegar a tanto en el fondo de emergencia), con su barra: se carga en el formulario de la cuenta, en su moneda, y la tarjeta muestra cuánto lleva y cuánto falta ("45% de US$5,000.00 · faltan US$2,750.00") u "Objetivo alcanzado". Va en el backup de las cuentas.
+- [x] **Historia del total**: cómo fue cambiando, cuenta por cuenta: un gráfico debajo de las cuentas con lo que tuvo cada una cada día y la línea del total, reconstruido con sus transferencias, pagos y movimientos, al dólar de hoy. No incluye las cuentas atadas al portfolio, que tienen su historia en Portfolio.

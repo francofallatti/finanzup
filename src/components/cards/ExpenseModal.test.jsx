@@ -120,7 +120,7 @@ describe('ExpenseModal', () => {
     type('Monto total (ARS)', '15000')
     // Not asked for, nothing is learned.
     expect(screen.queryByLabelText('Palabra clave')).toBeNull()
-    fireEvent.click(screen.getByRole('checkbox', { name: /Recordar para la próxima: proponer Servicios/ }))
+    fireEvent.click(screen.getByRole('checkbox', { name: /Recordar para la próxima: proponer categoría Servicios/ }))
     expect(screen.getByLabelText('Palabra clave').value).toBe('Metrogas factura 11')
 
     type('Palabra clave', 'me')

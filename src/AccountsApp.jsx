@@ -5,6 +5,7 @@ import BackupModal from './components/BackupModal.jsx'
 import ConfirmButton from './components/ConfirmButton.jsx'
 import CurrencyToggle from './components/CurrencyToggle.jsx'
 import AccountDetail from './components/accounts/AccountDetail.jsx'
+import AccountsHistory from './components/accounts/AccountsHistory.jsx'
 import AccountModal from './components/accounts/AccountModal.jsx'
 import TransferModal from './components/accounts/TransferModal.jsx'
 import CategoryIcon from './components/categories/CategoryIcon.jsx'
@@ -25,6 +26,7 @@ import {
   accountEntries,
   accountsSummary,
   currentBalance,
+  goalProgress,
   moveAccount,
   sortTransfers,
   transferReceived,
@@ -161,6 +163,7 @@ export default function AccountsApp({ initial }) {
       await updateItem('/api/accounts', id, {
         ...fields,
         reserved: fields.reserved ?? null,
+        goal: fields.goal ?? null,
         portfolio: fields.portfolio ?? null,
         dollar: fields.dollar ?? null,
       })
@@ -399,6 +402,8 @@ export default function AccountsApp({ initial }) {
         <div className="budget__groups">
           {summary.items.map(({ account, balance, value }) => {
             const inDollars = account.currency === 'USD'
+            const own = inDollars ? dollars : formatARS
+            const progress = goalProgress(account, balance)
             const landing = drag?.over === account.id ? (drag.after ? ' is-drop-after' : ' is-drop-before') : ''
             return (
               <article
@@ -485,11 +490,37 @@ export default function AccountsApp({ initial }) {
                     </span>
                   )}
                 </p>
+                {progress && (
+                  <>
+                    <div
+                      className="budget-group__bar account-card__goal"
+                      role="img"
+                      aria-label={`${Math.round(progress.share)}% del objetivo de ${account.name}`}
+                    >
+                      <span style={{ width: `${progress.share}%`, background: account.color }} />
+                    </div>
+                    <p className={`budget-group__left${progress.reached ? ' up' : ''}`}>
+                      {progress.reached
+                        ? `Objetivo alcanzado: ${own(progress.goal)}`
+                        : `${Math.round(progress.share)}% de ${own(progress.goal)} · faltan ${own(progress.left)}`}
+                    </p>
+                  </>
+                )}
               </article>
             )
           })}
         </div>
       </section>
+
+      <AccountsHistory
+        accounts={accounts}
+        transfers={transfers}
+        entries={entries}
+        today={localDay()}
+        currency={currency}
+        rate={rate}
+        rateName={dollarName(dollarKind)}
+      />
 
       {transfers.length > 0 && (
         <section className="assets">

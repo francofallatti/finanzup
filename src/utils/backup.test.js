@@ -205,7 +205,7 @@ describe('the backup of the categories', () => {
 
 const accounts = [
   { id: 'a1', name: 'Banco', color: '#60a5fa', currency: 'ARS', balance: 300000.5, icon: 'landmark', portfolio: 'stock', dollar: 'ccl' },
-  { id: 'a2', name: 'Fondo, "el intocable"', color: '#f87171', currency: 'USD', balance: 0, reserved: true },
+  { id: 'a2', name: 'Fondo, "el intocable"', color: '#f87171', currency: 'USD', balance: 0, reserved: true, goal: 2500.5 },
 ]
 
 // Pesos that bought dollars, and a transfer between two accounts in the same currency.
@@ -293,7 +293,7 @@ describe('a backup of the cards exported by an older version', () => {
 describe('the backup of the accounts', () => {
   it('rebuilds exactly the accounts and their transfers, in a file of its own', () => {
     const csv = toBackupCsv(accountData)
-    expect(csv.split('\r\n')[0]).toBe('record,id,name,color,currency,balance,reserved,icon,portfolio,dollar,date,fromId,toId,amount,received,usd')
+    expect(csv.split('\r\n')[0]).toBe('record,id,name,color,currency,balance,reserved,icon,portfolio,dollar,goal,date,fromId,toId,amount,received,usd')
     expect(parseBackupCsv(csv)).toEqual(accountData)
     expect(parseBackupCsv(toBackupCsv({ accounts: [], transfers: [] }))).toEqual({ accounts: [], transfers: [] })
     expect(backupKind(accountData)).toBe('accounts')

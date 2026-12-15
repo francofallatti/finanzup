@@ -287,6 +287,12 @@ describe('isValidAccount', () => {
     expect(isValidAccount({ ...account, currency: 'USD', balance: 0, reserved: true })).toBe(true)
   })
 
+  it('takes a goal, when it has one, only above 0', () => {
+    expect(isValidAccount({ ...account, goal: 500000 })).toBe(true)
+    expect(isValidAccount({ ...account, goal: 0 })).toBe(false)
+    expect(isValidAccount({ ...account, goal: '500000' })).toBe(false)
+  })
+
   it('takes a balance below 0: it is what was loaded by hand, without the transfers', () => {
     expect(isValidAccount({ ...account, balance: -50 })).toBe(true)
   })

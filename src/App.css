@@ -504,6 +504,10 @@ body {
   border-radius: 2px;
 }
 
+.chart-tooltip__mark {
+  display: inline-block;
+}
+
 .chart-legend__mark--line {
   height: 2px;
   width: 14px;

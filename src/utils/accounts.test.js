@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  balanceHistory,
+  goalProgress,
   spendingBalances,
   accountEntries,
   accountLedger,
@@ -355,5 +357,66 @@ describe('spendingBalances', () => {
 
   it('adds up to nothing without accounts', () => {
     expect(spendingBalances([])).toEqual({ accounts: [], pesos: 0, usd: 0 })
+  })
+})
+
+describe('goalProgress', () => {
+  const fund = { ...emergency, goal: 1000 }
+
+  it('says how much of the goal the account has, and what is missing', () => {
+    expect(goalProgress(fund, 250.5)).toEqual({ goal: 1000, share: 25.05, left: 749.5, reached: false })
+  })
+
+  it('stops at the goal once it got there, and at 0 below it', () => {
+    expect(goalProgress(fund, 1200)).toEqual({ goal: 1000, share: 100, left: 0, reached: true })
+    expect(goalProgress(fund, -50)).toMatchObject({ share: 0, left: 1050, reached: false })
+  })
+
+  it('has nothing to say without a goal, or without a balance', () => {
+    expect(goalProgress(emergency, 250)).toBeNull()
+    expect(goalProgress(fund, null)).toBeNull()
+  })
+})
+
+describe('balanceHistory', () => {
+  const transfers = [{ id: 't1', date: '2026-11-03', fromId: 'a1', toId: 'a2', amount: 150000, received: 100 }]
+  const entries = [
+    { id: 'movement-m1', date: '2026-11-03', accountId: 'a1', amount: -20000.5 },
+    { id: 'movement-m2', date: '2026-11-05', accountId: 'a1', amount: 1000 },
+  ]
+
+  it('gives what each account had each day, from the day before its first movement', () => {
+    expect(balanceHistory([bank, dollars], transfers, entries, '2026-11-05')).toEqual([
+      { date: '2026-11-02', balances: { a1: 300000, a2: 500 } },
+      { date: '2026-11-03', balances: { a1: 129999.5, a2: 600 } },
+      { date: '2026-11-04', balances: { a1: 129999.5, a2: 600 } },
+      { date: '2026-11-05', balances: { a1: 130999.5, a2: 600 } },
+    ])
+  })
+
+  it('ends at what each account has today', () => {
+    const history = balanceHistory([bank, dollars], transfers, entries, '2026-12-01')
+    const last = history.at(-1)
+    expect(last.date).toBe('2026-12-01')
+    expect(last.balances.a1).toBe(currentBalance(bank, transfers, entries))
+    expect(last.balances.a2).toBe(currentBalance(dollars, transfers, entries))
+  })
+
+  it('goes no further back than the days asked, with what moved before already in', () => {
+    const history = balanceHistory([bank, dollars], transfers, entries, '2026-11-05', 1)
+    expect(history).toEqual([
+      { date: '2026-11-04', balances: { a1: 129999.5, a2: 600 } },
+      { date: '2026-11-05', balances: { a1: 130999.5, a2: 600 } },
+    ])
+  })
+
+  it('leaves out the accounts tied to the portfolio, and has nothing without movements', () => {
+    const broker = { id: 'a9', name: 'Broker', color: '#a78bfa', currency: 'USD', balance: 0, portfolio: 'stock' }
+    const toBroker = [{ id: 't2', date: '2026-11-03', fromId: 'a2', toId: 'a9', amount: 100 }]
+    expect(balanceHistory([dollars, broker], toBroker, [], '2026-11-03')).toEqual([
+      { date: '2026-11-02', balances: { a2: 500 } },
+      { date: '2026-11-03', balances: { a2: 400 } },
+    ])
+    expect(balanceHistory([bank, dollars], [], [], '2026-11-05')).toEqual([])
   })
 })

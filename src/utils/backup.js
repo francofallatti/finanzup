@@ -59,7 +59,7 @@ const CATEGORY_FIELDS = ['id', 'name', 'color', 'icon', 'kind', 'parentId', 'key
 // The names of the shops go with the categories (`merchants` in their backup): both are
 // rules over the description of an expense.
 const MERCHANT_FIELDS = ['id', 'name', 'patterns']
-const ACCOUNT_FIELDS = ['id', 'name', 'color', 'currency', 'balance', 'reserved', 'icon', 'portfolio', 'dollar']
+const ACCOUNT_FIELDS = ['id', 'name', 'color', 'currency', 'balance', 'reserved', 'icon', 'portfolio', 'dollar', 'goal']
 const TRANSFER_FIELDS = ['id', 'date', 'fromId', 'toId', 'amount', 'received', 'usd']
 const MOVEMENT_FIELDS = ['id', 'date', 'type', 'amount', 'description', 'categoryId', 'accountId', 'currency', 'recurringId']
 // The movements that repeat go with the movements (`repeating` in their backup).
@@ -114,7 +114,7 @@ const KINDS = {
     },
     columns: ['record', ...new Set([...ACCOUNT_FIELDS, ...TRANSFER_FIELDS])],
     // A file from before the icons, or from before the transfers.
-    optional: ['icon', 'portfolio', 'dollar', ...TRANSFER_FIELDS.filter((field) => field !== 'id')],
+    optional: ['icon', 'portfolio', 'dollar', 'goal', ...TRANSFER_FIELDS.filter((field) => field !== 'id')],
     file: 'accounts-backup',
   },
   movements: {
@@ -174,6 +174,7 @@ const NUMERIC = new Set([
   'percent',
   'income',
   'monthly',
+  'goal',
 ])
 // Fields that are either `true` or missing: they go as `true` in their cell.
 const FLAGS = new Set(['reserved', 'archived'])

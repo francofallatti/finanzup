@@ -312,6 +312,8 @@ export const isValidAccount = (account) =>
   ACCOUNT_CURRENCIES.includes(account.currency) &&
   isNumber(account.balance) &&
   isOptional(account.reserved, (reserved) => reserved === true) &&
+  // How much it is meant to get to, in its currency.
+  isOptional(account.goal, isPositive) &&
   isOptional(account.icon, (icon) => CATEGORY_ICONS.includes(icon)) &&
   isOptional(account.portfolio, (portfolio) => PORTFOLIO_LINKS.some((link) => link.key === portfolio)) &&
   // The dollar goes with an account in pesos tied to the portfolio, and only with it.

@@ -14,7 +14,8 @@ import { formatARS, formatUSD } from '../../utils/format.js'
 const ACCOUNT_ICONS = ICON_GROUPS[0].icons.slice(0, 11)
 
 // Adds an account, or edits `editing`: its name, the currency it is in, how much it has, its
-// icon and color, and whether it is money set aside. `accounts` are all of them (a name can't
+// icon and color, whether it is money set aside, and how much it is meant to get to (`goal`,
+// optional, in its currency). `accounts` are all of them (a name can't
 // repeat). `moved` is what the movements of the account (its transfers, the payments made
 // from it, its income and expenses) add to the balance loaded by hand: the balance it shows and asks for is what the
 // account has, and what it saves is that without `moved`. With `inUse` (it has movements,
@@ -32,6 +33,7 @@ export default function AccountModal({ editing = null, accounts, moved = 0, inUs
     icon: editing?.icon ?? DEFAULT_ACCOUNT_ICON,
     color: editing?.color ?? pickColor(`account-${accounts.length}`, accounts.map((account) => account.color)),
     reserved: editing?.reserved ?? false,
+    goal: editing?.goal ? String(editing.goal) : '',
     portfolio: editing?.portfolio ?? '',
     dollar: editing?.dollar ?? PORTFOLIO_DOLLARS[0].key,
   }))
@@ -64,6 +66,11 @@ export default function AccountModal({ editing = null, accounts, moved = 0, inUs
       return setError('El saldo tiene que ser un número, 0 o más.')
     }
 
+    const goal = form.goal.trim() === '' ? null : Number(form.goal)
+    if (goal !== null && !(Number.isFinite(goal) && goal > 0)) {
+      return setError('El objetivo tiene que ser un número mayor a 0, o quedar vacío.')
+    }
+
     setError('')
     setSaving(true)
     try {
@@ -76,6 +83,7 @@ export default function AccountModal({ editing = null, accounts, moved = 0, inUs
         // Cents at most. Tied to the portfolio, it keeps the one it had by hand.
         balance: form.portfolio ? (editing?.balance ?? 0) : Math.round((balance - moved) * 100) / 100,
         ...(form.reserved && { reserved: true }),
+        ...(goal !== null && { goal: Math.round(goal * 100) / 100 }),
         ...(form.portfolio && { portfolio: form.portfolio }),
         ...(form.portfolio && inPesos && { dollar: form.dollar }),
       })
@@ -213,6 +221,21 @@ export default function AccountModal({ editing = null, accounts, moved = 0, inUs
           </label>
           <p className="modal__hint">
             Una cuenta reservada (un fondo de emergencia, un ahorro) suma en el total, pero no en lo disponible.
+          </p>
+
+          <label>
+            Objetivo ({form.currency}, opcional)
+            <input
+              type="number"
+              step="any"
+              min="0"
+              placeholder="Sin objetivo"
+              value={form.goal}
+              onChange={update('goal')}
+            />
+          </label>
+          <p className="modal__hint">
+            A cuánto querés llegar en esta cuenta. Su tarjeta muestra una barra con lo que ya tiene y cuánto falta.
           </p>
 
           {error && <p className="modal__error">{error}</p>}
