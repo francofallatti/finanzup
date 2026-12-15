@@ -3271,11 +3271,6 @@ h3 .categories__spent {
   opacity: 0.7;
 }
 
-.category-more {
-  display: flex;
-  gap: 16px;
-}
-
 /* The search of the whole list of icons. */
 .icon-search {
   width: 100%;
@@ -3555,4 +3550,38 @@ h3 .categories__spent {
 
 .import-table__row--off {
   opacity: 0.55;
+}
+
+/* The two categories of a merge, one over the other, each tagged with what happens to it. */
+.merge-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.merge-row__name,
+.merge-row select {
+  flex: 1;
+  min-width: 0;
+}
+
+.merge-row__tag {
+  width: 64px;
+  text-align: right;
+  font-size: 12px;
+}
+
+.merge-row__empty {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border: 1px dashed var(--border);
+  border-radius: 50%;
+}
+
+.merge-swap {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }

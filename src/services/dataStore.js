@@ -165,14 +165,22 @@ export const restoreStarterCategories = () => request('/api/categories/starter',
 export const saveSettings = (settings) => request('/api/settings', 'PUT', settings)
 
 // What the categories page starts with: its one document, and what is filed under them:
-// the expenses of the cards (with the cards, which say when each installment is paid) and
-// the movements of the expense manager.
+// the expenses of the cards and the movements of the expense manager.
 export async function loadCategoryData() {
   // The names of the shops are only here to go in the backup of the categories.
-  const [categories, cardExpenses, movements, cards, merchants] = await Promise.all(
-    ['/api/categories', '/api/card-expenses', '/api/movements', '/api/cards', '/api/merchants'].map(read),
+  const [categories, cardExpenses, movements, merchants] = await Promise.all(
+    ['/api/categories', '/api/card-expenses', '/api/movements', '/api/merchants'].map(read),
   )
-  return { categories, cardExpenses, movements, cards, merchants }
+  return { categories, cardExpenses, movements, merchants }
+}
+
+// What the statistics screen starts with. It edits nothing: the categories, and what went
+// through them (the expenses of the cards, with their cards, and the movements).
+export async function loadStatsData() {
+  const [categories, cardExpenses, movements, cards] = await Promise.all(
+    ['/api/categories', '/api/card-expenses', '/api/movements', '/api/cards'].map(read),
+  )
+  return { categories, cardExpenses, movements, cards }
 }
 
 // What the settings screen starts with: everything that goes in a backup, by its kind, and

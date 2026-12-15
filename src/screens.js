@@ -10,6 +10,7 @@ export const SCREENS = [
   { path: '/credit-card', label: 'Tarjetas de crédito' },
   { path: '/budget', label: 'Presupuesto' },
   { path: '/categories', label: 'Categorías' },
+  { path: '/stats', label: 'Estadísticas' },
   { path: '/portfolio', label: 'Portfolio' },
   { path: '/settings', label: 'Configuración' },
 ]

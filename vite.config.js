@@ -25,6 +25,9 @@ function jsonStore(finnhubKey) {
 export default defineConfig(({ mode }) => ({
   plugins: [react(), jsonStore(loadEnv(mode, process.cwd()).VITE_FINNHUB_API_KEY)],
   server: { port: DEV_PORT, strictPort: true },
+  // The component tests that draw hundreds of icons take several seconds when every file
+  // runs at once: the default (5 s) cut them short on a busy machine.
+  test: { testTimeout: 20000 },
   build: {
     // The charts library is most of the bundle and changes far less often than the app.
     rolldownOptions: {

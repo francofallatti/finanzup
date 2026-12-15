@@ -1,49 +1,55 @@
 import { useRef, useState } from 'react'
-import { X } from 'lucide-react'
+import { ArrowUpDown, X } from 'lucide-react'
 import CategoryIcon from './CategoryIcon.jsx'
 import { useCloseOnEscape } from '../../hooks/useCloseOnEscape.js'
 import { activeCategories, categoryLabel, categoryTree, findMergeError, subcategoriesOf } from '../../utils/categories.js'
 
-// Merges `category` into another one of its kind: what is filed under it, its keywords and
-// its subcategories go to the chosen one, and it is gone. `count` is how many expenses it
-// has and `categories` all the ones of its kind. `onConfirm` gets the id of the chosen one
-// and throws with the reason when they can't be merged.
-export default function MergeCategoryModal({ category, count, categories, onConfirm, onClose }) {
-  // The ones it can go into: not itself, not an archived one, and none the merge wouldn't fit in.
-  const targets = categoryTree(activeCategories(categories)).filter(
-    (other) => other.id !== category.id && !findMergeError(categories, category.id, other.id),
+// Merges two categories of a kind. `category` is the one the merge was asked from, and the
+// one that stays: what is filed under the chosen one, its keywords and its subcategories
+// come to it, and the chosen one is gone. "Invertir" turns it around (`swapped`): then
+// `category` is the one that goes. `categories` are all the ones of its kind. `onConfirm` gets the id of the one that goes
+// and the id of the one that stays, and throws with the reason when they can't be merged.
+export default function MergeCategoryModal({ category, categories, onConfirm, onClose }) {
+  // The ones it can be merged with, one way or the other: not itself and not an archived one.
+  const others = categoryTree(activeCategories(categories)).filter(
+    (other) =>
+      other.id !== category.id &&
+      (!findMergeError(categories, other.id, category.id) || !findMergeError(categories, category.id, other.id)),
   )
-  const [toId, setToId] = useState('')
+  const [otherId, setOtherId] = useState('')
+  const [swapped, setSwapped] = useState(false)
   const [error, setError] = useState('')
   const [merging, setMerging] = useState(false)
   const pressedBackdrop = useRef(false)
   useCloseOnEscape(onClose)
 
+  const other = others.find((each) => each.id === otherId)
+  // The one that goes and the one that stays.
+  const [from, to] = swapped ? [category, other] : [other, category]
+  // Why they can't be merged this way round (the other way may do).
+  const blocked = other ? findMergeError(categories, from.id, to.id) : null
+
   const submit = async (event) => {
     event.preventDefault()
-    if (!toId) return setError('Elegí con qué categoría se une.')
+    if (!other) return setError('Elegí con qué categoría se une.')
+    if (blocked) return
     setError('')
     setMerging(true)
     try {
-      await onConfirm(toId)
+      await onConfirm(from.id, to.id)
     } catch (mergeError) {
       setError(mergeError.message)
       setMerging(false)
     }
   }
 
-  const target = targets.find((other) => other.id === toId)
   const noun = category.kind === 'income' ? 'ingreso' : 'gasto'
-  const subcategories = subcategoriesOf(categories, category.id).length
-  // What moves with it, as a sentence: "Sus 3 gastos, sus palabras clave y sus 2 subcategorías".
-  const moving = [
-    count > 0 && (count === 1 ? `su ${noun}` : `sus ${count} ${noun}s`),
-    category.keywords?.length > 0 && 'sus palabras clave',
-    subcategories > 0 && (subcategories === 1 ? 'su subcategoría' : `sus ${subcategories} subcategorías`),
-  ].filter(Boolean)
-  const list = moving.length > 1 ? `${moving.slice(0, -1).join(', ')} y ${moving[moving.length - 1]}` : (moving[0] ?? '')
-  // "Su gasto pasa", "Sus 3 gastos pasan".
-  const moves = list && `${list[0].toUpperCase()}${list.slice(1)} ${moving.length > 1 || list.startsWith('sus') ? 'pasan' : 'pasa'}`
+  // What moves with the one that goes: "sus gastos", or "sus gastos y subcategorías". Its
+  // keywords go too, without saying so.
+  const moving = () => `sus ${noun}s${subcategoriesOf(categories, from.id).length > 0 ? ' y subcategorías' : ''}`
+  const tag = (stays) => (
+    <span className={`merge-row__tag ${stays ? 'up' : 'down'}`}>{stays ? 'Queda' : 'Se borra'}</span>
+  )
 
   return (
     <div
@@ -55,38 +61,56 @@ export default function MergeCategoryModal({ category, count, categories, onConf
     >
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="merge-category-title">
         <div className="modal__header">
-          <h3 id="merge-category-title">Unir categoría</h3>
+          <h3 id="merge-category-title">Unir categorías</h3>
           <button type="button" className="icon-button" onClick={onClose} aria-label="Cerrar">
             <X size={20} />
           </button>
         </div>
 
         <form className="modal__form" onSubmit={submit}>
-          <div className="category-preview">
+          <div className="merge-row">
             <CategoryIcon icon={category.icon} color={category.color} />
-            <span>{categoryLabel(category, categories)}</span>
+            <span className="merge-row__name">{categoryLabel(category, categories)}</span>
+            {tag(!swapped)}
           </div>
 
-          {targets.length === 0 ? (
+          {others.length === 0 ? (
             <p className="modal__hint">No hay otra categoría con la que se pueda unir.</p>
           ) : (
-            <label>
-              Unir con
-              <select value={toId} onChange={(event) => setToId(event.target.value)} autoFocus>
-                <option value="">Elegí una categoría</option>
-                {targets.map((other) => (
-                  <option key={other.id} value={other.id}>
-                    {categoryLabel(other, categories)}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <>
+              <button
+                type="button"
+                className="ghost-button merge-swap"
+                title="Cambia cuál queda y cuál se borra"
+                onClick={() => setSwapped(!swapped)}
+              >
+                <ArrowUpDown size={14} /> Invertir
+              </button>
+              <div className="merge-row">
+                {other ? <CategoryIcon icon={other.icon} color={other.color} /> : <span className="merge-row__empty" />}
+                <select aria-label="Unir con" value={otherId} onChange={(event) => setOtherId(event.target.value)} autoFocus>
+                  <option value="">Elegí una categoría</option>
+                  {others.map((each) => (
+                    <option key={each.id} value={each.id}>
+                      {categoryLabel(each, categories)}
+                    </option>
+                  ))}
+                </select>
+                {tag(swapped)}
+              </div>
+            </>
           )}
 
-          {target && (
+          {other && !blocked && (
             <p className="modal__hint">
-              {moves && `${moves} a ${categoryLabel(target, categories)}. `}
-              {category.name} se borra y queda solo {categoryLabel(target, categories)}. No se borra ningún {noun}.
+              {from.name} se borra, {moving()} pasan a la categoría {categoryLabel(to, categories)}.
+            </p>
+          )}
+          {blocked && (
+            <p className="modal__error">
+              {subcategoriesOf(categories, from.id).length > 0 && to.parentId
+                ? 'No puedes unir una categoría con subcategorías'
+                : `No se pueden unir: ${blocked}.`}
             </p>
           )}
 
@@ -96,7 +120,7 @@ export default function MergeCategoryModal({ category, count, categories, onConf
             <button type="button" className="ghost-button" onClick={onClose}>
               Cancelar
             </button>
-            <button type="submit" className="danger-button" disabled={merging || targets.length === 0}>
+            <button type="submit" className="danger-button" disabled={merging || others.length === 0 || Boolean(blocked)}>
               {merging ? 'Uniendo…' : 'Unir'}
             </button>
           </div>

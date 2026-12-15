@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import CategoriesApp from './CategoriesApp.jsx'
 import { mergeCategory, updateItem } from './services/dataStore.js'
 
@@ -13,7 +13,6 @@ vi.mock('./services/dataStore.js', () => ({
   updateItem: vi.fn().mockResolvedValue(),
 }))
 
-// The screen shows the month of today: the tests stand on a fixed day.
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-12-10T12:00:00'))
@@ -45,50 +44,6 @@ const movements = [
 ]
 const setup = (initial = {}) => render(<CategoriesApp initial={{ categories, cards, cardExpenses, movements, ...initial }} />)
 const rowOf = (name) => screen.getByText(name, { selector: '.categories__name' }).closest('li')
-const spentOf = (name) => rowOf(name).querySelector('.categories__spent')
-
-describe('CategoriesApp: the month of each category', () => {
-  it('shows what each one took this month and how it moved against the one before', () => {
-    setup()
-    expect(screen.getByText('Montos de dic 26')).toBeTruthy()
-    // Comida: 30.000 on the card and 6.000 in its subcategory, against 24.000.
-    expect(spentOf('Comida').textContent).toMatch(/36\.000\+50%/)
-    expect(spentOf('Comida').title).toMatch(/En nov 26: \$\s24\.000/)
-    expect(spentOf('Transporte').textContent).toMatch(/20\.000−60%/)
-    expect(spentOf('Sueldo').textContent).toMatch(/900\.000\+20%/)
-  })
-
-  it('colors a rise as bad news for an expense and good news for an income', () => {
-    setup()
-    expect(spentOf('Comida').querySelector('.down').textContent).toBe('+50%')
-    expect(spentOf('Transporte').querySelector('.up').textContent).toBe('−60%')
-    expect(spentOf('Sueldo').querySelector('.up').textContent).toBe('+20%')
-  })
-
-  it('adds up each list, and counts a subcategory on its own once unfolded', () => {
-    setup()
-    const expensesTitle = screen.getByRole('heading', { name: /^Gastos/ })
-    // 56.000 against 74.000 the month before.
-    expect(expensesTitle.textContent).toMatch(/56\.000−24%/)
-    fireEvent.click(screen.getByRole('button', { name: /1 subcategoría/ }))
-    expect(spentOf('Panadería').textContent).toMatch(/6\.000−75%/)
-  })
-
-  it('moves to another month, where what had nothing before is new', () => {
-    setup()
-    fireEvent.click(screen.getByRole('button', { name: 'Mes anterior' }))
-    expect(screen.getByText('Montos de nov 26')).toBeTruthy()
-    expect(spentOf('Transporte').textContent).toMatch(/50\.000nuevo/)
-    fireEvent.click(screen.getByRole('button', { name: 'Mes anterior' }))
-    // October: nothing then; Transporte shows nothing at all.
-    expect(spentOf('Transporte')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Mes siguiente' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Mes siguiente' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Mes siguiente' }))
-    // January: nothing yet, against December.
-    expect(spentOf('Comida').textContent).toMatch(/\$\s0−100%/)
-  })
-})
 
 describe('CategoriesApp: the keywords of the categories', () => {
   const withRules = categories.map((category) =>
@@ -107,10 +62,15 @@ describe('CategoriesApp: the keywords of the categories', () => {
     expect(screen.queryByRole('button', { name: 'Revisar y aplicar' })).toBeNull()
   })
 
+  it('leaves the amounts to the statistics screen', () => {
+    setup()
+    expect(rowOf('Comida').textContent).not.toMatch(/36\.000|gasto/)
+    expect(screen.queryByRole('button', { name: 'Mes anterior' })).toBeNull()
+  })
+
   it('files what has no category and matches a keyword, after showing it', async () => {
     setup({ categories: withRules, cardExpenses: [...cardExpenses, ...loose], movements: [...movements, looseMovement] })
     expect(screen.getByText(/Hay 2 movimientos sin categoría/)).toBeTruthy()
-    expect(spentOf('Transporte').textContent).toMatch(/20\.000/)
     fireEvent.click(screen.getByRole('button', { name: 'Revisar y aplicar' }))
     const dialog = screen.getByRole('dialog')
     expect(dialog.textContent).toMatch(/NAFTA ruta 9.*por «Nafta».*Transporte/)
@@ -123,8 +83,7 @@ describe('CategoriesApp: the keywords of the categories', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(updateItem).toHaveBeenCalledWith('/api/card-expenses', 'e3', { categoryId: 'k3' })
     expect(updateItem).toHaveBeenCalledWith('/api/movements', 'm6', { categoryId: 'k3' })
-    // They count in the category now, and there is nothing left to apply.
-    expect(spentOf('Transporte').textContent).toMatch(/61\.500/)
+    // There is nothing left to apply.
     expect(screen.queryByText(/sin categoría que coincide/)).toBeNull()
   })
 })
@@ -132,44 +91,50 @@ describe('CategoriesApp: the keywords of the categories', () => {
 describe('CategoriesApp: archiving a category', () => {
   it('moves it below the list, with its history, and brings it back', async () => {
     setup()
+    // The form of the category doesn't offer it: it is a button of the row.
     fireEvent.click(screen.getByRole('button', { name: 'Editar Transporte' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Archivar' }))
+    expect(within(screen.getByRole('dialog')).queryByRole('button', { name: 'Archivar' })).toBeNull()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    // Nor the row, until its list is told to: then it is the only button of each row and of the bar.
+    expect(screen.queryByRole('button', { name: 'Archivar Transporte' })).toBeNull()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Archivar' })[0])
+    expect(screen.queryByRole('button', { name: 'Editar Comida' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Unir Comida con otra categoría' })).toBeNull()
+    // The bar of that list keeps only "Listo"; the one of the other list is as it was.
+    expect(screen.queryByRole('button', { name: 'Ordenar' })).toBeNull()
+    expect(screen.getAllByRole('button', { name: 'Agregar' })).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Archivar Transporte' }))
     await waitFor(() => expect(screen.getByRole('button', { name: /1 archivada/ })).toBeTruthy())
     expect(updateItem).toHaveBeenCalledWith('/api/categories', 'k3', { archived: true })
-    // It is in sight right after, with what it took and how many expenses it has, but can't be edited.
+    // It is in sight right after, but can't be edited.
     const row = rowOf('Transporte')
     expect(row.className).toMatch(/archived/)
-    expect(row.textContent).toMatch(/20\.000.*2 gastos/)
     expect(screen.queryByRole('button', { name: 'Editar Transporte' })).toBeNull()
-    // The list still adds it up.
-    expect(screen.getByRole('heading', { name: /Gastos/ }).textContent).toMatch(/56\.000/)
 
     fireEvent.click(screen.getByRole('button', { name: 'Desarchivar Transporte' }))
     await waitFor(() => expect(screen.queryByRole('button', { name: /archivada/ })).toBeNull())
     expect(updateItem).toHaveBeenLastCalledWith('/api/categories', 'k3', { archived: null })
+    fireEvent.click(screen.getByRole('button', { name: 'Listo' }))
     expect(screen.getByRole('button', { name: 'Editar Transporte' })).toBeTruthy()
   })
 
   it('starts with the archived ones folded, and lists a subcategory archived on its own with its category', () => {
     setup({ categories: categories.map((category) => (category.id === 'k2' ? { ...category, archived: true } : category)) })
     expect(screen.queryByText('Comida › Panadería')).toBeNull()
-    // Its category has no subcategory to unfold any more, but still counts what it took.
+    // Its category has no subcategory to unfold any more.
     expect(rowOf('Comida').textContent).not.toMatch(/subcategoría/)
-    expect(spentOf('Comida').textContent).toMatch(/36\.000/)
     fireEvent.click(screen.getByRole('button', { name: /1 archivada/ }))
-    expect(rowOf('Comida › Panadería').textContent).toMatch(/6\.000/)
+    expect(rowOf('Comida › Panadería')).toBeTruthy()
   })
 })
 
 describe('CategoriesApp: merging two categories', () => {
-  it('asks which one it goes into and leaves one, with the expenses of both', async () => {
-    const merged = categories.filter((category) => category.id !== 'k3')
-    mergeCategory.mockResolvedValue({ categories: merged })
+  it('keeps the one it was asked from, with the expenses of the chosen one', async () => {
+    mergeCategory.mockResolvedValue({ categories: categories.filter((category) => category.id !== 'k1') })
     setup()
-    fireEvent.click(screen.getByRole('button', { name: 'Editar Transporte' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Unir con otra categoría…' }))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Unir' })[0])
+    fireEvent.click(screen.getByRole('button', { name: 'Unir Transporte con otra categoría' }))
     const dialog = screen.getByRole('dialog')
-    expect(dialog.textContent).toMatch(/Unir categoría/)
     // Only the ones of its kind, without itself.
     expect([...dialog.querySelectorAll('option')].map((option) => option.textContent)).toEqual([
       'Elegí una categoría',
@@ -178,16 +143,33 @@ describe('CategoriesApp: merging two categories', () => {
     ])
     fireEvent.click(screen.getByRole('button', { name: 'Unir' }))
     expect(dialog.textContent).toMatch(/Elegí con qué categoría/)
-    expect(mergeCategory).not.toHaveBeenCalled()
-
+    // The chosen one shows its icon, like the one it was asked from.
+    expect(dialog.querySelectorAll('.category-icon')).toHaveLength(1)
     fireEvent.change(screen.getByLabelText('Unir con'), { target: { value: 'k1' } })
-    expect(dialog.textContent).toMatch(/Sus 2 gastos pasan a Comida\. Transporte se borra/)
+    expect(dialog.querySelectorAll('.category-icon')).toHaveLength(2)
+    expect(dialog.textContent).toMatch(/Comida se borra, sus gastos y subcategorías pasan a la categoría Transporte\./)
+    fireEvent.click(screen.getByRole('button', { name: 'Unir' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(mergeCategory).toHaveBeenCalledWith('k1', 'k3')
+    expect(screen.queryByText('Comida', { selector: '.categories__name' })).toBeNull()
+  })
+
+  it('turns it around with "Invertir"', async () => {
+    const merged = categories.filter((category) => category.id !== 'k3')
+    mergeCategory.mockResolvedValue({ categories: merged })
+    setup()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Unir' })[0])
+    fireEvent.click(screen.getByRole('button', { name: 'Unir Transporte con otra categoría' }))
+    const dialog = screen.getByRole('dialog')
+    // A subcategory can be the one that goes, too.
+    fireEvent.change(screen.getByLabelText('Unir con'), { target: { value: 'k2' } })
+    expect(dialog.textContent).toMatch(/Panadería se borra, sus gastos pasan a la categoría Transporte\./)
+    fireEvent.change(screen.getByLabelText('Unir con'), { target: { value: 'k1' } })
+    fireEvent.click(screen.getByRole('button', { name: /Invertir/ }))
+    expect(dialog.textContent).toMatch(/Transporte se borra, sus gastos pasan a la categoría Comida\./)
     fireEvent.click(screen.getByRole('button', { name: 'Unir' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(mergeCategory).toHaveBeenCalledWith('k3', 'k1')
     expect(screen.queryByText('Transporte', { selector: '.categories__name' })).toBeNull()
-    // Comida had 30.000 and 6.000 in its subcategory; the 20.000 of Transporte are its own now.
-    expect(spentOf('Comida').textContent).toMatch(/56\.000/)
-    expect(rowOf('Comida').textContent).toMatch(/5 gastos/)
   })
 })

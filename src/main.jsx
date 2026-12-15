@@ -8,6 +8,7 @@ import {
   loadData,
   loadMovementData,
   loadSettingsData,
+  loadStatsData,
 } from './services/dataStore.js'
 import { setFinnhubKey } from './services/finnhubQuotes.js'
 import { APP_NAME, SCREENS } from './screens.js'
@@ -47,6 +48,10 @@ const LOADERS = {
   '/categories': async () => {
     const [{ default: CategoriesApp }, data] = await Promise.all([import('./CategoriesApp.jsx'), loadCategoryData()])
     return <CategoriesApp initial={data} />
+  },
+  '/stats': async () => {
+    const [{ default: StatsApp }, data] = await Promise.all([import('./StatsApp.jsx'), loadStatsData()])
+    return <StatsApp initial={data} />
   },
   '/settings': async () => {
     const [{ default: SettingsApp }, { settings, ...data }] = await Promise.all([

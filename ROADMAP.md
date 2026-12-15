@@ -11,6 +11,7 @@ FinanzUp junta en un solo lugar las finanzas de una persona: los gastos de todos
 | Tarjetas de crédito | `/credit-card` | En uso | `roadmap-creditcard.md` |
 | Presupuesto | `/budget` | Primera versión | `roadmap-budget.md` |
 | Categorías | `/categories` | En uso | `roadmap-categories.md` |
+| Estadísticas | `/stats` | Primera versión | `roadmap-stats.md` |
 | Portfolio | `/portfolio` | En uso | `roadmap-portfolio.md` |
 | Configuración | `/settings` | Primera versión | `roadmap-settings.md` |
 
@@ -18,8 +19,8 @@ FinanzUp junta en un solo lugar las finanzas de una persona: los gastos de todos
 
 ### 1. Nombre y estructura
 
-- [ ] **Reescribir el `README.md`** para la app entera cuando salgan las pantallas nuevas: hoy dice que el inicio es el gestor de gastos, pero "Qué hace" sigue siendo la lista del portfolio, con las tarjetas y el presupuesto al final; las cuentas, el gestor de gastos y las categorías casi no aparecen.
-- [ ] **Cambiar de pantalla sin recargar.** Hoy cada enlace del menú recarga la página. Con siete pantallas conviene un router chico (o uno propio sobre `history`), manteniendo que cada pantalla cargue solo su código.
+- [ ] **Reescribir el `README.md`** para la app entera cuando salgan las pantallas nuevas: hoy dice que el inicio es el gestor de gastos, pero "Qué hace" sigue siendo la lista del portfolio, con las tarjetas y el presupuesto al final; las cuentas, el gestor de gastos, las categorías y las estadísticas casi no aparecen.
+- [ ] **Cambiar de pantalla sin recargar.** Hoy cada enlace del menú recarga la página. Con ocho pantallas conviene un router chico (o uno propio sobre `history`), manteniendo que cada pantalla cargue solo su código.
 - [ ] **Partir `App.css` por pantalla.** Un solo archivo para todas las pantallas va a crecer con cada una: dejar los tokens y lo común en uno y lo propio de cada pantalla aparte.
 
 ### 2. Datos compartidos entre pantallas
@@ -38,7 +39,7 @@ FinanzUp junta en un solo lugar las finanzas de una persona: los gastos de todos
 ### 5. Calidad técnica
 
 - [ ] **Agregar `.gitattributes`**: git avisa de cambios de fin de línea (LF a CRLF) en varios archivos.
-- [ ] **Tests de los componentes.** Los cálculos, los validadores y la API tienen tests. De las pantallas, los tienen todos los componentes de tarjetas (ver `roadmap-creditcard.md`) y parte de categorías (la pantalla, su formulario y el buscador de íconos), además del selector de moneda (`CurrencyToggle`); faltan portfolio, cuentas, gestor de gastos, presupuesto y configuración. La forma de escribirlos ya está armada (Testing Library sobre jsdom).
+- [ ] **Tests de los componentes.** Los cálculos, los validadores y la API tienen tests. De las pantallas, los tienen todos los componentes de tarjetas (ver `roadmap-creditcard.md`) parte de categorías (la pantalla, su formulario y el buscador de íconos), estadísticas (la pantalla), parte del gestor de gastos (el gráfico por mes y la lista con su búsqueda) y de cuentas (la historia del total), además del selector de moneda (`CurrencyToggle`); faltan portfolio, presupuesto, configuración y el resto de cuentas y del gestor de gastos. La forma de escribirlos ya está armada (Testing Library sobre jsdom).
 
 ### 6. Conexiones y configuración
 

@@ -1,12 +1,13 @@
 import { useCallback, useMemo, useState } from 'react'
 import {
+  Archive,
   ArchiveRestore,
   ChevronDown,
-  ChevronLeft,
   ChevronRight,
   GripHorizontal,
   Pencil,
   Plus,
+  Repeat,
   Trash2,
   WandSparkles,
 } from 'lucide-react'
@@ -19,51 +20,23 @@ import ApplyRulesModal from './components/categories/ApplyRulesModal.jsx'
 import DeleteCategoryModal from './components/categories/DeleteCategoryModal.jsx'
 import MergeCategoryModal from './components/categories/MergeCategoryModal.jsx'
 import { deleteItems, mergeCategory, reorderItems, restoreBackup, saveItem, updateItem } from './services/dataStore.js'
-import { useCardDollars } from './hooks/useCardDollars.js'
-import { monthSpending } from './utils/budget.js'
-import { addMonths, monthOf } from './utils/cards.js'
-import { formatChange, formatMonth, formatPesosAndDollars } from './utils/format.js'
-import { localDay } from './utils/validation.js'
 import {
   CATEGORY_KINDS,
   KIND_LABELS,
   categoriesOfKind,
   categoryLabel,
-  categoryMonth,
   categoryTree,
   isArchived,
-  monthByCategory,
   pendingByRules,
   placeCategory,
   subcategoriesOf,
 } from './utils/categories.js'
 
-const monthLabel = (month) => formatMonth(new Date(`${month}-15T12:00`))
-const hasAmounts = ({ pesos, usd }) => pesos > 0 || usd > 0
-
-// "+12%" or "−5%"; from 1000% on, without decimals worth reading, just "+999%".
-
-// What a category (or a whole list) took in the month, with how it moved against the one
-// before. `spent` is `{ pesos, usd, previous, change }`. More is bad news for an expense and
-// good news for an income, and the color says so.
-function MonthAmount({ spent, kind, previousLabel }) {
-  if (!hasAmounts(spent) && !hasAmounts(spent.previous)) return null
-  const before = `${previousLabel}: ${formatPesosAndDollars(spent.previous.pesos, spent.previous.usd)}`
-  const rose = spent.change > 0
-  const tone = spent.change === null || spent.change === 0 ? 'muted' : rose === (kind === 'income') ? 'up' : 'down'
-  return (
-    <span className="categories__spent" title={before}>
-      {formatPesosAndDollars(spent.pesos, spent.usd)}
-      {spent.change !== null && <span className={tone}>{formatChange(spent.change)}</span>}
-      {spent.change === null && hasAmounts(spent) && <span className="muted">nuevo</span>}
-    </span>
-  )
-}
-
 // The categories screen (/categories): the categories of the whole app, apart into the ones
 // for expenses and the ones for income. It keeps its own document (categories.json); the
 // expenses of the cards and the movements of the expense manager are only read: to know
-// which categories are in use, and how much went through each one in the month on screen.
+// which categories are in use and what its keywords would file. How much went through each
+// one is in the statistics screen (/stats).
 export default function CategoriesApp({ initial }) {
   const [categories, setCategories] = useState(initial.categories)
   // The names of the shops (edited in the settings): they go in the backup of the categories.
@@ -72,19 +45,6 @@ export default function CategoriesApp({ initial }) {
   const [movements, setMovements] = useState(initial.movements)
   // Everything filed under a category, both together.
   const expenses = useMemo(() => [...cardExpenses, ...movements], [cardExpenses, movements])
-  const { cards } = initial
-  const today = localDay()
-  // The month whose totals are shown, as 'YYYY-MM'.
-  const [month, setMonth] = useState(() => monthOf(today))
-  const { withDollars, dollarKinds, dollars } = useCardDollars(cards, cardExpenses)
-  // What went through each category in the month on screen and in the one before.
-  const [current, previous] = useMemo(
-    () =>
-      [month, addMonths(month, -1)].map((each) =>
-        monthByCategory(monthSpending(cardExpenses, cards, each, today, dollars), movements, each),
-      ),
-    [month, cardExpenses, cards, movements, today, dollars],
-  )
   // What the keywords of the categories would file among what has none.
   const pending = useMemo(() => pendingByRules(categories, cardExpenses, movements), [categories, cardExpenses, movements])
   const [applying, setApplying] = useState(false)
@@ -105,8 +65,7 @@ export default function CategoriesApp({ initial }) {
     }
     setApplying(false)
   }
-  const missingRate = withDollars && dollarKinds.some((kind) => !dollars[kind])
-  // How many expenses each category has, by its id.
+  // How many expenses each category has, by its id: one in use asks where they go before it is removed.
   const usage = useMemo(() => {
     const counts = new Map()
     for (const { categoryId } of expenses) counts.set(categoryId, (counts.get(categoryId) ?? 0) + 1)
@@ -123,6 +82,9 @@ export default function CategoriesApp({ initial }) {
     })
   // The kind whose list is being put in order: its rows are dragged instead of showing their buttons.
   const [sorting, setSorting] = useState(null)
+  // The list whose rows show one button instead of the usual ones: `{ kind, action }`, with
+  // `action` in 'merge' or 'archive'. Like sorting, it lasts until "Listo".
+  const [managing, setManaging] = useState(null)
   // The row being dragged (`id`) and where it would land: on the row `over`, `after` it or before.
   const [drag, setDrag] = useState(null)
   // The category in use that is being removed, while it asks where its expenses go.
@@ -223,9 +185,8 @@ export default function CategoriesApp({ initial }) {
     setRemoving(null)
   }
 
-  // Merges the category being merged into `toId`: its expenses follow it there.
-  const merge = async (toId) => {
-    const { id } = merging
+  // Merges the category `id` into `toId`: its expenses follow it there.
+  const merge = async (id, toId) => {
     const { categories: merged } = await mergeCategory(id, toId)
     const move = (list) => list.map((item) => (item.categoryId === id ? { ...item, categoryId: toId } : item))
     setCardExpenses(move)
@@ -294,16 +255,6 @@ export default function CategoriesApp({ initial }) {
             {categoriesOfKind(categories, 'expense').length} de gastos y {categoriesOfKind(categories, 'income').length}{' '}
             de ingresos
           </span>
-          <div className="budget-month categories__month">
-            <button type="button" className="icon-button" aria-label="Mes anterior" onClick={() => setMonth(addMonths(month, -1))}>
-              <ChevronLeft size={18} />
-            </button>
-            <span className="label">Montos de {monthLabel(month)}</span>
-            <button type="button" className="icon-button" aria-label="Mes siguiente" onClick={() => setMonth(addMonths(month, 1))}>
-              <ChevronRight size={18} />
-            </button>
-          </div>
-          {missingRate && <span className="label down">Sin cotización del dólar: los gastos en US$ de las tarjetas no cuentan</span>}
         </div>
         <button type="button" className="ghost-button categories__backup" onClick={() => setBackupOpen(true)}>
           Backup
@@ -330,55 +281,83 @@ export default function CategoriesApp({ initial }) {
         {CATEGORY_KINDS.map((kind) => {
           const ofKind = categoriesOfKind(categories, kind)
           const isSorting = sorting === kind
+          const action = managing?.kind === kind ? managing.action : null
+          const isManaging = action !== null
           // The archived ones go apart, below the list, with the subcategories of an archived one.
           const active = ofKind.filter((category) => !isArchived(category, ofKind))
           const archived = categoryTree(ofKind.filter((category) => isArchived(category, ofKind)))
           const showsArchived = archivedOpen.has(kind)
-          const countLabel = (count) =>
-            `${count} ${kind === 'income' ? (count === 1 ? 'ingreso' : 'ingresos') : count === 1 ? 'gasto' : 'gastos'}`
           // While putting them in order, every subcategory is in sight.
           const list = categoryTree(active).filter(
             (category) =>
               isSorting || !ofKind.some((parent) => parent.id === category.parentId) || expanded.has(category.parentId),
           )
-          // The whole list in the month: every main category with its subcategories.
-          const months = ofKind.filter((category) => !category.parentId).map((category) => categoryMonth(category, ofKind, current, previous))
-          const sum = (pick) => Math.round(months.reduce((all, each) => all + pick(each) * 100, 0)) / 100
-          const before = { pesos: sum((each) => each.previous.pesos), usd: sum((each) => each.previous.usd) }
-          const whole = {
-            pesos: sum((each) => each.pesos),
-            usd: sum((each) => each.usd),
-            previous: before,
-            change: before.pesos > 0 ? ((sum((each) => each.pesos) - before.pesos) / before.pesos) * 100 : null,
-          }
-          const previousLabel = `En ${monthLabel(addMonths(month, -1))}`
           return (
             <div key={kind} className="categories__group">
               <div className="assets__toolbar">
-                <h3>
-                  {KIND_LABELS[kind]} <MonthAmount spent={whole} kind={kind} previousLabel={previousLabel} />
-                </h3>
+                <h3>{KIND_LABELS[kind]}</h3>
                 <div className="assets__actions">
-                  {active.length > 1 && (
+                  {isSorting || isManaging ? (
+                    // While one of them is on, it is the only button: "Listo" brings the rest back.
                     <button
                       type="button"
                       className="ghost-button categories__sort"
-                      aria-pressed={isSorting}
+                      aria-pressed="true"
                       onClick={() => {
                         setDrag(null)
-                        setSorting(isSorting ? null : kind)
+                        setSorting(null)
+                        setManaging(null)
                       }}
                     >
-                      {isSorting ? 'Listo' : 'Ordenar'}
+                      Listo
                     </button>
+                  ) : (
+                    <>
+                      {active.length > 1 && (
+                        <button
+                          type="button"
+                          className="ghost-button categories__sort"
+                          onClick={() => {
+                            setManaging(null)
+                            setSorting(kind)
+                          }}
+                        >
+                          Ordenar
+                        </button>
+                      )}
+                      {active.length > 1 && (
+                        <button
+                          type="button"
+                          className="ghost-button categories__sort"
+                          onClick={() => {
+                            setSorting(null)
+                            setManaging({ kind, action: 'merge' })
+                          }}
+                        >
+                          Unir
+                        </button>
+                      )}
+                      {active.length > 0 && (
+                        <button
+                          type="button"
+                          className="ghost-button categories__sort"
+                          onClick={() => {
+                            setSorting(null)
+                            setManaging({ kind, action: 'archive' })
+                          }}
+                        >
+                          Archivar
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="add-button add-button--small"
+                        onClick={() => setModal({ kind, category: null })}
+                      >
+                        <Plus size={14} /> Agregar
+                      </button>
+                    </>
                   )}
-                  <button
-                    type="button"
-                    className="add-button add-button--small"
-                    onClick={() => setModal({ kind, category: null })}
-                  >
-                    <Plus size={14} /> Agregar
-                  </button>
                 </div>
               </div>
 
@@ -389,13 +368,8 @@ export default function CategoriesApp({ initial }) {
               ) : (
                 <ul className="categories__list">
                   {list.map((category) => {
-                    // `own` are the expenses filed right under it; a main category shows them
-                    // together with the ones of its subcategories.
-                    const own = usage.get(category.id) ?? 0
-                    // An archived subcategory still counts in its category, but is listed apart.
+                    // An archived subcategory is listed apart.
                     const subcategories = subcategoriesOf(active, category.id)
-                    const inSubcategories = subcategoriesOf(ofKind, category.id).reduce((sum, sub) => sum + (usage.get(sub.id) ?? 0), 0)
-                    const count = own + inSubcategories
                     const open = isSorting || expanded.has(category.id)
                     const landing = drag?.over === category.id ? (drag.after ? ' is-drop-after' : ' is-drop-before') : ''
                     return (
@@ -434,26 +408,9 @@ export default function CategoriesApp({ initial }) {
                             {category.keywords.length} {category.keywords.length === 1 ? 'regla' : 'reglas'}
                           </span>
                         )}
-                        {!isSorting && (
-                          <MonthAmount
-                            spent={categoryMonth(category, ofKind, current, previous)}
-                            kind={kind}
-                            previousLabel={previousLabel}
-                          />
-                        )}
-                        {count > 0 && (
-                          <span
-                            className="categories__count"
-                            title={
-                              inSubcategories > 0 ? `${own} en la categoría y ${inSubcategories} en sus subcategorías` : undefined
-                            }
-                          >
-                            {countLabel(count)}
-                          </span>
-                        )}
                         {isSorting ? null : (
                           <>
-                            {!category.parentId && (
+                            {!isManaging && !category.parentId && (
                               <button
                                 type="button"
                                 className="order__delete order__edit"
@@ -464,15 +421,39 @@ export default function CategoriesApp({ initial }) {
                                 <Plus size={16} />
                               </button>
                             )}
+                            {!isManaging && (
+                              <button
+                                type="button"
+                                className="order__delete order__edit"
+                                aria-label={`Editar ${category.name}`}
+                                onClick={() => setModal({ kind, category })}
+                              >
+                                <Pencil size={16} />
+                              </button>
+                            )}
+                            {action === 'merge' && (
                             <button
                               type="button"
                               className="order__delete order__edit"
-                              aria-label={`Editar ${category.name}`}
-                              onClick={() => setModal({ kind, category })}
+                              title="Unir con otra categoría"
+                              aria-label={`Unir ${category.name} con otra categoría`}
+                              onClick={() => setMerging(category)}
                             >
-                              <Pencil size={16} />
+                              <Repeat size={16} />
                             </button>
-                            {removeButton(category)}
+                            )}
+                            {action === 'archive' && (
+                            <button
+                              type="button"
+                              className="order__delete order__edit"
+                              title="Archivar"
+                              aria-label={`Archivar ${category.name}`}
+                              onClick={() => setArchived(category, true)}
+                            >
+                              <Archive size={16} />
+                            </button>
+                            )}
+                            {!isManaging && removeButton(category)}
                           </>
                         )}
                       </li>
@@ -500,21 +481,10 @@ export default function CategoriesApp({ initial }) {
                   </button>
                   {showsArchived && (
                     <ul className="categories__list">
-                      {archived.map((category) => {
-                        const count = [category, ...subcategoriesOf(ofKind, category.id)].reduce(
-                          (sum, each) => sum + (usage.get(each.id) ?? 0),
-                          0,
-                        )
-                        return (
+                      {archived.map((category) => (
                           <li key={category.id} className="categories__item categories__item--archived">
                             <CategoryIcon icon={category.icon} color={category.color} />
                             <span className="categories__name">{categoryLabel(category, ofKind)}</span>
-                            <MonthAmount
-                              spent={categoryMonth(category, ofKind, current, previous)}
-                              kind={kind}
-                              previousLabel={previousLabel}
-                            />
-                            {count > 0 && <span className="categories__count">{countLabel(count)}</span>}
                             {category.archived ? (
                               <button
                                 type="button"
@@ -531,8 +501,7 @@ export default function CategoriesApp({ initial }) {
                             )}
                             {removeButton(category)}
                           </li>
-                        )
-                      })}
+                      ))}
                     </ul>
                   )}
                 </div>
@@ -549,11 +518,6 @@ export default function CategoriesApp({ initial }) {
           parentId={modal.parentId}
           categories={categories}
           onSubmit={save}
-          onMerge={() => {
-            setMerging(modal.category)
-            setModal(null)
-          }}
-          onArchive={() => setArchived(modal.category, true)}
           onClose={closeModal}
         />
       )}
@@ -571,7 +535,6 @@ export default function CategoriesApp({ initial }) {
       {merging && (
         <MergeCategoryModal
           category={merging}
-          count={usage.get(merging.id) ?? 0}
           categories={categoriesOfKind(categories, merging.kind)}
           onConfirm={merge}
           onClose={closeMerging}

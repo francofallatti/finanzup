@@ -1,6 +1,6 @@
 # Roadmap: gestor de gastos
 
-Qué va a tener el gestor de gastos (`/`) y en qué orden. Hoy tiene los movimientos del mes, en pesos y en dólares, con su saldo, dos gráficos, el formulario, los que se repiten y los pagos de las tarjetas. Arriba va lo pendiente y al final lo hecho.
+Qué va a tener el gestor de gastos (`/`) y en qué orden. Hoy tiene los movimientos del mes, en pesos y en dólares, con su saldo, lo disponible en las cuentas (y el filtro por cuenta), tres gráficos (por día, por categoría con su variación, y la evolución por mes), la búsqueda en la lista, el formulario, los que se repiten y los pagos de las tarjetas. Arriba va lo pendiente y al final lo hecho.
 
 Es el inicio de la app: lo que entra y lo que sale todos los días, en un solo lugar.
 

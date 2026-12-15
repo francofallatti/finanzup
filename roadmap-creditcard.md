@@ -8,8 +8,6 @@ Lo que es de toda la app está en `ROADMAP.md`.
 
 ### 2. Lo que quedó afuera de la imagen de referencia
 
-- [ ] **Ingresos y gastos totales del mes**, con la variación contra el mes anterior. Los ingresos ya se cargan en el gestor de gastos (`roadmap-expenses.md`): falta traerlos acá, o mostrar esto allá.
-- [ ] **Análisis de gastos por categoría** (supermercado, servicios, otros). Cada gasto ya puede tener su categoría; falta el gráfico.
 - [ ] **Descargar un reporte** del gráfico de gastos.
 
 ### 3. Uso diario
@@ -17,7 +15,7 @@ Lo que es de toda la app está en `ROADMAP.md`.
 - [ ] **Buscar y ordenar en la tabla de gastos** (por descripción, por monto), y paginar cuando sean muchos.
 - [ ] **Importar resúmenes de otros bancos y en CSV.** Hoy lee el PDF de Visa y de Mastercard del Banco Galicia (`readStatement`): otro formato es otro lector que entregue las mismas filas.
 - [ ] **Los impuestos y las percepciones de un resumen importado**: hoy vienen como una fila más, sin tildar, y se elige cuáles cargar. Falta pulir: una categoría propia, recordar cuáles se cargan siempre y la devolución de una percepción ("DEV PER…"), que no se lee.
-- [ ] **Devoluciones en un resumen importado**: un renglón negativo se saltea.
+- [ ] **Devoluciones y reintegros**: un gasto negativo, o una promoción que devuelve parte. Hoy no se pueden cargar, y al importar un resumen un renglón negativo se saltea.
 - [ ] **Pagar los dólares de un resumen desde una cuenta en dólares.** Hoy el pago sale entero de una cuenta en pesos, con los dólares a su cotización.
 - [ ] **Aviso al pasar el límite** al cargar un gasto. Hoy se puede cargar igual y la barra queda en rojo.
 
@@ -25,7 +23,6 @@ Lo que es de toda la app está en `ROADMAP.md`.
 
 - [ ] **Intereses del saldo financiado.** Lo que queda sin pagar de un resumen pasa al siguiente, pero los intereses hay que cargarlos a mano como un gasto. Falta estimarlos (con la tasa de la tarjeta) o un tipo de gasto propio para ellos.
 - [ ] **Cuotas con interés.** Hoy el total se divide en partes iguales: no hay forma de cargar un plan con recargo salvo poniendo el total ya financiado.
-- [ ] **Devoluciones y reintegros** (un gasto negativo, o una promoción que devuelve parte).
 
 ## Hecho
 

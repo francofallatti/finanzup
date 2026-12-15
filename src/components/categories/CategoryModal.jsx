@@ -21,9 +21,8 @@ import { pickColor } from '../../utils/colors.js'
 // with a color of its own. `parentId` is the category a new one starts under, as its
 // subcategory, with its icon and color. Its keywords are the rules that file an expense
 // under it on their own. `onSubmit` gets the whole category and throws with the reason
-// when it can't be saved. `onMerge` and `onArchive` (optional, for one being edited) leave
-// the form to merge it into another one or to archive it.
-export default function CategoryModal({ editing = null, kind, parentId, categories, onSubmit, onMerge, onArchive, onClose }) {
+// when it can't be saved.
+export default function CategoryModal({ editing = null, kind, parentId, categories, onSubmit, onClose }) {
   const startsUnder = categories.find((category) => category.id === parentId)
   const [form, setForm] = useState(() => ({
     name: editing?.name ?? '',
@@ -181,21 +180,6 @@ export default function CategoryModal({ editing = null, kind, parentId, categori
             <CategoryIcon icon={form.icon} color={form.color} />
             <span>{form.name.trim() || 'Vista previa'}</span>
           </div>
-
-          {editing && (onMerge || onArchive) && (
-            <p className="modal__hint category-more">
-              {onMerge && (
-                <button type="button" className="statement__reset" onClick={onMerge}>
-                  Unir con otra categoría…
-                </button>
-              )}
-              {onArchive && (
-                <button type="button" className="statement__reset" onClick={onArchive}>
-                  Archivar
-                </button>
-              )}
-            </p>
-          )}
 
           {error && <p className="modal__error">{error}</p>}
 

@@ -1,6 +1,6 @@
 # Roadmap: cuentas
 
-Qué va a tener la pantalla de cuentas (`/accounts`) y en qué orden. La idea: una cuenta por cada lugar donde hay plata (el banco, los dólares, las inversiones, la cripto, un fondo de emergencia), cada una con su saldo, y arriba el total de todas, en pesos o en dólares, al dólar que se elija en la configuración. Hoy tiene la primera versión, las transferencias, los movimientos de cada cuenta y las cuentas atadas al portfolio. Arriba va lo pendiente y al final lo hecho.
+Qué va a tener la pantalla de cuentas (`/accounts`) y en qué orden. La idea: una cuenta por cada lugar donde hay plata (el banco, los dólares, las inversiones, la cripto, un fondo de emergencia), cada una con su saldo, y arriba el total de todas, en pesos o en dólares, al dólar que se elija en la configuración. Hoy tiene la primera versión, las transferencias, los movimientos de cada cuenta, las cuentas atadas al portfolio, el objetivo por cuenta y la historia del total. Arriba va lo pendiente y al final lo hecho.
 
 Es la base del gestor de gastos (`roadmap-expenses.md`) y del presupuesto (`roadmap-budget.md`): cada movimiento del gestor de gastos ya sale de una cuenta o entra a una; el presupuesto todavía no las mira.
 
@@ -13,7 +13,6 @@ Es la base del gestor de gastos (`roadmap-expenses.md`) y del presupuesto (`road
 ### 4. Más adelante
 
 - [ ] **Otras monedas** además de pesos y dólares.
-- [ ] **Pulir el detalle de una cuenta** (el panel lateral). Falta anotar qué.
 
 ## Hecho
 
