@@ -3552,6 +3552,59 @@ h3 .categories__spent {
   opacity: 0.55;
 }
 
+/* Importing from another app (ExternalImportModal.jsx): the title of each group of rows, and a
+   choice still to be made. */
+.import-table__group th {
+  position: static;
+  padding-top: 14px;
+  font-size: 12px;
+  color: var(--muted);
+  text-align: left;
+}
+
+.import-table select.import-table__missing,
+.import-table input.import-table__missing {
+  border-color: var(--down);
+}
+
+/* A tag, under the category it shows up in. */
+.import-table__sub td:first-child {
+  padding-left: 28px;
+  color: var(--muted);
+}
+
+.import-table__sub strong {
+  color: var(--text);
+}
+
+/* The two lists of the last view share the height of the form. */
+.import__rows--short {
+  max-height: 24vh;
+  flex-shrink: 0;
+}
+
+.import__rows--mid {
+  max-height: 34vh;
+}
+
+.import-table input.import-table__amount {
+  margin-top: 6px;
+}
+
+.import-table__note--warn {
+  color: var(--down);
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 /* The two categories of a merge, one over the other, each tagged with what happens to it. */
 .merge-row {
   display: flex;

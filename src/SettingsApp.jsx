@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ChartSpline, ChevronDown, ChevronRight, CreditCard, DollarSign, Download, Eraser, ExternalLink, FlaskConical, KeyRound, Pencil, Plus, RefreshCw, Shapes, Store, Trash2, Upload } from 'lucide-react'
+import { ChartSpline, ChevronDown, ChevronRight, CreditCard, DollarSign, Download, Eraser, ExternalLink, FileSpreadsheet, FlaskConical, KeyRound, Pencil, Plus, RefreshCw, Shapes, Store, Trash2, Upload } from 'lucide-react'
 import AppMenu, { MenuButton, SCREEN_ICONS, STATUS_COLORS, STATUS_LABELS, useAppMenu } from './components/AppMenu.jsx'
 import BackupModal from './components/BackupModal.jsx'
 import ConfirmButton from './components/ConfirmButton.jsx'
 import MerchantModal from './components/merchants/MerchantModal.jsx'
 import MerchantTrialModal from './components/merchants/MerchantTrialModal.jsx'
+import ExternalImportModal from './components/ExternalImportModal.jsx'
 import FinnhubKeyModal from './components/FinnhubKeyModal.jsx'
 import FullBackupModal from './components/FullBackupModal.jsx'
 import ResetModal from './components/ResetModal.jsx'
@@ -32,6 +33,7 @@ const KEY = 'key'
 const RESET = 'reset'
 const MERCHANT = 'merchant'
 const TRIAL = 'trial'
+const IMPORT = 'import'
 
 const screenLabel = (kind) => SCREENS.find((screen) => screen.path === BACKUP_TEXTS[kind].path).label
 
@@ -166,6 +168,14 @@ export default function SettingsApp({ initial }) {
   // Starts over the screens of `kinds`: they are left as the server says a new app has them.
   const reset = async (kinds) => {
     const { full } = await resetData(kinds)
+    setData((prev) => ({ ...prev, ...full }))
+  }
+
+  // Loads what was imported from another app: it is saved as a restore of the screens it
+  // touches (categories, accounts and movements), so it is checked whole and what there was
+  // is copied to backups/ first.
+  const importExternal = async ({ full }) => {
+    await restoreBackup({ full })
     setData((prev) => ({ ...prev, ...full }))
   }
 
@@ -460,6 +470,21 @@ export default function SettingsApp({ initial }) {
               </div>
             </li>
             <li className="settings__row">
+              <FileSpreadsheet size={20} className="settings__icon" aria-hidden="true" />
+              <div className="settings__main">
+                <strong>Importar de otra app</strong>
+                <span className="muted">
+                  Trae los gastos, los ingresos y las transferencias del .xlsx que exporta «Gestor de gastos:
+                  Ingresos», eligiendo a qué categoría y a qué cuenta va cada cosa.
+                </span>
+              </div>
+              <div className="settings__actions">
+                <button type="button" className="ghost-button" onClick={() => setOpen(IMPORT)}>
+                  <Upload size={14} /> Importar
+                </button>
+              </div>
+            </li>
+            <li className="settings__row">
               <Shapes size={20} className="settings__icon" aria-hidden="true" />
               <div className="settings__main">
                 <strong>Categorías de arranque</strong>
@@ -517,10 +542,23 @@ export default function SettingsApp({ initial }) {
       {open === MERCHANT && (
         <MerchantModal editing={editingMerchant} merchants={merchants} onSubmit={saveMerchant} onClose={close} />
       )}
+      {open === IMPORT && (
+        <ExternalImportModal
+          current={{
+            ...data.categories,
+            ...data.accounts,
+            ...data.movements,
+            cards: data.cards.cards,
+            cardExpenses: data.cards.expenses,
+          }}
+          onImport={importExternal}
+          onClose={close}
+        />
+      )}
       {open === TRIAL && <MerchantTrialModal merchants={merchants} onClose={close} />}
       {open === KEY && <FinnhubKeyModal currentKey={finnhubKey} onSave={saveKey} onClose={close} />}
 
-      {open && open !== FULL && open !== KEY && open !== RESET && open !== MERCHANT && open !== TRIAL && (
+      {open && open !== FULL && open !== KEY && open !== RESET && open !== MERCHANT && open !== TRIAL && open !== IMPORT && (
         <BackupModal
           {...data[open]}
           expenses={open === 'categories' ? categorized : data[open].expenses}
