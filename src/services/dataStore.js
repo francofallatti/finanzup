@@ -139,7 +139,15 @@ export const updateItem = (route, id, changes) => request(route, 'PATCH', { id, 
 // Replaces the data of one kind with a backup of it: `{ assets, transactions }`,
 // `{ cards, expenses }`, `{ categories }`, `{ accounts, transfers }`, `{ movements }` or
 // `{ budget, groups }`; or all of them with the one of the whole app, `{ full }`.
-export const restoreBackup = (backup) => request('/api/backup', 'PUT', backup)
+// `reason` (`'import'`) names the copy of what it replaces after what was done.
+export const restoreBackup = (backup, reason) => request('/api/backup', 'PUT', reason ? { ...backup, reason } : backup)
+
+// The copies of the data kept before each restore, import and reset, the newest first:
+// `[{ id, reason, at, counts }]`.
+export const loadCopies = () => read('/api/copies')
+
+// Goes back to the copy `id`. Resolves to `{ full }`, what was put back, by kind of backup.
+export const restoreCopy = (id) => request('/api/copies/restore', 'POST', { id })
 
 // Starts over the screens of `kinds` (the kinds of backup): they go back to how a new app
 // has them. Resolves to `{ full }`, what each one was left with, by its kind.

@@ -81,6 +81,45 @@ export const tagKey = (kind, category, tag) => `${kind}:${category}\u0001${tag}`
 //   what there is to map, each with how many rows name it.
 // - `skipped`: the rows without a date, an account or an amount over 0.
 // Throws when it is not a file of that app.
+// What there is to map in some movements and transfers: the categories, the tags inside each
+// and the accounts, each with how many rows name it, in the order they show up.
+function summarize(movements, transfers) {
+  const categories = new Map()
+  const tags = new Map()
+  const accounts = new Map()
+  const count = (map, key, item) => map.set(key, { ...item, count: (map.get(key)?.count ?? 0) + 1 })
+  const countAccount = (name, currency) => count(accounts, name, { name, currency: accounts.get(name)?.currency ?? currency })
+  for (const { type, category, tags: rowTags, account, currency } of movements) {
+    count(categories, categoryKey(type, category), { key: categoryKey(type, category), kind: type, name: category })
+    for (const tag of rowTags) {
+      count(tags, tagKey(type, category, tag), { key: tagKey(type, category, tag), kind: type, category, name: tag })
+    }
+    countAccount(account, currency)
+  }
+  for (const { from, to, currency, receivedCurrency } of transfers) {
+    countAccount(from, currency)
+    countAccount(to, receivedCurrency)
+  }
+  return { categories: [...categories.values()], tags: [...tags.values()], accounts: [...accounts.values()] }
+}
+
+// The first and the last day of what a file brings (`null` in an empty one).
+export function exportSpan(parsed) {
+  const days = [...parsed.movements, ...parsed.transfers].map(({ date }) => date).sort()
+  return days.length ? { first: days[0], last: days[days.length - 1] } : null
+}
+
+// A file narrowed to the days from `from` to `to`, both included (`YYYY-MM-DD`; an empty one
+// doesn't limit): only those movements and transfers, and what is left to map in them. The
+// ids are the ones of the whole file, so importing it by parts never loads a row twice.
+export function inRange(parsed, from = '', to = '') {
+  if (!from && !to) return parsed
+  const inside = ({ date }) => (!from || date >= from) && (!to || date <= to)
+  const movements = parsed.movements.filter(inside)
+  const transfers = parsed.transfers.filter(inside)
+  return { ...parsed, movements, transfers, ...summarize(movements, transfers) }
+}
+
 export function readExport(sheets) {
   const tables = Object.entries(MOVEMENT_SHEETS).map(([name, type]) => ({
     type,
@@ -92,11 +131,6 @@ export function readExport(sheets) {
 
   let skipped = 0
   const movementId = idMaker('imp-')
-  const categories = new Map()
-  const tags = new Map()
-  const accounts = new Map()
-  const count = (map, key, item) => map.set(key, { ...item, count: (map.get(key)?.count ?? 0) + 1 })
-  const countAccount = (name, currency) => count(accounts, name, { name, currency: accounts.get(name)?.currency ?? currency })
 
   const movements = []
   for (const { type, rows } of tables) {
@@ -123,11 +157,6 @@ export function readExport(sheets) {
         tags: rowTags,
         comment,
       })
-      count(categories, categoryKey(type, category), { key: categoryKey(type, category), kind: type, name: category })
-      for (const tag of rowTags) {
-        count(tags, tagKey(type, category, tag), { key: tagKey(type, category, tag), kind: type, category, name: tag })
-      }
-      countAccount(account, currency)
     }
   }
 
@@ -157,18 +186,9 @@ export function readExport(sheets) {
       receivedCurrency,
       comment,
     })
-    countAccount(from, currency)
-    countAccount(to, receivedCurrency)
   }
 
-  return {
-    movements,
-    transfers,
-    categories: [...categories.values()],
-    tags: [...tags.values()],
-    accounts: [...accounts.values()],
-    skipped,
-  }
+  return { movements, transfers, ...summarize(movements, transfers), skipped }
 }
 
 // Names are compared without capitals, accents or signs ("Gastos hormiga🐜" is "Gastos Hormiga").

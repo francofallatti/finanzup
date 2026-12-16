@@ -5,8 +5,10 @@ import {
   NEW,
   buildImport,
   countByStatus,
+  exportSpan,
   importDrafts,
   importNet,
+  inRange,
   missingMapping,
   readExport,
   suggestMapping,
@@ -146,6 +148,42 @@ describe('readExport', () => {
 
   it('rejects a file of something else', () => {
     expect(() => readExport([{ name: 'Hoja1', rows: [['a', 'b']] }])).toThrow('No es un archivo que la app sepa leer')
+  })
+})
+
+describe('inRange', () => {
+  const parsed = readExport(FILE)
+
+  it('says the first and the last day of the file', () => {
+    expect(exportSpan(parsed)).toEqual({ first: '2026-02-15', last: '2026-03-10' })
+    expect(exportSpan(readExport(sheets()))).toBeNull()
+  })
+
+  it('is the whole file without days', () => {
+    expect(inRange(parsed)).toBe(parsed)
+    expect(inRange(parsed, '', '')).toBe(parsed)
+  })
+
+  it('keeps the rows of those days, both included, with the ids of the whole file', () => {
+    const part = inRange(parsed, '2026-03-03', '2026-03-08')
+    expect(part.movements.map(({ date }) => date)).toEqual(['2026-03-08', '2026-03-05', '2026-03-05'])
+    expect(part.movements.map(({ id }) => id)).toEqual(parsed.movements.slice(1, 4).map(({ id }) => id))
+    expect(part.transfers.map(({ date }) => date)).toEqual(['2026-03-03', '2026-03-04', '2026-03-06'])
+    expect(part.skipped).toBe(parsed.skipped)
+  })
+
+  it('leaves to map only what those rows name', () => {
+    const part = inRange(parsed, '', '2026-02-28')
+    expect(part.categories.map(({ key, count }) => [key, count])).toEqual([
+      ['expense:Supermercado', 1],
+      ['expense:Casa', 1],
+    ])
+    expect(part.tags).toEqual([{ key: DEPTO_AT_HOME, kind: 'expense', category: 'Casa', name: 'Depto', count: 1 }])
+    expect(part.accounts).toEqual([
+      { name: 'Sobre', currency: 'ARS', count: 1 },
+      { name: 'Banco', currency: 'ARS', count: 1 },
+    ])
+    expect(inRange(parsed, '2026-04-01').movements).toEqual([])
   })
 })
 

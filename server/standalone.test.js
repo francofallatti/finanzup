@@ -737,6 +737,47 @@ describe('standalone server', () => {
     expect(await get('/api/budget')).toEqual({ income: 0, groups: [] })
   })
 
+  it('lists the copies kept before each replacement and goes back to one', async () => {
+    const card = { id: 'c1', name: 'Visa', limit: 500000, color: '#60a5fa' }
+    const budget = { income: 1000, groups: [] }
+    await send('/api/cards', 'POST', card)
+    await send('/api/budget', 'PUT', budget)
+    expect(await get('/api/copies')).toEqual([])
+
+    await send('/api/reset', 'POST', { kinds: ['cards', 'budget'] })
+    const [copy] = await get('/api/copies')
+    expect(copy).toMatchObject({ reason: 'reset', counts: { cards: 1, expenses: 0 } })
+    expect(copy.id).toMatch(/^before-reset-/)
+    expect(copy.at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/)
+
+    // Only a copy that is there, by the name of its folder.
+    expect((await send('/api/copies/restore', 'POST', { id: '../data' })).status).toBe(400)
+    expect((await send('/api/copies/restore', 'POST', { id: 'before-reset-2000-01-01T00-00-00' })).status).toBe(400)
+    expect(await get('/api/cards')).toEqual([])
+
+    const response = await send('/api/copies/restore', 'POST', { id: copy.id })
+    expect(response.status).toBe(200)
+    const { full } = await response.json()
+    expect(full.cards.cards).toEqual([card])
+    expect(full.budget).toEqual({ budget: [{ income: 1000 }], groups: [] })
+    expect(await get('/api/cards')).toEqual([card])
+    expect(await get('/api/budget')).toEqual(budget)
+
+    // What there was before going back is one more copy, and an import names its own.
+    await send('/api/backup', 'PUT', { cards: [], expenses: [], reason: 'import' })
+    const copies = await get('/api/copies')
+    expect(copies.map(({ reason }) => reason).sort()).toEqual(['import', 'reset', 'return'])
+    expect(copies.find(({ reason }) => reason === 'return').counts.cards).toBe(0)
+    expect(copies.find(({ reason }) => reason === 'import').counts.cards).toBe(1)
+
+    // A copy with a broken file is not gone back to, and nothing changes.
+    fs.writeFileSync(path.join(root, 'backups', copy.id, 'cards.json'), '[{')
+    const broken = await send('/api/copies/restore', 'POST', { id: copy.id })
+    expect(broken.status).toBe(400)
+    expect((await broken.json()).error).toContain('cards.json')
+    expect(await get('/api/cards')).toEqual([])
+  })
+
   it('restores a backup of the accounts and their transfers without touching the rest', async () => {
     const account = { id: 'a1', name: 'Banco', color: '#60a5fa', currency: 'ARS', balance: 1000, reserved: true }
     const other = { id: 'a2', name: 'Ahorro', color: '#34d399', currency: 'ARS', balance: 0 }

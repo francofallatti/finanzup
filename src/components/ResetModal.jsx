@@ -32,7 +32,7 @@ export default function ResetModal({ current, backedUp, onDownload, onReset, onC
     const kinds = BACKUP_KINDS.filter((kind) => chosen.includes(kind))
     try {
       await onReset(kinds)
-      setNotice(`Listo: se vació ${listed(kinds.map(screenLabel))}. Lo que había quedó en la carpeta backups/.`)
+      setNotice(`Listo: se vació ${listed(kinds.map(screenLabel))}. Lo que había quedó en «Copias anteriores».`)
       setChosen([])
       setError('')
     } catch (resetError) {
@@ -105,8 +105,8 @@ export default function ResetModal({ current, backedUp, onDownload, onReset, onC
               </>
             )}
             <p className="modal__hint">
-              Antes de vaciar se guarda una copia en la carpeta backups/, al lado de los datos, como hace una
-              restauración. Todavía no se vuelve a ella desde la app: para eso sirve el backup descargado.
+              Antes de vaciar se guarda una copia de todos los datos, como hace una restauración: se vuelve a ella
+              desde «Copias anteriores», en esta misma pantalla.
             </p>
             <ConfirmButton
               className="danger-button backup__button"

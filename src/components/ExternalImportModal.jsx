@@ -13,8 +13,10 @@ import {
   buildImport,
   canCreateAccount,
   countByStatus,
+  exportSpan,
   importDrafts,
   importNet,
+  inRange,
   missingMapping,
   offeredAccounts,
   offeredCategories,
@@ -38,8 +40,8 @@ const HISTORY = 'history'
 const TODAY = 'today'
 const CUSTOM = 'custom'
 
-// Imports the history of another expense manager, from the settings: the file, and then three
-// views. Which category of the app each category of the file is (every one has to have one),
+// Imports the history of another expense manager, from the settings: the file, the days of it
+// to bring (all of them, to start with), and then three views. Which category of the app each category of the file is (every one has to have one),
 // and each tag inside it (it can follow its category); which account each account is (or that
 // it is left out); and what it will load: what each account is left with, to choose, and the
 // expenses that look like one there already (of a card, or loaded by hand), unticked for the
@@ -52,6 +54,8 @@ export default function ExternalImportModal({ current, onImport, onClose, readFi
   const [file, setFile] = useState(null)
   const [mapping, setMapping] = useState(null)
   const [step, setStep] = useState(0)
+  // The days to import, `YYYY-MM-DD`: an empty one doesn't limit.
+  const [range, setRange] = useState({ from: '', to: '' })
   // The similar ones that were ticked, by id.
   const [picked, setPicked] = useState(() => new Set())
   // How each account is left, by its id: `{ mode, value }` (the ones not here, as `defaultMode`).
@@ -78,6 +82,7 @@ export default function ExternalImportModal({ current, onImport, onClose, readFi
       setFile({ name: chosen.name, parsed })
       setMapping(suggestMapping(parsed, current))
       setBase(current)
+      setRange({ from: '', to: '' })
       setPicked(new Set())
       setBalances({})
       setStep(0)
@@ -90,7 +95,12 @@ export default function ExternalImportModal({ current, onImport, onClose, readFi
     }
   }
 
-  const parsed = file?.parsed
+  // The whole file, and the part of it inside the days chosen: the views show only that part.
+  const whole = file?.parsed
+  const span = useMemo(() => (whole ? exportSpan(whole) : null), [whole])
+  const parsed = useMemo(() => (whole ? inRange(whole, range.from, range.to) : undefined), [whole, range])
+  const ranged = Boolean(range.from || range.to)
+  const empty = Boolean(parsed) && parsed.movements.length + parsed.transfers.length === 0
   const missing = useMemo(() => (parsed ? missingMapping(parsed, mapping) : null), [parsed, mapping])
   // Only worked out on the last view: it goes over every row against every expense of a card.
   const drafts = useMemo(
@@ -148,7 +158,7 @@ export default function ExternalImportModal({ current, onImport, onClose, readFi
     try {
       await onImport(built)
       setDone(
-        `Listo: se importaron ${plural(built.movements.length, 'movimiento', 'movimientos')} y ${plural(built.transfers.length, 'transferencia', 'transferencias')}. Lo que había quedó guardado en la carpeta backups/.`,
+        `Listo: se importaron ${plural(built.movements.length, 'movimiento', 'movimientos')} y ${plural(built.transfers.length, 'transferencia', 'transferencias')}. Lo que había quedó guardado en «Copias anteriores».`,
       )
       setError('')
     } catch (importError) {
@@ -158,8 +168,9 @@ export default function ExternalImportModal({ current, onImport, onClose, readFi
     }
   }
 
-  const blocked =
-    step === 0 && missing?.categories.length
+  const blocked = empty
+    ? 'No hay nada en esas fechas'
+    : step === 0 && missing?.categories.length
       ? `Falta elegir ${plural(missing.categories.length, 'categoría', 'categorías')}`
       : step === 1 && missing?.accounts.length
         ? `Falta elegir ${plural(missing.accounts.length, 'cuenta', 'cuentas')}`
@@ -521,6 +532,7 @@ export default function ExternalImportModal({ current, onImport, onClose, readFi
                 <span className="import__file">
                   <strong>{file.name}</strong> · {plural(parsed.movements.length, 'movimiento', 'movimientos')} y{' '}
                   {plural(parsed.transfers.length, 'transferencia', 'transferencias')}
+                  {ranged && ` de ${whole.movements.length} y ${whole.transfers.length}`}
                 </span>
               ) : (
                 <span className="import__file muted">
@@ -531,8 +543,45 @@ export default function ExternalImportModal({ current, onImport, onClose, readFi
             </div>
           )}
 
-          {parsed && !done && (step === 0 ? renderCategories() : step === 1 ? renderAccounts() : renderReview())}
+          {parsed && !done && span && (
+            <div className="import__range">
+              <label>
+                Desde
+                <input
+                  type="date"
+                  min={span.first}
+                  max={range.to || span.last}
+                  value={range.from}
+                  disabled={saving}
+                  onChange={(event) => setRange((prev) => ({ ...prev, from: event.target.value }))}
+                />
+              </label>
+              <label>
+                Hasta
+                <input
+                  type="date"
+                  min={range.from || span.first}
+                  max={span.last}
+                  value={range.to}
+                  disabled={saving}
+                  onChange={(event) => setRange((prev) => ({ ...prev, to: event.target.value }))}
+                />
+              </label>
+              {ranged ? (
+                <button type="button" className="link-button" disabled={saving} onClick={() => setRange({ from: '', to: '' })}>
+                  Todas las fechas
+                </button>
+              ) : (
+                <span className="muted">
+                  El archivo va del {formatIsoDate(span.first)} al {formatIsoDate(span.last)}: sin fechas se importa todo.
+                </span>
+              )}
+            </div>
+          )}
 
+          {parsed && !done && !empty && (step === 0 ? renderCategories() : step === 1 ? renderAccounts() : renderReview())}
+
+          {empty && !done && <p className="modal__hint">El archivo no tiene movimientos ni transferencias entre esas fechas.</p>}
           {done && <p className="modal__hint backup__notice">{done}</p>}
           {error && <p className="modal__error">{error}</p>}
 
@@ -545,12 +594,12 @@ export default function ExternalImportModal({ current, onImport, onClose, readFi
                 Atrás
               </button>
             )}
-            {parsed && !done && step < 2 && (
+            {parsed && !done && (step < 2 || empty) && (
               <button type="button" className="add-button" disabled={Boolean(blocked)} title={blocked || undefined} onClick={() => setStep(step + 1)}>
                 {blocked || 'Siguiente'}
               </button>
             )}
-            {parsed && !done && step === 2 && (
+            {parsed && !done && !empty && step === 2 && (
               <button
                 type="button"
                 className="add-button"

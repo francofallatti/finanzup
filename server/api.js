@@ -41,7 +41,7 @@ import {
   isValidTransfer,
 } from '../src/utils/validation.js'
 import { findMerchantError } from '../src/utils/merchants.js'
-import { restoreData } from '../scripts/restoreData.js'
+import { listCopies, readCopy, restoreData } from '../scripts/restoreData.js'
 import { writeJson as writeJsonFile } from './jsonFile.js'
 import { STARTER_ASSETS } from './starterAssets.js'
 import { STARTER_CATEGORIES } from './starterCategories.js'
@@ -561,8 +561,23 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null 
     // with its own (`{ budget, groups }`), or all of them with the one of the whole app (`{ full }`),
     // after keeping the files it replaces in `safetyDir`.
     if (route === '/api/backup' && method === 'PUT') {
-      restoreData(await readBody(req), { dataDir, safetyDir })
+      // `reason: 'import'` names the copy after what replaced the data (an import from
+      // another app is saved as a restore).
+      const { reason, ...backup } = await readBody(req)
+      restoreData(backup, { dataDir, safetyDir, reason: reason === 'import' ? 'import' : 'restore' })
       return sendJson(res, 200, { restored: true })
+    }
+
+    // The copies of the data that each restore, import and reset left in `safetyDir`: GET
+    // lists them, the newest first, and POST with `{ id }` goes back to one. Going back is
+    // one more restore of the whole app (checked whole, and what there is now is copied
+    // first, so it can be undone too); it answers `{ full }`, what was put back.
+    if (route === '/api/copies' && method === 'GET') return sendJson(res, 200, listCopies(safetyDir))
+    if (route === '/api/copies/restore' && method === 'POST') {
+      const { id } = await readBody(req)
+      const copy = readCopy(id, safetyDir)
+      restoreData(copy, { dataDir, safetyDir, reason: 'return' })
+      return sendJson(res, 200, copy)
     }
 
     // POST starts over: the screens named in `kinds` (the kinds of backup) go back to how a

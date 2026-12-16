@@ -140,6 +140,8 @@ const KINDS = {
 
 // The kinds of backup, in the order the settings screen lists them.
 export const BACKUP_KINDS = Object.keys(KINDS)
+// The lists a backup of `kind` holds: `['assets', 'transactions', 'targets']`.
+export const backupKeys = (kind) => Object.values(KINDS[kind].records).map(({ key }) => key)
 
 // The budget as its backup holds it, and back.
 export const budgetToBackup = ({ income, groups }) => ({ budget: [{ income }], groups })

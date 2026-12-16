@@ -3500,6 +3500,65 @@ h3 .categories__spent {
   font-size: 13px;
 }
 
+.modal--copies {
+  max-width: 620px;
+}
+
+.copies__row .ghost-button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.copies {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  max-height: 50vh;
+}
+
+.copies__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.copies__main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.import__range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  font-size: 13px;
+}
+
+.import__range label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+
+.import__range input {
+  padding: 6px 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font: inherit;
+  color-scheme: dark;
+}
+
 .import__file,
 .import__total {
   font-size: 13px;

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ChartSpline, ChevronDown, ChevronRight, CreditCard, DollarSign, Download, Eraser, ExternalLink, FileSpreadsheet, FlaskConical, KeyRound, Pencil, Plus, RefreshCw, Shapes, Store, Trash2, Upload } from 'lucide-react'
+import { ChartSpline, ChevronDown, ChevronRight, CreditCard, DollarSign, Download, Eraser, ExternalLink, FileSpreadsheet, History, FlaskConical, KeyRound, Pencil, Plus, RefreshCw, Shapes, Store, Trash2, Upload } from 'lucide-react'
 import AppMenu, { MenuButton, SCREEN_ICONS, STATUS_COLORS, STATUS_LABELS, useAppMenu } from './components/AppMenu.jsx'
 import BackupModal from './components/BackupModal.jsx'
 import ConfirmButton from './components/ConfirmButton.jsx'
@@ -8,11 +8,12 @@ import MerchantTrialModal from './components/merchants/MerchantTrialModal.jsx'
 import ExternalImportModal from './components/ExternalImportModal.jsx'
 import FinnhubKeyModal from './components/FinnhubKeyModal.jsx'
 import FullBackupModal from './components/FullBackupModal.jsx'
+import CopiesModal from './components/CopiesModal.jsx'
 import ResetModal from './components/ResetModal.jsx'
 import { BACKUP_TEXTS, backupCounts } from './components/backupTexts.js'
 import { downloadBackup, downloadFullBackup, lastBackups } from './services/backupLog.js'
 import { CONNECTION_CHECKS, runConnectionChecks } from './services/connectionChecks.js'
-import { deleteItems, resetData, restoreBackup, restoreStarterCategories, saveItem, saveSettings, updateItem } from './services/dataStore.js'
+import { deleteItems, loadCopies, resetData, restoreBackup, restoreCopy, restoreStarterCategories, saveItem, saveSettings, updateItem } from './services/dataStore.js'
 import { LATEST_RELEASE_URL, fetchLatestVersion } from './services/releases.js'
 import { getFinnhubKey, isFinnhubKeyAccepted, setFinnhubKey } from './services/finnhubQuotes.js'
 import { APP_NAME, SCREENS } from './screens.js'
@@ -31,6 +32,7 @@ import { listed } from './components/backupTexts.js'
 const FULL = 'full'
 const KEY = 'key'
 const RESET = 'reset'
+const COPIES = 'copies'
 const MERCHANT = 'merchant'
 const TRIAL = 'trial'
 const IMPORT = 'import'
@@ -175,7 +177,14 @@ export default function SettingsApp({ initial }) {
   // touches (categories, accounts and movements), so it is checked whole and what there was
   // is copied to backups/ first.
   const importExternal = async ({ full }) => {
-    await restoreBackup({ full })
+    await restoreBackup({ full }, 'import')
+    setData((prev) => ({ ...prev, ...full }))
+  }
+
+  // Goes back to a copy kept before a restore, an import or a reset: the screens are left
+  // with what the server says the copy had.
+  const returnToCopy = async (id) => {
+    const { full } = await restoreCopy(id)
     setData((prev) => ({ ...prev, ...full }))
   }
 
@@ -460,12 +469,26 @@ export default function SettingsApp({ initial }) {
               <div className="settings__main">
                 <strong>Empezar de cero</strong>
                 <span className="muted">
-                  Vacía una pantalla o toda la app. Lo que había queda guardado en la carpeta backups/.
+                  Vacía una pantalla o toda la app. Lo que había queda guardado en «Copias anteriores».
                 </span>
               </div>
               <div className="settings__actions">
                 <button type="button" className="ghost-button" onClick={() => setOpen(RESET)}>
                   <Eraser size={14} /> Elegir qué vaciar
+                </button>
+              </div>
+            </li>
+            <li className="settings__row">
+              <History size={20} className="settings__icon" aria-hidden="true" />
+              <div className="settings__main">
+                <strong>Copias anteriores</strong>
+                <span className="muted">
+                  Cómo estaban los datos antes de cada restauración, importación o vaciado, para volver a ese momento.
+                </span>
+              </div>
+              <div className="settings__actions">
+                <button type="button" className="ghost-button" onClick={() => setOpen(COPIES)}>
+                  <History size={14} /> Ver las copias
                 </button>
               </div>
             </li>
@@ -538,6 +561,7 @@ export default function SettingsApp({ initial }) {
           onClose={close}
         />
       )}
+      {open === COPIES && <CopiesModal load={loadCopies} onRestore={returnToCopy} onClose={close} />}
       {open === FULL && <FullBackupModal current={data} onRestore={restore} onClose={close} />}
       {open === MERCHANT && (
         <MerchantModal editing={editingMerchant} merchants={merchants} onSubmit={saveMerchant} onClose={close} />
@@ -558,7 +582,7 @@ export default function SettingsApp({ initial }) {
       {open === TRIAL && <MerchantTrialModal merchants={merchants} onClose={close} />}
       {open === KEY && <FinnhubKeyModal currentKey={finnhubKey} onSave={saveKey} onClose={close} />}
 
-      {open && open !== FULL && open !== KEY && open !== RESET && open !== MERCHANT && open !== TRIAL && open !== IMPORT && (
+      {open && open !== FULL && open !== KEY && open !== RESET && open !== COPIES && open !== MERCHANT && open !== TRIAL && open !== IMPORT && (
         <BackupModal
           {...data[open]}
           expenses={open === 'categories' ? categorized : data[open].expenses}

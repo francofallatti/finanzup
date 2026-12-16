@@ -35,6 +35,7 @@ FinanzUp junta en un solo lugar las finanzas de una persona: los gastos de todos
 ### 4. Usarla fuera de esta compu
 
 - [ ] **Abrirla desde el celular** en la red de casa (hoy el servidor solo escucha en `127.0.0.1`), con las pantallas pensadas para pantalla chica.
+- [ ] **Backup automático a una carpeta** (la de Google Drive para escritorio, OneDrive o Dropbox): elegir la carpeta en la configuración y que la app guarde ahí sola el backup completo cuando los datos cambian, conservando los últimos. Es gratis y no necesita cuenta ni permisos de Google: la sincronización la hace el programa de Drive. La alternativa, subirlo directo con la API de Drive, también es gratis pero pide un proyecto en Google Cloud, iniciar sesión con Google desde la app y mantener ese permiso: queda para después, si la carpeta no alcanza.
 
 ### 5. Calidad técnica
 

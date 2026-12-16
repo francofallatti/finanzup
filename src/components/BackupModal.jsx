@@ -90,7 +90,7 @@ export default function BackupModal({
     setRestoring(true)
     try {
       await onRestore(chosen.backup)
-      setNotice(`Listo: se restauró ${chosen.name}. Lo que había antes quedó en la carpeta backups/.`)
+      setNotice(`Listo: se restauró ${chosen.name}. Lo que había antes quedó en «Copias anteriores», en la configuración.`)
       setChosen(null)
       setError('')
     } catch (restoreError) {

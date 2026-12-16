@@ -7,7 +7,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { backupToBudget, findBackupError } from '../src/utils/backup.js'
+import { BACKUP_KINDS, backupKeys, backupToBudget, budgetToBackup, findBackupError } from '../src/utils/backup.js'
 import { writeJson } from '../server/jsonFile.js'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -50,9 +50,70 @@ export const describeBackup = (backup) =>
 // '2026-11-05T14-30-59': sorts by time and is a valid folder name on Windows.
 const stamp = (date) => new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 19).replaceAll(':', '-')
 
+// The copies `restoreData` left in `safetyDir`, the newest first: `{ id, reason, at, counts }`.
+// `id` is the name of its folder, `reason` why the data was being replaced (`restore`,
+// `reset`, `import`, `return`), `at` when (`YYYY-MM-DDTHH:mm:ss`, local) and `counts` how
+// many items each list had (`{ movements: 12, … }`; a file that can't be read is not counted).
+const COPY = /^before-([a-z]+)-(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2})$/
+export function listCopies(safetyDir = SAFETY_DIR) {
+  if (!fs.existsSync(safetyDir)) return []
+  const length = (file) => {
+    try {
+      const content = JSON.parse(fs.readFileSync(file, 'utf8'))
+      return Array.isArray(content) ? content.length : null
+    } catch {
+      return null
+    }
+  }
+  return fs
+    .readdirSync(safetyDir)
+    .map((id) => ({ id, match: COPY.exec(id) }))
+    .filter(({ id, match }) => match && fs.statSync(path.join(safetyDir, id)).isDirectory())
+    .map(({ id, match: [, reason, when] }) => ({
+      id,
+      reason,
+      at: `${when.slice(0, 10)}T${when.slice(11).replaceAll('-', ':')}`,
+      counts: Object.fromEntries(
+        Object.entries(FILES)
+          .map(([key, file]) => [key, length(path.join(safetyDir, id, file))])
+          .filter(([, count]) => count !== null),
+      ),
+    }))
+    .sort((a, b) => b.at.localeCompare(a.at) || b.id.localeCompare(a.id))
+}
+
+// What a copy holds, as a backup of the whole app (`{ full }`): each kind with the lists the
+// copy has (one that was not there yet, empty), and no kind at all when the copy has none of
+// its files. Throws when there is no such copy or one of its files is broken.
+export function readCopy(id, safetyDir = SAFETY_DIR) {
+  const folder = path.join(safetyDir, String(id))
+  if (!COPY.test(String(id)) || !fs.existsSync(folder)) throw new Error('No se puede volver: esa copia no existe.')
+  const read = (file) => {
+    const target = path.join(folder, file)
+    if (!fs.existsSync(target)) return undefined
+    try {
+      return JSON.parse(fs.readFileSync(target, 'utf8'))
+    } catch {
+      throw new Error(`No se puede volver: el archivo ${file} de esa copia está roto.`)
+    }
+  }
+  const full = {}
+  for (const kind of BACKUP_KINDS) {
+    if (kind === 'budget') {
+      const budget = read(BUDGET_FILE)
+      if (budget) full[kind] = budgetToBackup(budget)
+      continue
+    }
+    const lists = backupKeys(kind).map((key) => [key, read(FILES[key])])
+    if (lists.some(([, list]) => list !== undefined)) full[kind] = Object.fromEntries(lists.map(([key, list]) => [key, list ?? []]))
+  }
+  return { full }
+}
+
 // Throws if the backup can't be restored; nothing is written in that case.
 // Returns the folder where the files it replaced were kept: `before-restore-<when>`, or
-// `before-<reason>-<when>` when it is replacing them for another `reason` (starting over).
+// `before-<reason>-<when>` when it is replacing them for another `reason` (starting over,
+// importing from another app, going back to a copy).
 export function restoreData(
   backup,
   { dataDir = DATA_DIR, safetyDir = SAFETY_DIR, now = new Date(), reason = 'restore' } = {},

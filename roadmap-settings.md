@@ -8,7 +8,7 @@ Lo de abajo son sugerencias para ir eligiendo: nada está decidido.
 
 ### 1. Lo que ya existe, en un solo lugar
 
-- [ ] **Lo que reemplazó cada restauración** (`backups/`): ver la lista y volver a una. También las copias que deja "Empezar de cero" (`before-reset-…`), que hoy solo se recuperan a mano.
+- [ ] **Borrar copias anteriores** desde la app (hoy se acumulan en `backups/` y solo se borran a mano), o conservar solo las últimas.
 
 ### 2. Monedas y dólar
 
@@ -26,7 +26,7 @@ Lo de abajo son sugerencias para ir eligiendo: nada está decidido.
 ### 4. Datos
 
 - [ ] **Dónde están los datos**: la carpeta (`src/data/` o `data/` al lado del ejecutable) y cuánto hay en cada documento.
-- [ ] **Importar de otra app, lo que falta**: test del formulario, crear una subcategoría desde un tag, elegir qué hacer con cada movimiento (hoy solo se revisan los parecidos), guardar el comentario de una transferencia y leer el export de otras apps.
+- [ ] **Importar de otra app, lo que falta**: crear una subcategoría desde un tag, guardar el comentario de una transferencia y leer el export de otras apps. Decidir qué hacer con cada movimiento se descartó: con miles de filas no se puede revisar una por una; para eso están el rango de fechas y los parecidos.
 
 ### 5. Acerca de
 
@@ -51,7 +51,8 @@ Lo de abajo son sugerencias para ir eligiendo: nada está decidido.
 ### 4. Datos
 
 - [x] **Empezar de cero**: vaciar una pantalla, varias o toda la app, que quedan como en una app recién instalada. Antes guarda una copia en `backups/`, como hace la restauración, y avisa si hay cambios que no están en ningún backup descargado.
-- [x] **Importar de otra app** (primera versión, para probar con datos reales): el `.xlsx` que exporta "Gestor de gastos: Ingresos", con sus gastos, ingresos y transferencias. Tres vistas: a qué categoría va cada categoría y cada tag, a qué cuenta va cada cuenta (o si se ignora), y la revisión, con los gastos que se parecen a uno de una tarjeta o a un movimiento ya cargado sin tildar. Se guarda como una restauración, con copia en `backups/`. Los tags se mapean dentro de cada categoría, se elige con cuánto queda cada cuenta (con la historia, como está hoy u otro monto) y avisa qué parecidos, si quedan afuera, no salen de ninguna cuenta.
+- [x] **Copias anteriores**: la lista de lo que reemplazó cada restauración, importación y vaciado (`backups/`), con su fecha, su motivo y cuánto tenía, y volver a una en dos clics. Volver guarda antes lo que hay, así se deshace.
+- [x] **Importar de otra app** (primera versión, para probar con datos reales): el `.xlsx` que exporta "Gestor de gastos: Ingresos", con sus gastos, ingresos y transferencias. Tres vistas: a qué categoría va cada categoría y cada tag, a qué cuenta va cada cuenta (o si se ignora), y la revisión, con los gastos que se parecen a uno de una tarjeta o a un movimiento ya cargado sin tildar. Se guarda como una restauración, con copia en `backups/`. Los tags se mapean dentro de cada categoría, se elige con cuánto queda cada cuenta (con la historia, como está hoy u otro monto) y avisa qué parecidos, si quedan afuera, no salen de ninguna cuenta. Se puede importar solo un rango de fechas ("Desde" y "Hasta"), y el formulario tiene tests.
 - [x] **Categorías de arranque**: la configuración dice cuáles de las de fábrica faltan y las vuelve a crear, sin tocar las que hay. Una que se renombró no vuelve duplicada.
 
 ### 5. Acerca de
