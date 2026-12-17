@@ -88,3 +88,17 @@ describe('MovementsList', () => {
     expect(screen.getByText(/Todavía no hay movimientos en este mes/)).toBeTruthy()
   })
 })
+
+describe('MovementsList: the payment of a card statement', () => {
+  it('names its card with its color, and only links to the cards screen', () => {
+    const visa = { id: 'v', name: 'Visa', color: '#60a5fa' }
+    const payment = { id: 'p', date: '2026-11-12', type: 'expense', amount: 3000, description: 'Heladera · cuota 2/6', categoryId: 'food', accountId: 'bank', card: visa }
+    setup({ movements: [...movements, payment] })
+    const row = screen.getByText('Heladera · cuota 2/6').closest('li')
+    expect(row.textContent).toMatch(/Supermercado · Banco · Visa/)
+    expect(row.querySelector('.card-list__chip').style.getPropertyValue('--card-color')).toBe('#60a5fa')
+    expect(within(row).getByRole('link', { name: 'Ir a las tarjetas de crédito' })).toBeTruthy()
+    // A movement of the manager itself has no card to show.
+    expect(screen.getByText('Verdulería').closest('li').querySelector('.card-list__chip')).toBeNull()
+  })
+})

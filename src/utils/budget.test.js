@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { budgetSummary, groupAmount, groupsByCategory, mergeInBudget, monthSpending } from './budget.js'
+import { budgetSummary, groupAmount, groupsByCategory, mergeInBudget, monthInstallments, monthSpending } from './budget.js'
 
 const TODAY = '2026-11-12'
 // Closes on the 25th and is paid on the 5th of the next month.
@@ -122,5 +122,17 @@ describe('mergeInBudget', () => {
     expect(mergeInBudget(budget, 'gas', 'fun').groups.map((group) => group.categoryIds)).toEqual([['services'], ['fun']])
     expect(mergeInBudget(budget, 'gas', 'services').groups.map((group) => group.categoryIds)).toEqual([['services'], ['fun']])
     expect(mergeInBudget(budget, 'food', 'fun')).toEqual(budget)
+  })
+})
+
+describe('monthInstallments', () => {
+  it('gives each installment due in the month with its expense, its card and its number', () => {
+    const card = { id: 'c1', name: 'Plain', limit: 1000 }
+    const fridge = { id: 'e1', cardId: 'c1', date: '2026-10-10', description: 'Heladera', amount: 300, installments: 3, categoryId: 'home' }
+    const bread = { id: 'e2', cardId: 'c1', date: '2026-11-02', description: 'Pan', amount: 40, installments: 1 }
+    expect(monthInstallments([fridge, bread], [card], '2026-11', '2026-11-20')).toEqual([
+      { expense: fridge, card, number: 2, amount: 100 },
+      { expense: bread, card, number: 1, amount: 40 },
+    ])
   })
 })

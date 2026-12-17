@@ -13,17 +13,24 @@ export const groupAmount = (group, income) => group.amount ?? round((income * gr
 // that leaves the income that month. The ones in dollars count at the rate of their
 // statement (`dollars`, see statementRate); without a rate they count as 0.
 export function monthSpending(expenses, cards, month, today, dollars) {
-  const cardOf = new Map(cards.map((card) => [card.id, card]))
   const cents = new Map()
-  for (const expense of expenses) {
-    const card = cardOf.get(expense.cardId)
-    for (const { due, amount } of installmentPlan(expense, card, ratesOf(card, today, dollars))) {
-      if (monthOf(due) !== month) continue
-      const key = expense.categoryId ?? ''
-      cents.set(key, (cents.get(key) ?? 0) + Math.round(amount * 100))
-    }
+  for (const { expense, amount } of monthInstallments(expenses, cards, month, today, dollars)) {
+    const key = expense.categoryId ?? ''
+    cents.set(key, (cents.get(key) ?? 0) + Math.round(amount * 100))
   }
   return new Map([...cents].map(([key, value]) => [key, value / 100]))
+}
+
+// The same money one by one: each installment of a card expense that is due in `month`, as
+// `{ expense, card, number, amount }`, with `amount` in pesos (see monthSpending).
+export function monthInstallments(expenses, cards, month, today, dollars) {
+  const cardOf = new Map(cards.map((card) => [card.id, card]))
+  return expenses.flatMap((expense) => {
+    const card = cardOf.get(expense.cardId)
+    return installmentPlan(expense, card, ratesOf(card, today, dollars))
+      .filter(({ due }) => monthOf(due) === month)
+      .map(({ number, amount }) => ({ expense, card, number, amount }))
+  })
 }
 
 const bySpent = (a, b) => b.spent - a.spent

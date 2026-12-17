@@ -14,6 +14,7 @@ import {
   mergeCategories,
   MAIN_ICONS,
   categoriesOfKind,
+  categoryItems,
   categoryLabel,
   categoryTree,
   findParentError,
@@ -360,5 +361,53 @@ describe('learning a keyword from a category chosen by hand', () => {
     expect(canLearnKeyword('YPF Ruta 8', transport, all)).toBe(false)
     expect(canLearnKeyword('  ', home, all)).toBe(false)
     expect(canLearnKeyword('Ferretería', undefined, all)).toBe(false)
+  })
+})
+
+describe('categoryItems', () => {
+  const food = { id: 'food', name: 'Comida', kind: 'expense' }
+  const bakery = { id: 'bakery', name: 'Panadería', kind: 'expense', parentId: 'food' }
+  const fun = { id: 'fun', name: 'Ocio', kind: 'expense' }
+  const all = [food, bakery, fun]
+  const visa = { id: 'c1', name: 'Visa' }
+  const installments = [
+    { expense: { id: 'e1', date: '2026-10-20', description: 'Heladera', installments: 6, categoryId: 'food' }, card: visa, number: 2, amount: 100 },
+    { expense: { id: 'e2', date: '2026-11-08', description: 'Hosting', installments: 1, currency: 'USD', categoryId: 'bakery' }, card: visa, number: 1, amount: 15000 },
+    { expense: { id: 'e3', date: '2026-11-09', description: 'Cine', installments: 1, categoryId: 'fun' }, card: visa, number: 1, amount: 900 },
+  ]
+  const movements = [
+    { id: 'm1', date: '2026-11-12', type: 'expense', amount: 60.5, description: 'Pan', categoryId: 'bakery' },
+    { id: 'm2', date: '2026-11-03', type: 'expense', amount: 25, currency: 'USD', description: 'Café', categoryId: 'food' },
+    { id: 'm3', date: '2026-10-30', type: 'expense', amount: 999, description: 'Otro mes', categoryId: 'food' },
+  ]
+
+  it('lists what a main category and its subcategories took in the month, the newest first', () => {
+    const items = categoryItems(food, all, installments, movements, '2026-11')
+    expect(items.map((item) => item.id)).toEqual(['m1', 'e2-1', 'm2', 'e1-2'])
+    expect(items[3]).toEqual({
+      id: 'e1-2',
+      source: 'card',
+      date: '2026-10-20',
+      description: 'Heladera',
+      amount: 100,
+      currency: 'ARS',
+      categoryId: 'food',
+      card: visa,
+      installment: { number: 2, count: 6 },
+    })
+    expect(items[1].inDollars).toBe(true)
+    expect(items[2]).toMatchObject({ source: 'movement', amount: 25, currency: 'USD' })
+  })
+
+  it('lists only its own for a subcategory', () => {
+    expect(categoryItems(bakery, all, installments, movements, '2026-11').map((item) => item.id)).toEqual(['m1', 'e2-1'])
+  })
+
+  it('adds up to what categoryMonth gives', () => {
+    const spending = new Map([['food', 100], ['bakery', 15000], ['fun', 900]])
+    const month = categoryMonth(food, all, monthByCategory(spending, movements, '2026-11'), new Map())
+    const items = categoryItems(food, all, installments, movements, '2026-11')
+    const sum = (currency) => items.filter((item) => item.currency === currency).reduce((total, item) => total + item.amount, 0)
+    expect({ pesos: sum('ARS'), usd: sum('USD') }).toEqual({ pesos: month.pesos, usd: month.usd })
   })
 })

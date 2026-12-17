@@ -2,8 +2,9 @@ import { useMemo, useState } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import AppMenu, { MenuButton, useAppMenu } from './components/AppMenu.jsx'
 import CategoryIcon from './components/categories/CategoryIcon.jsx'
+import CategoryDetail from './components/stats/CategoryDetail.jsx'
 import { useCardDollars } from './hooks/useCardDollars.js'
-import { monthSpending } from './utils/budget.js'
+import { monthInstallments, monthSpending } from './utils/budget.js'
 import { addMonths, monthOf } from './utils/cards.js'
 import { formatChange, formatMonth, formatPesosAndDollars } from './utils/format.js'
 import { localDay } from './utils/validation.js'
@@ -11,6 +12,7 @@ import {
   CATEGORY_KINDS,
   KIND_LABELS,
   categoriesOfKind,
+  categoryItems,
   categoryLabel,
   categoryMonth,
   categoryTree,
@@ -73,7 +75,27 @@ export default function StatsApp({ initial }) {
     if (!next.delete(key)) next.add(key)
     return next
   }
+  // The id of the category whose month is open in the side panel.
+  const [detailId, setDetailId] = useState(null)
+  const detail = categories.find((category) => category.id === detailId)
+  const detailKind = useMemo(() => (detail ? categoriesOfKind(categories, detail.kind) : []), [categories, detail])
+  const detailItems = useMemo(
+    () =>
+      detail ? categoryItems(detail, detailKind, monthInstallments(cardExpenses, cards, month, today, dollars), movements, month) : [],
+    [detail, detailKind, cardExpenses, cards, month, today, dollars, movements],
+  )
   const menu = useAppMenu()
+  // The name of a row: it opens what makes up the month of that category.
+  const nameButton = (category, label = category.name) => (
+    <button
+      type="button"
+      className="categories__name categories__open"
+      title={`Ver qué hay en ${monthLabel(month)}`}
+      onClick={() => setDetailId(category.id)}
+    >
+      {label}
+    </button>
+  )
   const previousLabel = `En ${monthLabel(addMonths(month, -1))}`
 
   return (
@@ -146,7 +168,7 @@ export default function StatsApp({ initial }) {
                     return (
                       <li key={category.id} className={`categories__item${category.parentId ? ' categories__item--sub' : ''}`}>
                         <CategoryIcon icon={category.icon} color={category.color} />
-                        <span className="categories__name">{category.name}</span>
+                        {nameButton(category)}
                         {subcategories.length > 0 && (
                           <button
                             type="button"
@@ -196,7 +218,7 @@ export default function StatsApp({ initial }) {
                         return (
                           <li key={category.id} className="categories__item categories__item--archived">
                             <CategoryIcon icon={category.icon} color={category.color} />
-                            <span className="categories__name">{categoryLabel(category, ofKind)}</span>
+                            {nameButton(category, categoryLabel(category, ofKind))}
                             <MonthAmount spent={categoryMonth(category, ofKind, current, previous)} kind={kind} previousLabel={previousLabel} />
                             {count > 0 && <span className="categories__count">{countLabel(count)}</span>}
                           </li>
@@ -210,6 +232,18 @@ export default function StatsApp({ initial }) {
           )
         })}
       </section>
+
+      {detail && (
+        <CategoryDetail
+          category={detail}
+          categories={detailKind}
+          items={detailItems}
+          spent={categoryMonth(detail, detailKind, current, previous)}
+          monthLabel={monthLabel(month)}
+          previousLabel={previousLabel}
+          onClose={() => setDetailId(null)}
+        />
+      )}
     </div>
   )
 }

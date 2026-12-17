@@ -1992,6 +1992,15 @@ tbody tr:hover {
   background: var(--card-color, var(--border));
 }
 
+/* Next to a line of small text: the panel of a category in the statistics and the list of
+   the expense manager. */
+.card-list__chip--small {
+  width: 14px;
+  height: 9px;
+  margin-right: 6px;
+  border-radius: 2px;
+}
+
 .card-list__name {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2212,6 +2221,21 @@ tbody tr:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The name of a row of the statistics: a button that opens the month of that category. */
+.categories__open {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.categories__open:hover {
+  text-decoration: underline;
 }
 
 .categories__toggle {

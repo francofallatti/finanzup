@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import StatsApp from './StatsApp.jsx'
 
 // The screen shows the month of today: the tests stand on a fixed day.
@@ -95,5 +95,49 @@ describe('StatsApp: only reads', () => {
     expect(screen.getByRole('heading', { name: /^Gastos/ }).textContent).toMatch(/56\.000/)
     fireEvent.click(screen.getByRole('button', { name: /1 archivada/ }))
     expect(rowOf('Transporte').textContent).toMatch(/20\.000.*2 gastos/)
+  })
+})
+
+describe('StatsApp: what makes up a category', () => {
+  const open = (name) => {
+    fireEvent.click(screen.getByRole('button', { name }))
+    return within(screen.getByRole('dialog'))
+  }
+
+  it('opens the month of a category: the card expenses and the movements, with its subcategories', () => {
+    setup()
+    const panel = open('Comida')
+    expect(panel.getByRole('heading', { name: 'Comida' })).toBeTruthy()
+    expect(panel.getByText('2 gastos en dic 26')).toBeTruthy()
+    const [bread, roast] = panel.getAllByRole('listitem')
+    expect(bread.textContent).toMatch(/GastoPan05\/12\/2026 · Panadería\$\s6\.000/)
+    expect(roast.textContent).toMatch(/TarjetaAsado02\/12\/2026 · Visa\$\s30\.000/)
+    // A card expense carries the color of its card; a movement does not.
+    expect(roast.querySelector('.card-list__chip').style.getPropertyValue('--card-color')).toBe('#60a5fa')
+    expect(bread.querySelector('.card-list__chip')).toBeNull()
+    // Where each kind is changed.
+    expect(panel.getByRole('link', { name: 'Tarjetas de crédito' }).getAttribute('href')).toBe('/credit-card')
+    expect(panel.getByRole('link', { name: 'gestor de gastos' }).getAttribute('href')).toBe('/')
+  })
+
+  it('splits the month by where it came from and closes', () => {
+    setup()
+    const panel = open('Comida')
+    expect(panel.getByText('De las tarjetas').nextSibling.textContent).toMatch(/30\.000/)
+    expect(panel.getByText('Del gestor de gastos').nextSibling.textContent).toMatch(/6\.000/)
+    expect(panel.getByText('En nov 26').nextSibling.textContent).toMatch(/24\.000/)
+    fireEvent.click(panel.getByRole('button', { name: 'Cerrar' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('names the installment of a purchase paid in several, and says when the month has nothing', () => {
+    const fridge = { id: 'e9', cardId: 'c1', date: '2026-11-20', description: 'Heladera', amount: 90000, installments: 3, categoryId: 'k3' }
+    setup({ cardExpenses: [...cardExpenses, fridge] })
+    expect(open('Transporte').getByText('20/11/2026 · Visa · cuota 2/3')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }))
+    expect(open('Sueldo').getByText('1 ingreso en dic 26')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Mes siguiente' }))
+    expect(open('Sueldo').getByText('No hay nada en esta categoría en ene 27.')).toBeTruthy()
   })
 })

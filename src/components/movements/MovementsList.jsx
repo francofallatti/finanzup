@@ -210,9 +210,17 @@ export default function MovementsList({
                     </span>
                     <span className="muted">
                       {category ? categoryLabel(category, categories) : 'Sin categoría'}
-                      {card
-                        ? [account?.name, card.name].filter(Boolean).map((name) => ` · ${name}`)
-                        : ` · ${account ? account.name : 'Sin cuenta'}`}
+                      {card ? (
+                        <>
+                          {account && ` · ${account.name}`}
+                          {' · '}
+                          {/* The color of its card, as in the table of the cards screen. */}
+                          <span className="card-list__chip card-list__chip--small" style={{ '--card-color': card.color }} aria-hidden="true" />
+                          {card.name}
+                        </>
+                      ) : (
+                        ` · ${account ? account.name : 'Sin cuenta'}`
+                      )}
                     </span>
                   </div>
                   {missing && (

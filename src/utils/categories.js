@@ -459,6 +459,44 @@ export function categoryMonth(category, categories, current, previous) {
   return { ...now, previous: before, change: before.pesos > 0 ? ((now.pesos - before.pesos) / before.pesos) * 100 : null }
 }
 
+// What makes up the month of a category, one by one: the installments of the card expenses
+// due in it (`installments`, from monthInstallments, in pesos) and the movements of the
+// expense manager dated in `month`, in their currency. A main category brings the ones of
+// its subcategories too. The newest first, a card expense by the day it was bought. Each is
+// `{ id, source: 'card' | 'movement', date, description, amount, currency, categoryId }`,
+// a card one with its `card` and, when it is paid in several, its `installment`
+// (`{ number, count }`) and `inDollars` when the purchase was in dollars. They add up to
+// what categoryMonth gives.
+export function categoryItems(category, categories, installments, movements, month) {
+  const ids = new Set([category.id, ...subcategoriesOf(categories, category.id).map((sub) => sub.id)])
+  const fromCards = installments
+    .filter(({ expense }) => ids.has(expense.categoryId))
+    .map(({ expense, card, number, amount }) => ({
+      id: `${expense.id}-${number}`,
+      source: 'card',
+      date: expense.date,
+      description: expense.description,
+      amount,
+      currency: 'ARS',
+      categoryId: expense.categoryId,
+      card,
+      ...(expense.installments > 1 && { installment: { number, count: expense.installments } }),
+      ...(expense.currency === 'USD' && { inDollars: true }),
+    }))
+  const fromMovements = movements
+    .filter((movement) => ids.has(movement.categoryId) && movement.date.slice(0, 7) === month)
+    .map(({ id, date, description, amount, currency = 'ARS', categoryId }) => ({
+      id,
+      source: 'movement',
+      date,
+      description,
+      amount,
+      currency,
+      categoryId,
+    }))
+  return [...fromCards, ...fromMovements].sort((a, b) => b.date.localeCompare(a.date))
+}
+
 // Rules to file an expense on its own: a category can have `keywords` ("YPF", "Shell"), and
 // a description that has one of them proposes that category. Texts are compared without
 // minding capitals, accents or the spaces around.

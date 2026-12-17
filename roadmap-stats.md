@@ -6,7 +6,6 @@ Qué va a tener la pantalla de estadísticas (`/stats`) y en qué orden. La idea
 
 ### 1. Por categoría
 
-- [ ] **Los gastos de una categoría**: tocar una fila y ver qué la compone en el mes (los gastos de tarjeta y los movimientos), con un enlace a donde se editan.
 - [ ] **La cantidad de gastos del mes**, no solo el total de todos los meses que muestra hoy cada fila.
 - [ ] **Un rango de meses** (de tal mes a tal otro, o "últimos 3 / 6 / 12"), además de ir de un mes al otro con las flechas.
 - [ ] **Filtrar**: por tipo, por cuenta o por tarjeta, y ocultar las categorías sin nada en el período.
@@ -35,3 +34,7 @@ Cada uno se decide por separado: se mueve acá, o se deja allá y acá va la ver
 
 - [x] **La pantalla y su dirección** (`/stats`), en el menú lateral, debajo de Categorías.
 - [x] **Lo que pasó por cada categoría en el mes**, que estaba en la pantalla de categorías: las dos listas (gastos e ingresos) con su total, cada categoría con sus subcategorías desplegables, lo del mes con su variación contra el anterior, cuántos gastos tiene y las flechas para cambiar de mes. Suma las cuotas de las tarjetas que vencen ese mes y los movimientos del gestor de gastos. Solo lectura.
+
+### 2. Por categoría
+
+- [x] **Los gastos de una categoría**: tocar el nombre de una fila abre un panel lateral con lo que la compone en el mes (las cuotas de tarjeta que vencen y los movimientos del gestor, con los de sus subcategorías), cuánto vino de cada lado y lo del mes anterior, con los enlaces a donde se editan.
