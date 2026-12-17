@@ -71,9 +71,9 @@
   },
   {
     "id": "cat-otros-gastos",
-    "name": "Otros gastos",
+    "name": "Otros",
     "color": "#a3e635",
-    "icon": "tag",
+    "icon": "circle-question-mark",
     "kind": "expense"
   },
   {
@@ -92,9 +92,9 @@
   },
   {
     "id": "cat-otros-ingresos",
-    "name": "Otros ingresos",
+    "name": "Otros",
     "color": "#22d3ee",
-    "icon": "banknote",
+    "icon": "circle-question-mark",
     "kind": "income"
   }
 ]

@@ -13,7 +13,7 @@ import ResetModal from './components/ResetModal.jsx'
 import { BACKUP_TEXTS, backupCounts } from './components/backupTexts.js'
 import { downloadBackup, downloadFullBackup, lastBackups } from './services/backupLog.js'
 import { CONNECTION_CHECKS, runConnectionChecks } from './services/connectionChecks.js'
-import { deleteItems, loadCopies, resetData, restoreBackup, restoreCopy, restoreStarterCategories, saveItem, saveSettings, updateItem } from './services/dataStore.js'
+import { deleteItems, loadCopies, loadSettingsData, resetData, restoreBackup, restoreCopy, restoreStarterCategories, saveItem, saveSettings, updateItem } from './services/dataStore.js'
 import { LATEST_RELEASE_URL, fetchLatestVersion } from './services/releases.js'
 import { getFinnhubKey, isFinnhubKeyAccepted, setFinnhubKey } from './services/finnhubQuotes.js'
 import { APP_NAME, SCREENS } from './screens.js'
@@ -162,9 +162,16 @@ export default function SettingsApp({ initial }) {
     setLast(lastBackups())
   }
 
+  // Reads the data again after a restore: the server may have filed under "Otros" what the
+  // backup left without its category, so what it wrote is not always what was sent.
+  const refresh = async () => {
+    const fresh = await loadSettingsData()
+    setData((prev) => ({ ...prev, ...fresh }))
+  }
+
   const restore = async (backup) => {
     await restoreBackup(backup)
-    setData((prev) => ({ ...prev, ...(backup.full ?? { [open]: backup }) }))
+    await refresh()
   }
 
   // Starts over the screens of `kinds`: they are left as the server says a new app has them.
@@ -178,14 +185,14 @@ export default function SettingsApp({ initial }) {
   // is copied to backups/ first.
   const importExternal = async ({ full }) => {
     await restoreBackup({ full }, 'import')
-    setData((prev) => ({ ...prev, ...full }))
+    await refresh()
   }
 
   // Goes back to a copy kept before a restore, an import or a reset: the screens are left
   // with what the server says the copy had.
   const returnToCopy = async (id) => {
-    const { full } = await restoreCopy(id)
-    setData((prev) => ({ ...prev, ...full }))
+    await restoreCopy(id)
+    await refresh()
   }
 
   // Brings back the starter categories that were deleted, after the ones there are.
@@ -586,6 +593,7 @@ export default function SettingsApp({ initial }) {
         <BackupModal
           {...data[open]}
           expenses={open === 'categories' ? categorized : data[open].expenses}
+          existingCategories={data.categories.categories}
           onRestore={restore}
           onClose={close}
         />

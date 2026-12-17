@@ -196,8 +196,11 @@ export default function MovementsList({
                 <li key={movement.id} className="movements__item">
                   {category ? (
                     <CategoryIcon icon={category.icon} color={category.color} />
+                  ) : card ? (
+                    // The payment of a whole statement has no category of its own: it shows its card.
+                    <CategoryIcon icon="credit-card" color={card.color} />
                   ) : (
-                      <span className="movements__none" />
+                    <span className="movements__none" />
                   )}
                   <div className="movements__main">
                     <span className="movements__description">
@@ -209,7 +212,7 @@ export default function MovementsList({
                       )}
                     </span>
                     <span className="muted">
-                      {category ? categoryLabel(category, categories) : 'Sin categoría'}
+                      {category ? categoryLabel(category, categories) : card ? 'Resumen de tarjeta' : 'Sin categoría'}
                       {card ? (
                         <>
                           {account && ` · ${account.name}`}

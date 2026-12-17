@@ -461,6 +461,7 @@ export default function CreditCardsApp({ initial }) {
           expenses={expenses}
           recurring={recurring}
           spending={spending}
+          existingCategories={categories}
           onRestore={restore}
           onClose={closeBackup}
         />

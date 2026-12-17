@@ -10,7 +10,6 @@ Qué va a tener la pantalla de estadísticas (`/stats`) y en qué orden. La idea
 - [ ] **Un rango de meses** (de tal mes a tal otro, o "últimos 3 / 6 / 12"), además de ir de un mes al otro con las flechas.
 - [ ] **Filtrar**: por tipo, por cuenta o por tarjeta, y ocultar las categorías sin nada en el período.
 - [ ] **La evolución de una categoría** mes a mes, en un gráfico.
-- [ ] **Lo que no tiene categoría**: cuánto suma y cuántos son, con el enlace para categorizarlos.
 
 ### 2. Traer lo que está en otras pantallas
 

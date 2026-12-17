@@ -11,8 +11,10 @@ export const STARTER_CATEGORIES = [
   { id: 'cat-entretenimiento', name: 'Entretenimiento', color: '#c084fc', icon: 'film', kind: 'expense' },
   { id: 'cat-educacion', name: 'Educación', color: '#60a5fa', icon: 'graduation-cap', kind: 'expense' },
   { id: 'cat-regalos', name: 'Regalos', color: '#fb7185', icon: 'gift', kind: 'expense' },
-  { id: 'cat-otros-gastos', name: 'Otros gastos', color: '#a3e635', icon: 'tag', kind: 'expense' },
+  // "Otros" is the fallback of each kind (`FALLBACK_CATEGORIES` in utils/categories.js): what
+  // would be left without a category goes there.
+  { id: 'cat-otros-gastos', name: 'Otros', color: '#a3e635', icon: 'circle-question-mark', kind: 'expense' },
   { id: 'cat-sueldo', name: 'Sueldo', color: '#34d399', icon: 'briefcase', kind: 'income' },
   { id: 'cat-inversiones', name: 'Inversiones', color: '#2dd4bf', icon: 'trending-up', kind: 'income' },
-  { id: 'cat-otros-ingresos', name: 'Otros ingresos', color: '#22d3ee', icon: 'banknote', kind: 'income' },
+  { id: 'cat-otros-ingresos', name: 'Otros', color: '#22d3ee', icon: 'circle-question-mark', kind: 'income' },
 ]

@@ -120,17 +120,21 @@ describe('StatementImportModal', () => {
     })
   })
 
-  it('does not remember when the box is unticked, and removes a proposed category', async () => {
+  it('does not remember when the box is unticked, and does not import a purchase without its category', async () => {
     const { choose, onImport } = open()
     await choose()
     fireEvent.change(screen.getByLabelText('Descripción de KIOSCO LA ESQUINA'), { target: { value: 'Kiosco' } })
     fireEvent.click(screen.getByLabelText(/Recordar la descripción/))
+    // The kiosk has no category yet: nothing is imported until it has one.
+    expect(screen.getByRole('button', { name: 'Importar 2 consumos' }).disabled).toBe(true)
+    expect(screen.getByText(/A un consumo elegido le falta la categoría/)).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Categoría de KIOSCO LA ESQUINA'), { target: { value: 'cat-comida' } })
     fireEvent.click(screen.getByRole('button', { name: 'Importar 2 consumos' }))
     await waitFor(() => expect(onImport).toHaveBeenCalled())
     const [{ learned, expenses }] = onImport.mock.calls[0]
     expect(learned).toEqual([])
     expect(expenses[0].categoryId).toBe('cat-transporte')
-    expect('categoryId' in expenses[1]).toBe(false)
+    expect(expenses[1].categoryId).toBe('cat-comida')
   })
 
   it('leaves out the ones already imported and unticks the ones that look loaded', async () => {

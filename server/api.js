@@ -19,6 +19,7 @@ import {
   findParentError,
   mergeCategories,
   missingStarters,
+  withFallback,
 } from '../src/utils/categories.js'
 import { budgetToBackup } from '../src/utils/backup.js'
 import { findLedgerError, usedSymbols } from '../src/utils/portfolio.js'
@@ -45,6 +46,7 @@ import { listCopies, readCopy, restoreData } from '../scripts/restoreData.js'
 import { writeJson as writeJsonFile } from './jsonFile.js'
 import { STARTER_ASSETS } from './starterAssets.js'
 import { STARTER_CATEGORIES } from './starterCategories.js'
+import { CATEGORIZED, fileUncategorizedData } from './uncategorized.js'
 
 // Lets a second launch of the executable tell that the port is taken by another copy of itself.
 export const APP_ID = 'finanzup'
@@ -56,9 +58,10 @@ const TARGETS_FILE = 'targets.json'
 const RECURRING_FILE = 'card-recurring.json'
 const SPENDING_FILE = 'card-spending.json'
 const MOVEMENT_RULES_FILE = 'movement-recurring.json'
-// What each document holds before anything is saved.
-// The documents whose items are filed under a category (`categoryId`).
+// The documents whose items are filed under a category (`categoryId`), without the rules
+// of the ones that repeat.
 const CATEGORIZED_FILES = ['card-expenses.json', 'movements.json']
+// What each document holds before anything is saved.
 const EMPTY_DOCUMENTS = {
   'assets.json': STARTER_ASSETS,
   'transactions.json': [],
@@ -231,6 +234,13 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null 
 
   const startedAt = Date.now()
   const dataFile = (name) => path.join(dataDir, name)
+  // Data from before the category had to be chosen: what has none goes to "Otros". A broken
+  // document is left for the read that will report it.
+  try {
+    fileUncategorizedData(dataDir, writeJson)
+  } catch {
+    // Nothing to file until the document is fixed.
+  }
   const settingsFile = dataFile(SETTINGS_FILE)
   const readSettings = () => (fs.existsSync(settingsFile) ? readJson(settingsFile) : {})
   // The ids of the accounts in use: the ones some transfer goes out of or into, the ones the
@@ -265,14 +275,15 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null 
     if (loaded.changed) writeJson(dataFile(MOVEMENT_RULES_FILE), loaded.rules)
   }
 
-  // A movement, or the rule of one that repeats: its category has to exist and be of its
-  // kind (an expense isn't filed under "Sueldo"), and its account has to exist and be in its
-  // currency (pesos unless it says dollars).
+  // Everything is filed under a category of its kind (an expense isn't filed under "Sueldo"):
+  // one that exists. The forms ask for it, and so does every write.
+  const hasCategory = (item, kind) =>
+    readJson(dataFile('categories.json')).some((category) => category.id === item.categoryId && category.kind === kind)
+
+  // A movement, or the rule of one that repeats: its category has to be of its kind, and its
+  // account has to exist and be in its currency (pesos unless it says dollars).
   const fitsCategoryAndAccount = (item) =>
-    (item.categoryId === undefined ||
-      readJson(dataFile('categories.json')).some(
-        (category) => category.id === item.categoryId && category.kind === item.type,
-      )) &&
+    hasCategory(item, item.type) &&
     (item.accountId === undefined ||
       readJson(dataFile('accounts.json')).some(
         (account) => account.id === item.accountId && account.currency === (item.currency ?? 'ARS'),
@@ -311,21 +322,30 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null 
     return ledgerError ? { error: `No se puede en el portfolio: ${ledgerError}` } : { transactions: next }
   }
 
-  // Moves what is filed under the categories `ids` to `moveTo`, or leaves it without one
-  // (null). The rules of the expenses that repeat follow their category too.
+  // Moves what is filed under the categories `ids` to `moveTo`. The rules of the expenses
+  // that repeat follow their category too.
   function moveCategorized(ids, moveTo) {
-    for (const file of [...CATEGORIZED_FILES, RECURRING_FILE, MOVEMENT_RULES_FILE].map(dataFile)) {
+    for (const file of CATEGORIZED.map(dataFile)) {
       const items = readJson(file)
       if (!items.some((item) => ids.includes(item.categoryId))) continue
-      writeJson(
-        file,
-        items.map((item) => {
-          if (!ids.includes(item.categoryId)) return item
-          const moved = { ...item, categoryId: moveTo }
-          if (!moveTo) delete moved.categoryId
-          return moved
-        }),
-      )
+      writeJson(file, items.map((item) => (ids.includes(item.categoryId) ? { ...item, categoryId: moveTo } : item)))
+    }
+  }
+
+  // The same when the request names no category to move them to: what is filed under each of
+  // the categories `ids` goes to "Otros", the fallback of its kind, made if it is not among
+  // the ones that stay.
+  function moveToFallback(ids) {
+    const used = new Set(CATEGORIZED.flatMap((name) => readJson(dataFile(name))).map((item) => item.categoryId))
+    for (const id of ids.filter((candidate) => used.has(candidate))) {
+      const categories = readJson(dataFile('categories.json'))
+      const leaving = categories.filter((category) => ids.includes(category.id))
+      const staying = categories.filter((category) => !ids.includes(category.id))
+      const kind = leaving.find((category) => category.id === id)?.kind
+      if (!kind) continue
+      const filed = withFallback(staying, kind, ids)
+      if (filed.categories !== staying) writeJson(dataFile('categories.json'), [...filed.categories, ...leaving])
+      moveCategorized([id], filed.fallback.id)
     }
   }
 
@@ -378,11 +398,8 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null 
     },
     '/api/card-expenses': {
       file: dataFile('card-expenses.json'),
-      // The category has to exist: a deleted one would leave the expense pointing at nothing.
-      validate: (expense) =>
-        isValidCardExpense(expense) &&
-        (expense.categoryId === undefined ||
-          readJson(dataFile('categories.json')).some((category) => category.id === expense.categoryId)),
+      // Its category, one of expenses, has to exist: every expense is filed under one.
+      validate: (expense) => isValidCardExpense(expense) && hasCategory(expense, 'expense'),
       uniqueKey: 'id',
       idKey: 'id',
       editable: {
@@ -396,8 +413,7 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null 
       validate: (rule) =>
         isValidRecurring(rule) &&
         readJson(dataFile('cards.json')).some((card) => card.id === rule.cardId) &&
-        (rule.categoryId === undefined ||
-          readJson(dataFile('categories.json')).some((category) => category.id === rule.categoryId)),
+        hasCategory(rule, 'expense'),
       uniqueKey: 'id',
       idKey: 'id',
       editable: { key: 'id', fields: ['cardId', 'description', 'amount', 'currency', 'categoryId', 'day'] },
@@ -473,7 +489,8 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null 
       uniqueKey: 'id',
       idKey: 'id',
       // A category with expenses or movements stays, unless the request says where they go (`moveTo`):
-      // the id of another category of the same kind, or null to leave them without one.
+      // the id of another category of the same kind, or null for "Otros", the fallback of its
+      // kind (made if it is not there): nothing is left without a category.
       // The order they are saved in is the order the lists show them in.
       sortable: true,
       // One with subcategories stays too: they are removed or moved first.
@@ -494,7 +511,7 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null 
           categories.every((category) => !ids.includes(category.id) || category.kind === target.kind)
         return fits ? null : 'Los gastos solo pueden pasar a otra categoría del mismo tipo'
       },
-      beforeDelete: (ids, { moveTo }) => moveCategorized(ids, moveTo),
+      beforeDelete: (ids, { moveTo }) => (moveTo ? moveCategorized(ids, moveTo) : moveToFallback(ids)),
       // The kind stays fixed: an expense category can't turn into an income one.
       editable: { key: 'id', fields: ['name', 'color', 'icon', 'parentId', 'keywords', 'archived'] },
     },

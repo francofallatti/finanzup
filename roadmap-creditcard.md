@@ -14,8 +14,7 @@ Lo que es de toda la app está en `ROADMAP.md`.
 
 - [ ] **Buscar y ordenar en la tabla de gastos** (por descripción, por monto), y paginar cuando sean muchos.
 - [ ] **Importar resúmenes de otros bancos y en CSV.** Hoy lee el PDF de Visa y de Mastercard del Banco Galicia (`readStatement`): otro formato es otro lector que entregue las mismas filas.
-- [ ] **Los impuestos y las percepciones de un resumen importado**: hoy vienen como una fila más, sin tildar, y se elige cuáles cargar. Falta pulir: una categoría propia, recordar cuáles se cargan siempre y la devolución de una percepción ("DEV PER…"), que no se lee.
-- [ ] **Devoluciones y reintegros**: un gasto negativo, o una promoción que devuelve parte. Hoy no se pueden cargar, y al importar un resumen un renglón negativo se saltea.
+- [ ] **Los impuestos y las percepciones de un resumen importado**: hoy vienen como una fila más, sin tildar, y se elige cuáles cargar. Falta pulir: una categoría propia y recordar cuáles se cargan siempre.
 - [ ] **Pagar los dólares de un resumen desde una cuenta en dólares.** Hoy el pago sale entero de una cuenta en pesos, con los dólares a su cotización.
 - [ ] **Aviso al pasar el límite** al cargar un gasto. Hoy se puede cargar igual y la barra queda en rojo.
 
@@ -59,6 +58,7 @@ Lo que es de toda la app está en `ROADMAP.md`.
 
 ### 3. Uso diario
 
+- [x] **Devoluciones y reintegros**: un gasto con monto negativo, que se carga desde el formulario ("Compra | Devolución") y resta del resumen, del límite, de lo gastado en el mes y de su categoría. Al importar un resumen, una devolución (y la de una percepción, "DEV PER…") se lee como un renglón más, en negativo.
 - [x] **Gastos que se repiten** (suscripciones, débitos automáticos): se marcan con "Se repite todos los meses" y la app carga uno cada mes, en su día, también los de los meses en que estuvo cerrada. Cada mes es un gasto aparte: cambiar el precio en el último vale para lo que viene y no toca los anteriores. Al borrar uno pregunta si es solo ese o si no se repite más.
 - [x] **Los gastos que se repiten en "Vence el mes que viene".** Lo que las suscripciones van a cargar de acá a fin del mes que viene ya cuenta en "Vence este mes" y "Vence el mes que viene", cada cargo en el resumen que le toca. No ocupa límite ni aparece en la tabla hasta que llega su día.
 - [x] **Recordar la vista del gráfico** (día, mes o año) y la tarjeta elegida entre visitas, en el navegador.

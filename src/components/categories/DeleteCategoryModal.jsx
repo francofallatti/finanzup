@@ -5,12 +5,14 @@ import { useCloseOnEscape } from '../../hooks/useCloseOnEscape.js'
 import { activeCategories, categoryLabel, categoryTree } from '../../utils/categories.js'
 
 // Removes a category that has expenses: asks where they go first. `count` is how many it
-// has and `categories` all the ones of its kind: they can move to any other that is not archived. `onConfirm`
-// gets the id of the chosen one, or null to leave them without a category, and throws with
-// the reason when it can't be removed.
+// has and `categories` all the ones of its kind: they move to any other that is not archived,
+// which has to be chosen. With no other to choose (it is the last one of its kind) they go
+// to "Otros", the fallback category, which the server makes for them. `onConfirm` gets the
+// id of the chosen one (null in that case) and throws with the reason when it can't be
+// removed.
 export default function DeleteCategoryModal({ category, count, categories, onConfirm, onClose }) {
   const others = categoryTree(activeCategories(categories)).filter((other) => other.id !== category.id)
-  // '' is "without a category". The expenses of a subcategory start going to its parent.
+  // '' is not chosen yet. The expenses of a subcategory start going to its parent.
   const [moveTo, setMoveTo] = useState(() =>
     others.some((other) => other.id === category.parentId) ? category.parentId : '',
   )
@@ -21,6 +23,7 @@ export default function DeleteCategoryModal({ category, count, categories, onCon
 
   const submit = async (event) => {
     event.preventDefault()
+    if (others.length > 0 && !moveTo) return setError('Elegí a qué categoría pasan.')
     setError('')
     setRemoving(true)
     try {
@@ -58,22 +61,25 @@ export default function DeleteCategoryModal({ category, count, categories, onCon
             <span>{categoryLabel(category, categories)}</span>
           </div>
 
-          <label>
-            Tiene {expenses}. ¿A qué categoría {count === 1 ? 'pasa' : 'pasan'}?
-            <select value={moveTo} onChange={(event) => setMoveTo(event.target.value)} autoFocus>
-              <option value="">Sin categoría</option>
-              {others.map((other) => (
-                <option key={other.id} value={other.id}>
-                  {categoryLabel(other, categories)}
-                </option>
-              ))}
-            </select>
-          </label>
+          {others.length > 0 && (
+            <label>
+              Tiene {expenses}. ¿A qué categoría {count === 1 ? 'pasa' : 'pasan'}?
+              <select value={moveTo} onChange={(event) => setMoveTo(event.target.value)} autoFocus>
+                <option value="">Elegí una categoría</option>
+                {others.map((other) => (
+                  <option key={other.id} value={other.id}>
+                    {categoryLabel(other, categories)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
 
           <p className="modal__hint">
             {target
-              ? `${count === 1 ? `El ${noun} pasa` : `Los ${expenses} pasan`} a ${categoryLabel(target, categories)}.`
-              : `${count === 1 ? `El ${noun} queda` : `Los ${expenses} quedan`} sin categoría.`}{' '}
+              ? `${count === 1 ? `El ${noun} pasa` : `Los ${expenses} pasan`} a ${categoryLabel(target, categories)}. `
+              : others.length === 0 &&
+                `Tiene ${expenses} y no hay otra categoría a la que pasarlos: ${count === 1 ? 'pasa' : 'pasan'} a «Otros», que se crea para recibirlos. `}
             No se borra ningún {noun}.
           </p>
 

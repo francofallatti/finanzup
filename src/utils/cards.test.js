@@ -13,6 +13,7 @@ import {
   hasDollars,
   installmentPlan,
   isLastCharge,
+  isRefund,
   openStatement,
   paymentMovements,
   rateOn,
@@ -820,3 +821,41 @@ describe('cardNetwork', () => {
     expect(cardNetwork({ name: 'La del banco' })).toBeNull()
   })
 })
+
+describe('a refund', () => {
+  // No closing day: each statement is its month, due on its last day.
+  const card = { id: 'c1', name: 'Visa', limit: 100000, color: '#60a5fa' }
+  const purchase = { id: 'e1', cardId: 'c1', date: '2026-11-03', description: 'Zapatillas', amount: 60000, installments: 1 }
+  const refund = { id: 'e2', cardId: 'c1', date: '2026-11-10', description: 'Zapatillas', amount: -20000, installments: 1 }
+  const today = '2026-11-15'
+
+  it('is an expense with a negative amount', () => {
+    expect(isRefund(refund)).toBe(true)
+    expect(isRefund(purchase)).toBe(false)
+  })
+
+  it('takes away from its statement, from what is owed and from the limit in use', () => {
+    expect(statementBalance(card, [purchase, refund], '2026-11', today)).toMatchObject({ pesos: 40000, usd: 0 })
+    const [usage] = cardUsage([card], [purchase, refund], today)
+    expect(usage).toMatchObject({ used: 40000, available: 60000, due: 40000 })
+    expect(usage.pesos.used).toBe(40000)
+  })
+
+  it('takes away from what was bought in the month and from the chart', () => {
+    expect(monthPurchases([purchase, refund], '2026-11', today, [card])).toBe(40000)
+    const points = spendingSeries([purchase, refund], 'month', today, [card])
+    expect(points.find((point) => point.key === '2026-11').amount).toBe(40000)
+  })
+
+  it('splits in installments that add up to it exactly', () => {
+    const plan = installmentPlan({ ...refund, amount: -1000, installments: 3 }, card)
+    expect(plan.map((installment) => installment.amount)).toEqual([-333.34, -333.34, -333.32])
+  })
+
+  it('goes to the expense manager with the detail of its statement, in negative', () => {
+    const paid = { ...card, payments: [{ month: '2026-11', date: '2026-11-14', expenses: 'detail' }] }
+    const movements = paymentMovements([paid], [purchase, refund], today)
+    expect(movements.map((movement) => movement.amount)).toEqual([60000, -20000])
+  })
+})
+

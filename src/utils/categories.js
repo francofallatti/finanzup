@@ -459,6 +459,75 @@ export function categoryMonth(category, categories, current, previous) {
   return { ...now, previous: before, change: before.pesos > 0 ? ((now.pesos - before.pesos) / before.pesos) * 100 : null }
 }
 
+// Every expense and every income is filed under a category. What would be left without one
+// (its category was deleted, or a backup did not bring it) goes to "Otros", the fallback of
+// its kind, which is made again whenever it is needed and is not there. It can be renamed,
+// changed and deleted like any other.
+export const FALLBACK_CATEGORIES = {
+  expense: { id: 'cat-otros-gastos', name: 'Otros', color: '#a3e635', icon: 'circle-question-mark', kind: 'expense' },
+  income: { id: 'cat-otros-ingresos', name: 'Otros', color: '#22d3ee', icon: 'circle-question-mark', kind: 'income' },
+}
+const FALLBACK_NAMES = { expense: ['otros', 'otros gastos'], income: ['otros', 'otros ingresos'] }
+
+// The category of `kind` that takes what has no other: the one with the id of the fallback,
+// or a main one called "Otros" (or the name the starter one has). Undefined when there is none.
+export function fallbackCategory(categories, kind) {
+  const main = categories.filter((category) => category.kind === kind && category.parentId === undefined)
+  const named = (category) => FALLBACK_NAMES[kind].includes(category.name.trim().toLowerCase())
+  return (
+    main.find((category) => category.id === FALLBACK_CATEGORIES[kind].id) ??
+    main.find((category) => named(category) && !category.archived) ??
+    main.find(named)
+  )
+}
+
+// The categories with the fallback of `kind` ready to take things: `{ categories, fallback }`.
+// It is added at the end when there is none, and brought back when it was archived. The same
+// list when it was already there. `taken` are ids it can't use either (the ones of categories
+// on their way out).
+export function withFallback(categories, kind, taken = []) {
+  const found = fallbackCategory(categories, kind)
+  if (found && !found.archived) return { categories, fallback: found }
+  if (found) {
+    const { archived: _archived, ...fallback } = found
+    return { categories: categories.map((category) => (category === found ? fallback : category)), fallback }
+  }
+  // Its id can be taken by one that was moved under another category, or to the other kind.
+  let fallback = FALLBACK_CATEGORIES[kind]
+  for (let copy = 2; taken.includes(fallback.id) || categories.some((category) => category.id === fallback.id); copy++) {
+    fallback = { ...FALLBACK_CATEGORIES[kind], id: `${FALLBACK_CATEGORIES[kind].id}-${copy}` }
+  }
+  return { categories: [...categories, fallback], fallback }
+}
+
+// Files under the fallback of its kind everything that has no category, or one that is not
+// there or is of the other kind. `lists` are the lists of things filed under a category, by
+// any name; `kindOf` tells the kind of an item (a card expense is always an expense).
+// Returns `{ categories, lists, moved }`: the lists that did not change are the same ones,
+// and `moved` is how many items were filed.
+export function fileUncategorized(categories, lists, kindOf = (item) => item.type ?? 'expense') {
+  let current = categories
+  let moved = 0
+  const kindById = new Map(categories.map((category) => [category.id, category.kind]))
+  const filed = Object.fromEntries(
+    Object.entries(lists).map(([name, items]) => {
+      let changed = false
+      const next = items.map((item) => {
+        const kind = kindOf(item)
+        if (kindById.get(item.categoryId) === kind) return item
+        const { categories: withIt, fallback } = withFallback(current, kind)
+        current = withIt
+        kindById.set(fallback.id, kind)
+        changed = true
+        moved += 1
+        return { ...item, categoryId: fallback.id }
+      })
+      return [name, changed ? next : items]
+    }),
+  )
+  return { categories: current, lists: filed, moved }
+}
+
 // What makes up the month of a category, one by one: the installments of the card expenses
 // due in it (`installments`, from monthInstallments, in pesos) and the movements of the
 // expense manager dated in `month`, in their currency. A main category brings the ones of

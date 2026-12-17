@@ -55,7 +55,8 @@ export default function CategoryChart({ movements, previous, previousLabel, cate
             <ResponsiveContainer width="100%" aspect={1}>
               <PieChart>
                 <Pie
-                  data={data}
+                  // A category that got back more than it spent has no slice.
+                  data={data.filter((item) => item.amount > 0)}
                   dataKey="amount"
                   nameKey="name"
                   innerRadius="62%"

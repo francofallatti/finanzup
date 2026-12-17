@@ -6,6 +6,7 @@ import { mergeCategory, updateItem } from './services/dataStore.js'
 
 vi.mock('./services/dataStore.js', () => ({
   deleteItems: vi.fn(),
+  loadCategoryData: vi.fn(),
   mergeCategory: vi.fn(),
   reorderItems: vi.fn(),
   restoreBackup: vi.fn(),

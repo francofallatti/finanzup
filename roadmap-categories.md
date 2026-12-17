@@ -29,6 +29,8 @@ Nada por ahora.
 
 ### 3. Más adelante
 
+- [x] **Categoría obligatoria**: el formulario de un gasto de tarjeta no guarda sin categoría (el del gestor de gastos ya la pedía), importar un resumen no carga un consumo tildado sin la suya, y quitar una categoría en uso obliga a elegir a cuál pasan sus gastos. La API también la exige en cada guardado. El pago de un resumen entero, que no tiene categoría propia, se ve en el gestor con el ícono de una tarjeta.
+- [x] **«Otros», la categoría de respaldo**: nada queda sin categoría. Lo que quedaría (se borró la última categoría de su tipo, o un backup no trae la suya) pasa a «Otros», con el signo de pregunta, que viene creada y se vuelve a crear sola cada vez que hace falta, aunque se haya borrado. Por eso "lo que no tiene categoría" salió del roadmap de estadísticas.
 - [x] **Presupuesto por categoría**: pasó a su propia pantalla (`/budget`, ver `roadmap-budget.md`), donde las categorías se agrupan en partes del ingreso. El tope por categoría quedó pendiente ahí.
 - [x] **Reglas para categorizar solo**: cada categoría tiene sus palabras clave ("YPF", "Shell"); al cargar un gasto de tarjeta o un movimiento, la descripción propone la categoría, y "Revisar y aplicar" categoriza lo que ya estaba cargado sin categoría. Usarlas al importar un resumen quedó como ítem aparte, en lo pendiente.
 - [x] **Aprender las reglas del uso**: al elegir una categoría a mano en un gasto de tarjeta o en un movimiento, el formulario ofrece "Recordar para la próxima" y guarda la palabra clave, que se puede acortar antes.

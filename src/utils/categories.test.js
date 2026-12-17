@@ -15,6 +15,10 @@ import {
   MAIN_ICONS,
   categoriesOfKind,
   categoryItems,
+  FALLBACK_CATEGORIES,
+  fallbackCategory,
+  fileUncategorized,
+  withFallback,
   categoryLabel,
   categoryTree,
   findParentError,
@@ -409,5 +413,66 @@ describe('categoryItems', () => {
     const items = categoryItems(food, all, installments, movements, '2026-11')
     const sum = (currency) => items.filter((item) => item.currency === currency).reduce((total, item) => total + item.amount, 0)
     expect({ pesos: sum('ARS'), usd: sum('USD') }).toEqual({ pesos: month.pesos, usd: month.usd })
+  })
+})
+
+describe('the fallback category', () => {
+  const food = { id: 'food', name: 'Comida', kind: 'expense' }
+  const salary = { id: 'pay', name: 'Sueldo', kind: 'income' }
+
+  it('is the one with its id, or a main one called "Otros"', () => {
+    const renamed = { ...FALLBACK_CATEGORIES.expense, name: 'Varios' }
+    expect(fallbackCategory([food, renamed], 'expense')).toBe(renamed)
+    const others = { id: 'x', name: ' otros ', kind: 'expense' }
+    expect(fallbackCategory([food, others], 'expense')).toBe(others)
+    // Not a subcategory, and not one of the other kind.
+    expect(fallbackCategory([food, { ...others, parentId: 'food' }, { ...others, id: 'y', kind: 'income' }], 'expense')).toBeUndefined()
+  })
+
+  it('is made when it is not there, and brought back when it was archived', () => {
+    const made = withFallback([food], 'expense')
+    expect(made.fallback).toEqual(FALLBACK_CATEGORIES.expense)
+    expect(made.categories).toEqual([food, FALLBACK_CATEGORIES.expense])
+    expect(isValidCategory(made.fallback)).toBe(true)
+
+    const archived = { id: 'x', name: 'Otros', kind: 'expense', archived: true }
+    const back = withFallback([food, archived], 'expense')
+    expect(back.fallback).toEqual({ id: 'x', name: 'Otros', kind: 'expense' })
+    expect(back.categories).toEqual([food, back.fallback])
+
+    const there = [food, FALLBACK_CATEGORIES.expense]
+    expect(withFallback(there, 'expense').categories).toBe(there)
+  })
+
+  it('takes another id when its own is in use by something else', () => {
+    const moved = { ...FALLBACK_CATEGORIES.expense, name: 'Kiosco', parentId: 'food' }
+    expect(withFallback([food, moved], 'expense').fallback.id).toBe('cat-otros-gastos-2')
+  })
+
+  it('files what has no category, or one that is gone or of the other kind, each under the one of its kind', () => {
+    const expenses = [
+      { id: 'e1', categoryId: 'food' },
+      { id: 'e2' },
+      { id: 'e3', categoryId: 'gone' },
+    ]
+    const movements = [
+      { id: 'm1', type: 'income', categoryId: 'pay' },
+      { id: 'm2', type: 'income', categoryId: 'food' },
+      { id: 'm3', type: 'expense', categoryId: 'food' },
+    ]
+    const result = fileUncategorized([food, salary], { expenses, movements })
+    expect(result.moved).toBe(3)
+    expect(result.categories).toEqual([food, salary, FALLBACK_CATEGORIES.expense, FALLBACK_CATEGORIES.income])
+    expect(result.lists.expenses.map((item) => item.categoryId)).toEqual(['food', 'cat-otros-gastos', 'cat-otros-gastos'])
+    expect(result.lists.movements.map((item) => item.categoryId)).toEqual(['pay', 'cat-otros-ingresos', 'food'])
+  })
+
+  it('changes nothing when everything has its category', () => {
+    const expenses = [{ id: 'e1', categoryId: 'food' }]
+    const categories = [food]
+    const result = fileUncategorized(categories, { expenses })
+    expect(result).toEqual({ categories, lists: { expenses }, moved: 0 })
+    expect(result.categories).toBe(categories)
+    expect(result.lists.expenses).toBe(expenses)
   })
 })

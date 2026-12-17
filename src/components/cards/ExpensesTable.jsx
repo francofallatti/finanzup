@@ -2,14 +2,15 @@ import { useState } from 'react'
 import { Pencil, Plus, Repeat, Trash2 } from 'lucide-react'
 import ConfirmButton from '../ConfirmButton.jsx'
 import CategoryIcon from '../categories/CategoryIcon.jsx'
-import { dollarKind, expenseStatus } from '../../utils/cards.js'
+import { dollarKind, expenseStatus, isRefund } from '../../utils/cards.js'
 import { categoryLabel } from '../../utils/categories.js'
-import { formatARS, formatIsoDate, formatUSD } from '../../utils/format.js'
+import { formatARS, formatIn, formatIsoDate } from '../../utils/format.js'
 
 // Every expense, the newest first, with where its installments stand `today`
 // (expenseStatus). The tabs narrow it to one card, and the chart with it.
 // `expenses` come already narrowed; `cardFilter` is 'all' or the id of that card.
 // Each expense shows its category when it has one (`categories`: all of them).
+// A refund (a negative amount) says so where the installments go, and shows in negative.
 // An expense in dollars shows in dollars, with what it is in pesos at today's dollar of its
 // card on hover (`dollars`: `{ card, official }`, null without a rate).
 // `repeatingIds` are the rules of the expenses that still repeat: their charges carry a
@@ -131,7 +132,8 @@ export default function ExpensesTable({
               const category = categoryOf(expense)
               const inInstallments = expense.installments > 1
               const inDollars = expense.currency === 'USD'
-              const money = (amount) => (inDollars ? `US${formatUSD(amount)}` : formatARS(amount))
+              const refund = isRefund(expense)
+              const money = (amount) => formatIn(amount, inDollars ? 'USD' : 'ARS')
               const official = dollarKind(card) === 'official'
               const usdRate = dollars?.[dollarKind(card)]
               const pesos = (amount) =>
@@ -175,20 +177,22 @@ export default function ExpensesTable({
                       aria-label={card?.name ?? 'Tarjeta borrada'}
                     />
                   </td>
-                  <td title={`${inInstallments ? 'La última cuota vence' : 'Vence'} el ${formatIsoDate(status.lastDue)}`}>
-                    {inInstallments ? `${status.current} de ${expense.installments}` : '1 pago'}
+                  <td
+                    title={`${refund ? 'Se descuenta del resumen que vence' : inInstallments ? 'La última cuota vence' : 'Vence'} el ${formatIsoDate(status.lastDue)}`}
+                  >
+                    {refund && !inInstallments ? 'Devolución' : inInstallments ? `${status.current} de ${expense.installments}` : '1 pago'}
                   </td>
                   <td className="num" title={pesos(status.installmentAmount)}>
                     {money(status.installmentAmount)}
                   </td>
                   <td className="num" title={pesos(expense.amount)}>
-                    <strong>{money(expense.amount)}</strong>
+                    <strong className={refund ? 'up' : undefined}>{money(expense.amount)}</strong>
                   </td>
                   <td
                     className={`num${status.finished ? ' muted' : ''}`}
                     title={status.finished ? undefined : pesos(status.remaining)}
                   >
-                    {status.finished ? 'Pagado' : money(status.remaining)}
+                    {status.finished ? (refund ? 'Descontada' : 'Pagado') : money(status.remaining)}
                   </td>
                   <td>
                     <div className="order__actions expenses__actions">

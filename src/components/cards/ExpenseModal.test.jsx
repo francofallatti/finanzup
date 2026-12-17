@@ -37,12 +37,48 @@ describe('ExpenseModal', () => {
     expect(onSubmit).not.toHaveBeenCalled()
   })
 
+  it('does not save without a category', () => {
+    const { onSubmit } = setup()
+    type('Descripción', 'Súper')
+    type('Monto total (ARS)', '100')
+    save()
+    expect(screen.getByText('Elegí una categoría.')).toBeTruthy()
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('saves a refund in negative, in one payment and without repeating', async () => {
+    const { onSubmit } = setup()
+    fireEvent.click(screen.getByRole('button', { name: 'Devolución' }))
+    expect(screen.getByRole('heading', { name: 'Agregar devolución' })).toBeTruthy()
+    // Nothing to split nor to repeat.
+    expect(screen.queryByLabelText('Cuotas')).toBeNull()
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    type('Descripción', 'Zapatillas')
+    type('Monto devuelto (ARS)', '20000')
+    type('Categoría', 'k1')
+    save()
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled())
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ description: 'Zapatillas', amount: -20000, installments: 1, categoryId: 'k1' })
+    expect(onSubmit.mock.calls[0][1]).toEqual({ repeats: false })
+  })
+
+  it('opens a refund as one, with its amount in positive', () => {
+    setup({ editing: { id: 'e9', cardId: 'c1', date: '2026-11-10', description: 'Zapatillas', amount: -20000, installments: 1, categoryId: 'k1' } })
+    expect(screen.getByRole('button', { name: 'Devolución' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByLabelText('Monto devuelto (ARS)').value).toBe('20000')
+  })
+
+  it('sends to make a category when there is none to choose', () => {
+    setup({ categories: [] })
+    expect(screen.getByRole('link', { name: 'creá una' }).getAttribute('href')).toBe('/categories')
+  })
+
   it('saves a new expense in installments, rounded to cents', async () => {
     const { onSubmit } = setup()
     type('Descripción', '  Heladera ')
     type('Monto total (ARS)', '600000.555')
     type('Cuotas', '6')
-    type('Categoría (opcional)', 'k2')
+    type('Categoría', 'k2')
     expect(screen.getByText(/Son 6 cuotas de/)).toBeTruthy()
     save()
     await waitFor(() => expect(onSubmit).toHaveBeenCalled())
@@ -66,6 +102,7 @@ describe('ExpenseModal', () => {
     type('Moneda', 'USD')
     type('Monto total (USD)', '4.5')
     type('Cuotas', '3')
+    type('Categoría', 'k1')
     fireEvent.click(screen.getByLabelText(/Se repite todos los meses/))
     expect(screen.getByLabelText('Cuotas').disabled).toBe(true)
     expect(screen.getByText(/Se carga solo cada mes, el día 12/)).toBeTruthy()
@@ -76,35 +113,39 @@ describe('ExpenseModal', () => {
     expect(options).toEqual({ repeats: true })
   })
 
-  it('opens an expense to edit with its data, and without a category that is gone', async () => {
+  it('opens an expense to edit with its data, and asks for a category when its own is gone', async () => {
     const editing = { id: 'e1', cardId: 'c2', date: '2026-10-05', description: 'Internet', amount: 25000, installments: 1, categoryId: 'gone', recurringId: 'r1' }
     const { onSubmit } = setup({ editing, repeating: true })
     expect(screen.getByRole('heading', { name: 'Editar gasto' })).toBeTruthy()
     expect(screen.getByLabelText('Tarjeta').value).toBe('c2')
-    expect(screen.getByLabelText('Categoría (opcional)').value).toBe('')
+    expect(screen.getByLabelText('Categoría').value).toBe('')
     expect(screen.getByLabelText(/Se repite todos los meses/).checked).toBe(true)
 
     type('Monto total (ARS)', '26000')
     fireEvent.click(screen.getByLabelText(/Se repite todos los meses/))
     expect(screen.getByText(/Deja de cargarse desde ahora/)).toBeTruthy()
     save()
+    expect(screen.getByText('Elegí una categoría.')).toBeTruthy()
+    expect(onSubmit).not.toHaveBeenCalled()
+    type('Categoría', 'k1')
+    save()
     await waitFor(() => expect(onSubmit).toHaveBeenCalled())
     const [expense, options] = onSubmit.mock.calls[0]
-    expect(expense).toEqual({ id: 'e1', cardId: 'c2', date: '2026-10-05', description: 'Internet', amount: 26000, installments: 1 })
+    expect(expense).toEqual({ id: 'e1', cardId: 'c2', date: '2026-10-05', description: 'Internet', amount: 26000, installments: 1, categoryId: 'k1' })
     expect(options).toEqual({ repeats: false })
   })
 
   it('proposes the category of a keyword in the description, until one is chosen by hand', async () => {
     const { onSubmit } = setup()
     type('Descripción', 'Pago EDESUR noviembre')
-    expect(screen.getByLabelText('Categoría (opcional)').value).toBe('k2')
+    expect(screen.getByLabelText('Categoría').value).toBe('k2')
     expect(screen.getByText(/Sugerida por «Edesur»/)).toBeTruthy()
     type('Descripción', 'Kiosco')
-    expect(screen.getByLabelText('Categoría (opcional)').value).toBe('')
+    expect(screen.getByLabelText('Categoría').value).toBe('')
 
-    type('Categoría (opcional)', 'k1')
+    type('Categoría', 'k1')
     type('Descripción', 'Edesur')
-    expect(screen.getByLabelText('Categoría (opcional)').value).toBe('k1')
+    expect(screen.getByLabelText('Categoría').value).toBe('k1')
     expect(screen.queryByText(/Sugerida por/)).toBeNull()
     type('Monto total (ARS)', '15000')
     save()
@@ -116,7 +157,7 @@ describe('ExpenseModal', () => {
     const { onSubmit } = setup()
     type('Descripción', 'Metrogas, factura 11')
     expect(screen.queryByRole('checkbox', { name: /Recordar para la próxima/ })).toBeNull()
-    type('Categoría (opcional)', 'k1')
+    type('Categoría', 'k1')
     type('Monto total (ARS)', '15000')
     // Not asked for, nothing is learned.
     expect(screen.queryByLabelText('Palabra clave')).toBeNull()
@@ -142,11 +183,11 @@ describe('ExpenseModal', () => {
     type('Descripción', 'Edesur')
     // Proposed by the keyword, not chosen by hand.
     expect(screen.queryByRole('checkbox', { name: /Recordar/ })).toBeNull()
-    type('Categoría (opcional)', 'k2')
+    type('Categoría', 'k2')
     expect(screen.queryByRole('checkbox', { name: /Recordar/ })).toBeNull()
-    type('Categoría (opcional)', 'k1')
+    type('Categoría', 'k1')
     expect(screen.getByRole('checkbox', { name: /Recordar/ })).toBeTruthy()
-    type('Categoría (opcional)', '')
+    type('Categoría', '')
     expect(screen.queryByRole('checkbox', { name: /Recordar/ })).toBeNull()
   })
 
@@ -154,7 +195,7 @@ describe('ExpenseModal', () => {
     const editing = { id: 'e1', cardId: 'c1', date: '2026-11-02', description: 'Gas', amount: 9000, installments: 1, categoryId: 'k1' }
     setup({ editing })
     type('Descripción', 'Edesur')
-    expect(screen.getByLabelText('Categoría (opcional)').value).toBe('k1')
+    expect(screen.getByLabelText('Categoría').value).toBe('k1')
   })
 
   it('shows why it could not be saved and lets try again', async () => {
@@ -162,6 +203,7 @@ describe('ExpenseModal', () => {
     setup({ onSubmit })
     type('Descripción', 'Súper')
     type('Monto total (ARS)', '100')
+    type('Categoría', 'k1')
     save()
     expect(await screen.findByText('Datos inválidos')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Guardar' }).disabled).toBe(false)

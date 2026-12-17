@@ -110,7 +110,8 @@ describe('standalone server', () => {
     const before = await get('/api/assets')
     expect((await send('/api/backup', 'PUT', { cards: [card], expenses: [expense] })).status).toBe(200)
     expect(await get('/api/cards')).toEqual([card])
-    expect(await get('/api/card-expenses')).toEqual([expense])
+    // The expense came without a category: it is filed under the fallback of the expenses.
+    expect(await get('/api/card-expenses')).toEqual([{ ...expense, categoryId: 'cat-otros-gastos' }])
     expect(await get('/api/assets')).toEqual(before)
 
     expect((await send('/api/backup', 'PUT', portfolio)).status).toBe(200)
@@ -206,13 +207,18 @@ describe('standalone server', () => {
     await send('/api/cards', 'POST', card)
 
     expect((await send('/api/card-expenses', 'POST', { ...expense, categoryId: 'nope' })).status).toBe(400)
+    // Without a category, or under one for income, it is not saved.
+    expect((await send('/api/card-expenses', 'POST', expense)).status).toBe(400)
+    expect((await send('/api/card-expenses', 'POST', { ...expense, categoryId: 'cat-sueldo' })).status).toBe(400)
     expect((await send('/api/card-expenses', 'POST', { ...expense, categoryId })).status).toBe(201)
     expect((await send('/api/card-expenses', 'PATCH', { id: 'e1', changes: { categoryId: 'nope' } })).status).toBe(400)
     expect((await send('/api/card-expenses', 'PATCH', { id: 'e1', changes: { categoryId: other } })).status).toBe(200)
 
     expect((await send('/api/categories', 'DELETE', { ids: [other] })).status).toBe(409)
-    expect((await send('/api/card-expenses', 'PATCH', { id: 'e1', changes: { categoryId: null } })).status).toBe(200)
-    expect(await get('/api/card-expenses')).toEqual([expense])
+    // The category can change, but not be taken away.
+    expect((await send('/api/card-expenses', 'PATCH', { id: 'e1', changes: { categoryId: null } })).status).toBe(400)
+    expect(await get('/api/card-expenses')).toEqual([{ ...expense, categoryId: other }])
+    expect((await send('/api/card-expenses', 'PATCH', { id: 'e1', changes: { categoryId } })).status).toBe(200)
     expect((await send('/api/categories', 'DELETE', { ids: [other] })).status).toBe(200)
   })
 
@@ -238,10 +244,20 @@ describe('standalone server', () => {
       { ...expense, id: 'e2', categoryId: third.id },
     ])
 
-    // null leaves them without a category.
+    // null sends them to the fallback of their kind: nothing is left without a category.
     expect((await remove(second.id, null)).status).toBe(200)
-    expect(await get('/api/card-expenses')).toEqual([expense, { ...expense, id: 'e2', categoryId: third.id }])
+    expect(await get('/api/card-expenses')).toEqual([
+      { ...expense, categoryId: 'cat-otros-gastos' },
+      { ...expense, id: 'e2', categoryId: third.id },
+    ])
     expect((await get('/api/categories')).map((category) => category.id)).not.toContain(second.id)
+
+    // The fallback can go too: another one is made to take what it had.
+    expect((await remove('cat-otros-gastos', null)).status).toBe(200)
+    const left = await get('/api/categories')
+    expect(left.map((category) => category.id)).not.toContain('cat-otros-gastos')
+    expect(left.at(-1)).toMatchObject({ id: 'cat-otros-gastos-2', name: 'Otros', kind: 'expense' })
+    expect((await get('/api/card-expenses'))[0].categoryId).toBe('cat-otros-gastos-2')
   })
 
   it('saves, edits and deletes the accounts', async () => {
@@ -320,7 +336,7 @@ describe('standalone server', () => {
   it('files a movement under an account in pesos, and keeps that account', async () => {
     const bank = { id: 'a1', name: 'Banco', color: '#60a5fa', currency: 'ARS', balance: 500000 }
     const dollars = { id: 'a2', name: 'Dólares', color: '#34d399', currency: 'USD', balance: 100 }
-    const movement = { id: 'm1', date: '2026-01-10', type: 'expense', amount: 300, description: 'Super' }
+    const movement = { id: 'm1', date: '2026-01-10', type: 'expense', amount: 300, description: 'Super', categoryId: 'cat-supermercado' }
     const patch = (changes) => send('/api/movements', 'PATCH', { id: 'm1', changes })
     await send('/api/accounts', 'POST', bank)
     await send('/api/accounts', 'POST', dollars)
@@ -409,16 +425,19 @@ describe('standalone server', () => {
   })
 
   it('saves, edits and deletes the movements of the expense manager', async () => {
-    const movement = { id: 'm1', date: '2026-01-06', type: 'expense', amount: 300, description: 'Verdulería' }
+    const movement = { id: 'm1', date: '2026-01-06', type: 'expense', amount: 300, description: 'Verdulería', categoryId: 'cat-supermercado' }
     const patch = (changes) => send('/api/movements', 'PATCH', { id: 'm1', changes })
 
     expect(await get('/api/movements')).toEqual([])
     expect((await send('/api/movements', 'POST', { ...movement, amount: '300' })).status).toBe(400)
+    // Every movement is filed under a category.
+    expect((await send('/api/movements', 'POST', { ...movement, categoryId: undefined })).status).toBe(400)
     expect((await send('/api/movements', 'POST', movement)).status).toBe(201)
     expect((await send('/api/movements', 'POST', movement)).status).toBe(409)
 
     expect((await patch({ amount: 450, description: 'Super' })).status).toBe(200)
     expect((await patch({ id: 'm2' })).status).toBe(400)
+    expect((await patch({ categoryId: null })).status).toBe(400)
     expect(await get('/api/movements')).toEqual([{ ...movement, amount: 450, description: 'Super' }])
 
     expect((await send('/api/movements', 'DELETE', { ids: ['m1'] })).status).toBe(200)
@@ -440,7 +459,7 @@ describe('standalone server', () => {
     expect((await send('/api/categories', 'DELETE', { ids: [first.id], moveTo: second.id })).status).toBe(200)
     expect(await get('/api/movements')).toEqual([{ ...movement, categoryId: second.id }])
     expect((await send('/api/categories', 'DELETE', { ids: [second.id], moveTo: null })).status).toBe(200)
-    expect(await get('/api/movements')).toEqual([movement])
+    expect(await get('/api/movements')).toEqual([{ ...movement, categoryId: 'cat-otros-gastos' }])
   })
 
   it('archives a category and brings it back, without touching what is filed under it', async () => {
@@ -558,6 +577,24 @@ describe('standalone server', () => {
     expect(fs.existsSync(path.join(root, 'backups', keptIn, 'categories.json'))).toBe(true)
   })
 
+  it('files under the fallback what a restore leaves under a category that is not there', async () => {
+    const card = { id: 'c1', name: 'Visa', limit: 1000, color: '#60a5fa' }
+    const expense = { id: 'e1', cardId: 'c1', date: '2026-01-06', description: 'Super', amount: 300, installments: 1, categoryId: 'cat-supermercado' }
+    const salary = { id: 'm1', date: '2026-01-06', type: 'income', amount: 900, description: 'Sueldo', categoryId: 'cat-sueldo' }
+    await send('/api/cards', 'POST', card)
+    await send('/api/card-expenses', 'POST', expense)
+    await send('/api/movements', 'POST', salary)
+
+    // A backup of the categories that brings neither of the two, nor an "Otros".
+    const travel = { id: 'k9', name: 'Viajes', color: '#60a5fa', icon: 'plane', kind: 'expense' }
+    expect((await send('/api/backup', 'PUT', { categories: [travel], merchants: [] })).status).toBe(200)
+    const categories = await get('/api/categories')
+    expect(categories.map((category) => category.id)).toEqual(['k9', 'cat-otros-gastos', 'cat-otros-ingresos'])
+    expect(categories.slice(1).every((category) => category.name === 'Otros')).toBe(true)
+    expect((await get('/api/card-expenses'))[0].categoryId).toBe('cat-otros-gastos')
+    expect((await get('/api/movements'))[0].categoryId).toBe('cat-otros-ingresos')
+  })
+
   it('restores a backup of the budget, and one of the whole app in one go', async () => {
     const group = { id: 'g1', name: 'Ocio', color: '#60a5fa', percent: 30, categoryIds: [] }
     const card = { id: 'c1', name: 'Visa', limit: 1000, color: '#60a5fa' }
@@ -653,8 +690,9 @@ describe('standalone server', () => {
       const date = new Date(now.getFullYear(), now.getMonth() - back, 1)
       return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
     }
-    const rule = { id: 'r1', cardId: card.id, description: 'Nube', amount: 4.5, currency: 'USD', day: 1, last: monthOf(2) }
+    const rule = { id: 'r1', cardId: card.id, description: 'Nube', amount: 4.5, currency: 'USD', categoryId: 'cat-servicios', day: 1, last: monthOf(2) }
     expect((await send('/api/card-recurring', 'POST', { ...rule, cardId: 'gone' })).status).toBe(400)
+    expect((await send('/api/card-recurring', 'POST', { ...rule, categoryId: undefined })).status).toBe(400)
     expect((await send('/api/card-recurring', 'POST', rule)).status).toBe(201)
 
     const charges = await get('/api/card-expenses')
@@ -684,16 +722,17 @@ describe('standalone server', () => {
       return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
     }
     const income = STARTER_CATEGORIES.find((category) => category.kind === 'income')
-    const rule = { id: 'mr1', type: 'expense', description: 'Alquiler', amount: 400000, accountId: bank.id, day: 1, last: monthOf(2) }
+    const rule = { id: 'mr1', type: 'expense', description: 'Alquiler', amount: 400000, categoryId: 'cat-hogar', accountId: bank.id, day: 1, last: monthOf(2) }
     // Its account has to exist and be in its currency, and its category of its kind.
     expect((await send('/api/movement-recurring', 'POST', { ...rule, accountId: 'gone' })).status).toBe(400)
     expect((await send('/api/movement-recurring', 'POST', { ...rule, currency: 'USD' })).status).toBe(400)
     expect((await send('/api/movement-recurring', 'POST', { ...rule, categoryId: income.id })).status).toBe(400)
+    expect((await send('/api/movement-recurring', 'POST', { ...rule, categoryId: undefined })).status).toBe(400)
     expect((await send('/api/movement-recurring', 'POST', rule)).status).toBe(201)
 
     const loaded = await get('/api/movements')
     expect(loaded.map((movement) => movement.id)).toEqual([`mr1-${monthOf(1)}`, `mr1-${monthOf(0)}`])
-    expect(loaded[1]).toEqual({ id: `mr1-${monthOf(0)}`, date: `${monthOf(0)}-01`, type: 'expense', amount: 400000, description: 'Alquiler', accountId: bank.id, recurringId: 'mr1' })
+    expect(loaded[1]).toEqual({ id: `mr1-${monthOf(0)}`, date: `${monthOf(0)}-01`, type: 'expense', amount: 400000, description: 'Alquiler', categoryId: 'cat-hogar', accountId: bank.id, recurringId: 'mr1' })
     expect(await get('/api/movement-recurring')).toEqual([{ ...rule, last: monthOf(0) }])
     // One deleted does not come back, and a new amount is for what comes.
     await send('/api/movements', 'DELETE', { ids: [loaded[0].id] })
@@ -801,7 +840,7 @@ describe('standalone server', () => {
 
   it('keeps credit cards and their expenses, but does not delete a card that has expenses', async () => {
     const card = { id: 'c1', name: 'Visa', limit: 1000, color: '#60a5fa' }
-    const expense = { id: 'e1', cardId: 'c1', date: '2026-01-06', description: 'Super', amount: 300, installments: 3 }
+    const expense = { id: 'e1', cardId: 'c1', date: '2026-01-06', description: 'Super', amount: 300, installments: 3, categoryId: 'cat-supermercado' }
     expect(await get('/api/cards')).toEqual([])
     expect(await get('/api/card-expenses')).toEqual([])
 

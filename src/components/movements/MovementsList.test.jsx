@@ -101,4 +101,15 @@ describe('MovementsList: the payment of a card statement', () => {
     // A movement of the manager itself has no card to show.
     expect(screen.getByText('Verdulería').closest('li').querySelector('.card-list__chip')).toBeNull()
   })
+
+  it('shows the payment of a whole statement with the icon of a card, not as one missing its category', () => {
+    const visa = { id: 'v', name: 'Visa', color: '#60a5fa' }
+    const payment = { id: 'p', date: '2026-11-12', type: 'expense', amount: 90000, description: 'Pago Visa · resumen de oct 26', accountId: 'bank', card: visa }
+    setup({ movements: [...movements, payment] })
+    const row = screen.getByText('Pago Visa · resumen de oct 26').closest('li')
+    expect(row.querySelector('.category-icon')).toBeTruthy()
+    expect(row.querySelector('.movements__none')).toBeNull()
+    expect(row.querySelector('.movements__missing')).toBeNull()
+    expect(row.textContent).toMatch(/Resumen de tarjeta · Banco · Visa/)
+  })
 })

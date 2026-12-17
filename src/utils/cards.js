@@ -155,6 +155,11 @@ export function closedStatements(card, expenses, today) {
   return closed
 }
 
+// A refund is an expense with a negative amount: what the card gives back. Its installments
+// are negative too, so it takes away from its statement, from what is owed and from every
+// total that adds the expenses up.
+export const isRefund = (expense) => expense.amount < 0
+
 // The installments of an expense: one per statement of its card, from the one the purchase
 // goes on. `month` is the statement's and `due` the day it is paid. They are worked out in
 // cents and the last one takes what the division leaves, so they add up to the amount exactly.
@@ -356,7 +361,8 @@ export function paymentMovements(cards, expenses, today, dollars = null) {
           )
         return [...installments, { ...base, id: `${id}-carried`, amount: inPesos(carried.pesos, carried.usd), carried: true }]
       })
-      .filter((movement) => movement.amount > 0),
+      // A refund stays, in negative: without it the detail would add up to more than was paid.
+      .filter((movement) => movement.amount !== 0),
   )
 }
 

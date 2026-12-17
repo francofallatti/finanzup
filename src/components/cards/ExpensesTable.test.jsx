@@ -93,3 +93,14 @@ describe('ExpensesTable', () => {
     expect(screen.getByRole('button', { name: /Agregar gasto/ }).disabled).toBe(true)
   })
 })
+
+describe('a refund', () => {
+  it('says so where the installments go, and shows in negative', () => {
+    const refund = { id: 'e9', cardId: 'c1', date: '2026-11-08', description: 'Zapatillas devueltas', amount: -20000, installments: 1 }
+    setup({ expenses: [...expenses, refund] })
+    const row = rowOf('Zapatillas devueltas')
+    expect(within(row).getByText('Devolución')).toBeTruthy()
+    expect(within(row).getAllByText(/^-\$\s20\.000$/).length).toBeGreaterThan(0)
+  })
+})
+

@@ -171,10 +171,38 @@ describe('readStatement', () => {
     expect(rows.at(-1)).toEqual({ date: '2026-05-28', text: 'DB.RG 5617 30%', tax: true, pesos: 300 })
   })
 
-  it('dates a tax without a date on the day the statement closed, and leaves a refund out', () => {
+  it('dates a tax without a date on the day the statement closed, and reads the one given back in negative', () => {
     const { rows } = readStatement(masterPages)
-    expect(rows[0]).toEqual({ date: '2026-05-28', text: 'PERCEP.AFIP RG 4815 30%', tax: true, pesos: 700 })
-    expect(rows.some((row) => /DEV/.test(row.text))).toBe(false)
+    const taxes = rows.filter((row) => row.tax)
+    expect(taxes).toContainEqual({ date: '2026-05-28', text: 'PERCEP.AFIP RG 4815 30%', tax: true, pesos: 700 })
+    expect(taxes).toContainEqual({ date: '2026-05-28', text: 'DEV PER RG 4815 30%', tax: true, pesos: -650 })
+  })
+
+  // A purchase given back: a line like any other, with its voucher and its amount in negative.
+  const withRefund = [
+    ...visaPage,
+    at(390, 23, '20-05-26'),
+    at(390, 86, 'TIENDA ONLINE'),
+    at(390, 364, '771200'),
+    at(390, 452, '-1.500,00', 494),
+    // Without a voucher it is not a purchase nor its refund: an adjustment of the bank.
+    at(405, 23, '21-05-26'),
+    at(405, 86, 'AJUSTE A FAVOR'),
+    at(405, 458, '-200,00', 494),
+  ]
+
+  it('reads a refund as a row in negative, and leaves out a line that is not a purchase', () => {
+    const { rows, skipped } = readStatement([withRefund])
+    expect(rows).toContainEqual({ date: '2026-05-20', text: 'TIENDA ONLINE', voucher: '771200', pesos: -1500 })
+    expect(skipped).toEqual([{ date: '2026-05-21', text: 'AJUSTE A FAVOR', pesos: -200 }])
+  })
+
+  it('drafts a refund as an expense in negative, ready to load', () => {
+    const card = { id: 'c1', name: 'Visa', closingDay: 28, dueDay: 8 }
+    const drafts = statementDrafts(readStatement([withRefund]), { card, expenses: [], merchants: [], categories: [], today: '2026-06-01' })
+    const draft = drafts.find((item) => item.row.voucher === '771200')
+    expect(draft.expense).toMatchObject({ id: 'imp-c1-2026-05-20-771200', amount: -1500, installments: 1 })
+    expect(draft.status).toBe('new')
   })
 
   it('reads a Mastercard statement, with its installments only in their section', () => {

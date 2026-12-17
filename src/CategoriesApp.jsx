@@ -19,7 +19,7 @@ import CategoryModal from './components/categories/CategoryModal.jsx'
 import ApplyRulesModal from './components/categories/ApplyRulesModal.jsx'
 import DeleteCategoryModal from './components/categories/DeleteCategoryModal.jsx'
 import MergeCategoryModal from './components/categories/MergeCategoryModal.jsx'
-import { deleteItems, mergeCategory, reorderItems, restoreBackup, saveItem, updateItem } from './services/dataStore.js'
+import { loadCategoryData, deleteItems, mergeCategory, reorderItems, restoreBackup, saveItem, updateItem } from './services/dataStore.js'
 import {
   CATEGORY_KINDS,
   KIND_LABELS,
@@ -168,17 +168,20 @@ export default function CategoriesApp({ initial }) {
     }
   }
 
-  // Removes a category that has expenses: they move to `moveTo`, or are left without one (null).
+  // Removes a category that has expenses: they move to `moveTo`. Without one (null, when
+  // there is no other to choose) the server files them under "Otros", which it makes if it
+  // has to: the screen reads again what it left.
   const removeUsed = async (moveTo) => {
     const { id } = removing
     await deleteItems('/api/categories', [id], { moveTo })
-    const move = (list) =>
-      list.map((expense) => {
-        if (expense.categoryId !== id) return expense
-        const moved = { ...expense, categoryId: moveTo }
-        if (!moveTo) delete moved.categoryId
-        return moved
-      })
+    if (!moveTo) {
+      const fresh = await loadCategoryData()
+      setCardExpenses(fresh.cardExpenses)
+      setMovements(fresh.movements)
+      setCategories(fresh.categories)
+      return setRemoving(null)
+    }
+    const move = (list) => list.map((expense) => (expense.categoryId === id ? { ...expense, categoryId: moveTo } : expense))
     setCardExpenses(move)
     setMovements(move)
     setCategories((prev) => prev.filter((category) => category.id !== id))

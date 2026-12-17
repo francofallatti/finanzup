@@ -57,15 +57,18 @@ function linesOf(items) {
 // A tax also says what it was charged on: 'DB.RG 5617 30% ( 1000,00 )'.
 const FOREIGN = [/\s+[A-Z]{3}\s+\d[\d.]*,\d{2}$/, /\s*\([A-Z]{3},\s*[A-Z]{3},\s*[\d.,]+\)$/, /\s*\(\s*[\d.,]+\s*\)$/]
 // How the line of a tax, a perception or a charge of the bank starts.
-const TAX = /^(PERC|DB[. ]|IMP|IVA\b|SELLOS|INTERES|COMISION|CARGO|SEGURO)/i
+// "DEV PER…" is a perception the bank gives back: a tax in negative.
+const TAX = /^(PERC|DEV[. ]|DB[. ]|IMP|IVA\b|SELLOS|INTERES|COMISION|CARGO|SEGURO)/i
 const cleanReference = (text) => FOREIGN.reduce((clean, pattern) => clean.replace(pattern, ''), text).replace(/\s+/g, ' ').trim()
 
 // What the statement says: `{ network, closing, due, nextClosing, nextDue, rows, skipped }`.
 // `network` is 'visa' or 'mastercard' (null when it doesn't say), `closing` and `due` the
 // dates of this statement and `nextClosing` and `nextDue` the ones it announces for the next. Each row is a purchase: `{ date, text, voucher, pesos | usd, installment?,
 // holder? }`, with `installment` as `{ number, count }` (the amount is of that one
-// installment) and `holder` the last digits of the card that made it. `skipped` are the
-// lines that are not purchases (taxes, refunds): `{ date, text, pesos?, usd? }`.
+// installment) and `holder` the last digits of the card that made it. A refund is a row
+// like any other, with its amount in negative; so is a tax the bank gives back. `skipped`
+// are the lines of the detail that are neither (no voucher, and not a tax): `{ date, text,
+// pesos?, usd? }`.
 // Throws when the file is not a statement it knows.
 export function readStatement(pages) {
   const lines = pages.flatMap(linesOf)
@@ -144,9 +147,9 @@ export function readStatement(pages) {
     }
     if (!text || (money.pesos === undefined && money.usd === undefined)) continue
 
-    // A row adds up, in one currency: a purchase has its voucher and a tax its name. The
-    // rest (payments, refunds) is left out.
-    const addsUp = (money.pesos ?? money.usd) > 0 && (money.pesos === undefined || money.usd === undefined)
+    // A row is in one currency: a purchase has its voucher and a tax its name. In negative
+    // it is a refund. The rest (a payment, an adjustment) is left out.
+    const addsUp = money.pesos === undefined || money.usd === undefined
     if (!addsUp || (!voucher && !isTax)) {
       skipped.push({ date, text, ...money })
       continue

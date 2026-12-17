@@ -9,6 +9,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { BACKUP_KINDS, backupKeys, backupToBudget, budgetToBackup, findBackupError } from '../src/utils/backup.js'
 import { writeJson } from '../server/jsonFile.js'
+import { fileUncategorizedData } from '../server/uncategorized.js'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const DATA_DIR = path.join(ROOT, 'src', 'data')
@@ -137,5 +138,8 @@ export function restoreData(
     }
     if (part.groups !== undefined) write(BUDGET_FILE, backupToBudget(part))
   }
+  // What the backup left without its category (expenses of a category it does not bring, or
+  // from before the category was asked for) goes to "Otros".
+  fileUncategorizedData(dataDir)
   return keptIn
 }

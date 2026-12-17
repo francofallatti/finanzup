@@ -296,7 +296,7 @@ export default function ExpensesApp({ initial }) {
         onDelete={deleteMovement}
       />
 
-      {backupOpen && <BackupModal movements={movements} repeating={rules} onRestore={restore} onClose={closeBackup} />}
+      {backupOpen && <BackupModal movements={movements} repeating={rules} existingCategories={categories} onRestore={restore} onClose={closeBackup} />}
       {modal && (
         <MovementModal
           categories={categories}

@@ -3721,3 +3721,12 @@ h3 .categories__spent {
   align-items: center;
   gap: 6px;
 }
+
+/* A row ticked to import that still has no category: nothing is imported until it has one. */
+.import-table select.is-missing {
+  border-color: #facc15;
+}
+
+.import__blocker {
+  color: #facc15;
+}

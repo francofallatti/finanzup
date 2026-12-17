@@ -85,7 +85,11 @@ export default function CategoryDetail({ category, categories, items, spent, mon
 
           <ul className="orders">
             {items.map((item) => {
-              const type = TYPES[item.source === 'card' ? 'card' : category.kind]
+              // A refund of a card comes in negative.
+              const type =
+                item.source === 'card' && item.amount < 0
+                  ? { label: 'Devolución', tone: 'deposit' }
+                  : TYPES[item.source === 'card' ? 'card' : category.kind]
               const details = [
                 formatIsoDate(item.date),
                 item.card?.name,

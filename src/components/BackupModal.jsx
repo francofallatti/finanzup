@@ -10,10 +10,13 @@ import { backupKind, findBackupError, parseBackupCsv, summarizeRestore } from '.
 // transactions on the portfolio (`assets`, `transactions`, with its target allocation, `targets`), the credit cards and their
 // expenses on the cards screen (`cards`, `expenses`) and the categories on theirs
 // (`categories`, with the names of the shops, `merchants`, which also passes the `expenses` that use them, only to warn about the
-// ones a restore leaves without a category) and the accounts and their transfers on theirs
+// ones a restore sends to "Otros", the fallback category) and the accounts and their transfers on theirs
 // (`accounts`, `transfers`), the movements on the expense manager (`movements`) and the
 // budget, as its backup holds it (`budget`, `groups`). Each
 // screen has its own backup, and the settings screen opens the one of any of them.
+// `existingCategories` are the categories the app has, for the backups of what is filed
+// under them (the cards and the expense manager): what a restore brings under a category
+// that is not there goes to "Otros" too, and the form says so first.
 export default function BackupModal({
   assets,
   transactions,
@@ -30,6 +33,7 @@ export default function BackupModal({
   repeating,
   budget,
   groups,
+  existingCategories,
   onRestore,
   onClose,
 }) {
@@ -90,6 +94,8 @@ export default function BackupModal({
     setRestoring(true)
     try {
       await onRestore(chosen.backup)
+      // The server filed things under "Otros": the page starts again with what it left.
+      if (uncategorized > 0) return window.location.reload()
       setNotice(`Listo: se restauró ${chosen.name}. Lo que había antes quedó en «Copias anteriores», en la configuración.`)
       setChosen(null)
       setError('')
@@ -103,14 +109,20 @@ export default function BackupModal({
   const changes = chosen ? backupChanges(kind, chosen.summary) : []
   const lostList = lists.find((list) => list.key === lost)
   const lostCount = chosen?.summary[lost].removed ?? 0
-  // Expenses filed under a category the backup doesn't bring.
-  const uncategorized =
-    chosen && kind === 'categories'
-      ? expenses.filter(
-          ({ categoryId }) =>
-            categoryId !== undefined && !chosen.backup.categories.some((category) => category.id === categoryId),
-        ).length
-      : 0
+  // What the restore leaves filed under a category that is not there, and so goes to
+  // "Otros": with a backup of the categories, the expenses there are under one it doesn't
+  // bring; with one of the cards or of the expense manager, what it brings under a category
+  // the app doesn't have.
+  const outside = (items, known) => items.filter(({ categoryId }) => !known.some((category) => category.id === categoryId)).length
+  const uncategorized = !chosen
+    ? 0
+    : kind === 'categories'
+      ? outside(expenses, chosen.backup.categories)
+      : existingCategories && kind === 'cards'
+        ? outside(chosen.backup.expenses, existingCategories)
+        : existingCategories && kind === 'movements'
+          ? outside(chosen.backup.movements, existingCategories)
+          : 0
   const counts = (source) => backupCounts(kind, source)
 
   return (
@@ -176,8 +188,11 @@ export default function BackupModal({
                     )}
                     {uncategorized > 0 && (
                       <p className="modal__error">
-                        {plural(uncategorized, ['gasto queda', 'gastos quedan'])} sin categoría: la que{' '}
-                        {uncategorized === 1 ? 'tiene' : 'tienen'} no está en el backup.
+                        {plural(uncategorized, kind === 'movements' ? ['movimiento pasa', 'movimientos pasan'] : ['gasto pasa', 'gastos pasan'])}{' '}
+                        a la categoría «Otros»: la que {uncategorized === 1 ? 'tiene' : 'tienen'} no está{' '}
+                        {kind === 'categories'
+                          ? 'en el backup.'
+                          : 'en la app. Si tenés el backup de las categorías, restauralo primero.'}
                       </p>
                     )}
                     <ConfirmButton

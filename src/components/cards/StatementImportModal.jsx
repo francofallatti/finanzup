@@ -92,6 +92,15 @@ export default function StatementImportModal({
 
   const picked = rows.filter((row) => row.picked)
   const unnamed = picked.some((row) => !row.description.trim())
+  // Every expense goes in a category: the ticked rows that still have none hold the import.
+  const unfiled = picked.filter((row) => !row.categoryId).length
+  const blocker = unnamed
+    ? 'Algún consumo elegido no tiene descripción'
+    : unfiled > 0
+      ? unfiled === 1
+        ? 'A un consumo elegido le falta la categoría'
+        : `A ${unfiled} consumos elegidos les falta la categoría`
+      : ''
   // What the ticked rows add up to on this statement, to compare with its total.
   const sum = (currency) => picked.reduce((total, row) => total + cents(row.row[currency] ?? 0), 0) / 100
 
@@ -116,7 +125,7 @@ export default function StatementImportModal({
         card,
         expenses: picked.map(({ expense, description, categoryId }) => {
           const { categoryId: _proposed, ...rest } = expense
-          return { ...rest, description: description.trim(), ...(categoryId && { categoryId }) }
+          return { ...rest, description: description.trim(), categoryId }
         }),
         statements: dates,
         learned: remember ? learned : [],
@@ -153,7 +162,7 @@ export default function StatementImportModal({
         <div className="import">
           <p className="modal__hint">
             Lee el PDF del resumen (Visa o Mastercard del Banco Galicia) y carga sus consumos. El archivo no sale de tu
-            compu. Los impuestos y las percepciones vienen sin tildar: elegí cuáles cargar.
+            compu. Los impuestos y las percepciones vienen sin tildar: elegí cuáles cargar. Una devolución viene en negativo y resta. Cada consumo elegido necesita su categoría.
           </p>
 
           <div className="import__source">
@@ -232,6 +241,7 @@ export default function StatementImportModal({
                             <span className="import-table__note">
                               {line.text}
                               {line.tax && <em> · Impuesto</em>}
+                              {(line.usd ?? line.pesos) < 0 && <em> · Devolución</em>}
                               {STATUS_NOTES[row.status] && (
                                 <em>
                                   {' '}
@@ -245,11 +255,12 @@ export default function StatementImportModal({
                           <td>
                             <select
                               aria-label={`Categoría de ${line.text}`}
+                              className={row.picked && !row.categoryId ? 'is-missing' : undefined}
                               value={row.categoryId}
                               disabled={row.blocked}
                               onChange={(event) => change(expense.id, { categoryId: event.target.value })}
                             >
-                              <option value="">Sin categoría</option>
+                              <option value="">Elegí una categoría</option>
                               {offered.map((category) => (
                                 <option key={category.id} value={category.id}>
                                   {category.parentId ? `↳ ${category.name}` : category.name}
@@ -300,6 +311,7 @@ export default function StatementImportModal({
             </>
           )}
 
+          {file && picked.length > 0 && blocker && <p className="modal__hint import__blocker">{blocker}: completala para importar.</p>}
           {error && <p className="modal__error">{error}</p>}
 
           <div className="modal__actions">
@@ -309,8 +321,8 @@ export default function StatementImportModal({
             <button
               type="button"
               className="add-button"
-              disabled={picked.length === 0 || unnamed || saving}
-              title={unnamed ? 'Algún consumo elegido no tiene descripción' : undefined}
+              disabled={picked.length === 0 || Boolean(blocker) || saving}
+              title={blocker || undefined}
               onClick={submit}
             >
               {saving ? 'Importando…' : `Importar ${picked.length} ${picked.length === 1 ? 'consumo' : 'consumos'}`}

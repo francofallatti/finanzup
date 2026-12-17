@@ -203,6 +203,10 @@ describe('isValidCardExpense', () => {
     expect(validExpense({ ...expense, statementText: '' })).toBe(false)
   })
 
+  it('accepts a refund: an amount in negative', () => {
+    expect(validExpense({ ...expense, amount: -1200.5, installments: 1 })).toBe(true)
+  })
+
   it('accepts a category id, and rejects one that is not text', () => {
     expect(validExpense({ ...expense, categoryId: 'cat-supermercado' })).toBe(true)
     expect(validExpense({ ...expense, categoryId: '' })).toBe(false)
@@ -218,6 +222,7 @@ describe('isValidCardExpense', () => {
   it('rejects amounts and installments that are not whole positive numbers of the right kind', () => {
     expect(validExpense({ ...expense, amount: '1200' })).toBe(false)
     expect(validExpense({ ...expense, amount: 0 })).toBe(false)
+    expect(validExpense({ ...expense, amount: Infinity })).toBe(false)
     expect(validExpense({ ...expense, installments: 0 })).toBe(false)
     expect(validExpense({ ...expense, installments: 2.5 })).toBe(false)
     expect(validExpense({ ...expense, installments: 121 })).toBe(false)

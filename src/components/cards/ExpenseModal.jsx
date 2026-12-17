@@ -20,6 +20,8 @@ const MAX_INSTALLMENTS = 120
 // `categories` are the ones for expenses it can be filed under (optional). `repeating` says
 // that `editing` is a charge of an expense that still repeats; `onSubmit` also gets
 // `{ repeats }`, whether it is to repeat every month from now on.
+// "Devolución" loads a refund: the same expense with its amount in negative, in one
+// payment and never repeating. The form always asks for the amount in positive.
 export default function ExpenseModal({
   cards,
   categories,
@@ -34,9 +36,10 @@ export default function ExpenseModal({
     cardId: editing?.cardId ?? initialCardId,
     date: editing?.date ?? today,
     description: editing?.description ?? '',
-    amount: editing ? String(editing.amount) : '',
+    amount: editing ? String(Math.abs(editing.amount)) : '',
+    refund: editing ? editing.amount < 0 : false,
     currency: editing?.currency ?? 'ARS',
-    // A category that no longer exists counts as none: saving clears it from the expense.
+    // A category that no longer exists counts as none: another has to be chosen to save.
     categoryId: categories.some((category) => category.id === editing?.categoryId) ? editing.categoryId : '',
     installments: String(editing?.installments ?? 1),
     repeats: repeating,
@@ -74,8 +77,9 @@ export default function ExpenseModal({
   const learns = byHand && canLearnKeyword(form.description, category, offered)
 
   const amount = Number(form.amount)
-  // One that repeats is charged whole every month.
-  const installments = form.repeats ? 1 : Number(form.installments)
+  // One that repeats is charged whole every month, and a refund comes back whole.
+  const repeats = form.repeats && !form.refund
+  const installments = repeats || form.refund ? 1 : Number(form.installments)
   const validPlan =
     amount > 0 && Number.isInteger(installments) && installments >= 1 && installments <= MAX_INSTALLMENTS && form.date
   const card = cards.find((item) => item.id === form.cardId)
@@ -92,6 +96,7 @@ export default function ExpenseModal({
     if (!description) return setError('Contá en qué fue el gasto.')
     if (!(amount > 0)) return setError('El monto debe ser mayor a 0.')
     if (!plan) return setError(`Las cuotas van de 1 a ${MAX_INSTALLMENTS}.`)
+    if (!form.categoryId) return setError('Elegí una categoría.')
     const learn = learns && keyword !== null ? { categoryId: category.id, keyword: toKeyword(keyword) } : null
     const learnError = learn && findLearnError(learn.keyword, category, categories)
     if (learnError) return setError(learnError)
@@ -105,12 +110,12 @@ export default function ExpenseModal({
         date: form.date,
         description,
         // Cents at most.
-        amount: Math.round(amount * 100) / 100,
+        amount: (form.refund ? -1 : 1) * (Math.round(amount * 100) / 100),
         installments,
         ...(form.currency === 'USD' && { currency: 'USD' }),
-        ...(form.categoryId && { categoryId: form.categoryId }),
+        categoryId: form.categoryId,
       }
-      await onSubmit(expense, { repeats: form.repeats, ...(learn && { learn }) })
+      await onSubmit(expense, { repeats, ...(learn && { learn }) })
     } catch (saveError) {
       setError(saveError.message)
       setSaving(false)
@@ -127,13 +132,31 @@ export default function ExpenseModal({
     >
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="expense-modal-title">
         <div className="modal__header">
-          <h3 id="expense-modal-title">{editing ? 'Editar gasto' : 'Agregar gasto'}</h3>
+          <h3 id="expense-modal-title">
+            {editing ? 'Editar' : 'Agregar'} {form.refund ? 'devolución' : 'gasto'}
+          </h3>
           <button type="button" className="icon-button" onClick={onClose} aria-label="Cerrar">
             <X size={20} />
           </button>
         </div>
 
         <form className="modal__form" onSubmit={submit}>
+          <div className="segmented segmented--full" role="group" aria-label="Tipo de gasto">
+            {[
+              { refund: false, label: 'Compra' },
+              { refund: true, label: 'Devolución' },
+            ].map((type) => (
+              <button
+                key={type.label}
+                type="button"
+                aria-pressed={form.refund === type.refund}
+                onClick={() => setForm((prev) => ({ ...prev, refund: type.refund }))}
+              >
+                {type.label}
+              </button>
+            ))}
+          </div>
+
           <div className="modal__row">
             <label>
               Tarjeta
@@ -158,15 +181,15 @@ export default function ExpenseModal({
               type="text"
               value={form.description}
               onChange={changeDescription}
-              placeholder="Supermercado, nafta, pasajes…"
+              placeholder={form.refund ? 'Qué te devolvieron' : 'Supermercado, nafta, pasajes…'}
               autoFocus
             />
           </label>
 
           <label>
-            Categoría (opcional)
+            Categoría
             <select value={form.categoryId} onChange={changeCategory}>
-              <option value="">Sin categoría</option>
+              <option value="">Elegí una categoría</option>
               {categoryTree(offered).map((category) => (
                 <option key={category.id} value={category.id}>
                   {category.parentId ? `↳ ${category.name}` : category.name}
@@ -174,6 +197,12 @@ export default function ExpenseModal({
               ))}
             </select>
           </label>
+          {/* Nothing to choose from: it is made in its own screen first. */}
+          {offered.length === 0 && (
+            <p className="modal__hint">
+              Todavía no hay categorías de gastos: <a href="/categories">creá una</a> para poder guardar.
+            </p>
+          )}
           {suggested && <p className="modal__hint">Sugerida por «{suggested.keyword}», una palabra clave de la categoría.</p>}
           {learns && <LearnKeyword category={category} description={form.description} keyword={keyword} onChange={setKeyword} />}
 
@@ -186,11 +215,13 @@ export default function ExpenseModal({
               </select>
             </label>
             <label>
-              Monto total ({form.currency})
+              {form.refund ? 'Monto devuelto' : 'Monto total'} ({form.currency})
               <input type="number" step="any" min="0" value={form.amount} onChange={update('amount')} />
             </label>
           </div>
 
+          {!form.refund && (
+            <>
           <div className="modal__row">
             <label>
               Cuotas
@@ -223,6 +254,14 @@ export default function ExpenseModal({
           {repeating && !form.repeats && (
             <p className="modal__hint">Deja de cargarse desde ahora. Los que ya están quedan.</p>
           )}
+            </>
+          )}
+          {form.refund && (
+            <p className="modal__hint">
+              Resta de lo que se debe, del límite en uso y de lo gastado en su categoría: elegí la de la compra que te
+              devolvieron.
+            </p>
+          )}
 
           {plan && plan.length > 1 && (
             <p className="modal__hint">
@@ -232,7 +271,9 @@ export default function ExpenseModal({
             </p>
           )}
           {plan && plan.length === 1 && (card?.closingDay || card?.statements?.length > 0) && (
-            <p className="modal__hint">Entra en el resumen que vence {dueLabel(plan[0])}.</p>
+            <p className="modal__hint">
+              {form.refund ? 'Se descuenta del' : 'Entra en el'} resumen que vence {dueLabel(plan[0])}.
+            </p>
           )}
           {form.currency === 'USD' && (
             <p className="modal__hint">Se guarda en dólares y cuenta contra el límite al dólar de cada día (el tarjeta, o el oficial si la tarjeta
