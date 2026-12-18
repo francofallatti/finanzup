@@ -126,6 +126,21 @@ describe('ExpensesTable, the open statement', () => {
     expect(screen.getByText('No hay gastos en este resumen.')).toBeTruthy()
   })
 
+  it('shows another statement when asked, and goes back to the open one', () => {
+    const onBackToOpen = vi.fn()
+    setup({ month: '2026-10', onBackToOpen })
+    expect(screen.getByText(/Estás viendo el resumen de oct 26/)).toBeTruthy()
+    expect(descriptions()).toEqual(['Heladera'])
+    expect(rowOf('Heladera').textContent).toMatch(/1\/6/)
+    fireEvent.click(screen.getByRole('button', { name: 'Ir al último resumen' }))
+    expect(onBackToOpen).toHaveBeenCalled()
+  })
+
+  it('says nothing about it on the open one', () => {
+    setup({ month: '2026-11' })
+    expect(screen.queryByText(/Estás viendo/)).toBeNull()
+  })
+
   it('edits the whole purchase from its row', () => {
     const { onEdit } = setup()
     fireEvent.click(screen.getByRole('button', { name: 'Editar Heladera' }))

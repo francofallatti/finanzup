@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Pencil, Plus, Repeat, Trash2 } from 'lucide-react'
+import { Eye, Pencil, Plus, Repeat, Trash2 } from 'lucide-react'
 import ConfirmButton from '../ConfirmButton.jsx'
 import CategoryIcon from '../categories/CategoryIcon.jsx'
 import { dollarKind, isRefund, openMonth, statementRows } from '../../utils/cards.js'
@@ -12,6 +12,8 @@ const monthLabel = (month) => formatMonth(new Date(`${month}-15T12:00`))
 // with an installment on it and the amount of that installment (statementRows), with the
 // total of the statement at the foot. The other statements are in "Resúmenes".
 // The tabs narrow it to one card, and the chart with it.
+// `month` shows another statement instead (the eye of one in "Resúmenes"), with a line above the
+// table that says so and goes back to the open one (`onBackToOpen`).
 // `expenses` come already narrowed; `cardFilter` is 'all' or the id of that card.
 // Each expense shows its category when it has one (`categories`: all of them).
 // A refund (a negative amount) says so where the installments go, and shows in negative.
@@ -27,6 +29,8 @@ export default function ExpensesTable({
   dollars,
   cardFilter,
   onFilterChange,
+  month: viewed = null,
+  onBackToOpen,
   onOpenBackup,
   onOpenImport,
   onAdd,
@@ -37,7 +41,8 @@ export default function ExpensesTable({
 }) {
   const [error, setError] = useState('')
   const shownCards = cardFilter === 'all' ? cards : cards.filter((card) => card.id === cardFilter)
-  const month = openMonth(shownCards, today)
+  const open = openMonth(shownCards, today)
+  const month = viewed ?? open
   const byStatement = statementRows(expenses, cards, month)
   const categoryOf = (expense) => categories.find((category) => category.id === expense.categoryId)
 
@@ -142,7 +147,7 @@ export default function ExpensesTable({
   }
 
   return (
-    <section className="assets">
+    <section className="assets" id="card-expenses">
       <div className="assets__toolbar">
         <h3>Gastos</h3>
 
@@ -191,6 +196,15 @@ export default function ExpensesTable({
       </div>
 
       {error && <p className="modal__error">{error}</p>}
+
+      {month !== open && (
+        <p className="expenses-viewing">
+          <Eye size={14} /> Estás viendo el resumen de {monthLabel(month)}
+          <button type="button" className="link-button" onClick={onBackToOpen}>
+            Ir al último resumen
+          </button>
+        </p>
+      )}
 
       <div className="table-wrapper">
         <table className="expenses-table" aria-label={`Resumen de ${monthLabel(month)}`}>

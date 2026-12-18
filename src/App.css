@@ -2187,6 +2187,13 @@ tbody tr:hover {
   flex-shrink: 0;
 }
 
+/* The eye that shows the statement in the table, and the button of its payment. */
+.statement-history__actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
 /* A statement without its payment loaded: the dot of something still to be done. */
 .statement-history__missing {
   position: relative;
@@ -3506,6 +3513,19 @@ h3 .categories__spent {
 
 .expenses-table__actions {
   width: 110px;
+}
+
+/* Above the table, while it shows a statement other than the open one. */
+.expenses-viewing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  color: var(--muted);
+}
+
+.expenses-viewing .link-button {
+  margin-left: 4px;
 }
 
 /* The total of the statement, at the foot. */

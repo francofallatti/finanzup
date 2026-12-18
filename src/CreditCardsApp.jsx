@@ -63,10 +63,21 @@ export default function CreditCardsApp({ initial }) {
   // 'all', or the id of the card the chart and the table are narrowed to.
   // Remembered between visits; a card that is gone counts as all of them.
   const [cardFilter, setFilter] = useState(() => readPreference(FILTER_KEY, 'all'))
+  // The statement the table shows when it is not the open one ('YYYY-MM'), picked with the eye
+  // of a statement in "Resúmenes". Another card goes back to the open one.
+  const [viewedMonth, setViewedMonth] = useState(null)
   const setCardFilter = useCallback((next) => {
     setFilter(next)
     savePreference(FILTER_KEY, next)
+    setViewedMonth(null)
   }, [])
+  // Shows a statement of a card in the table: that card, that month, and the table in sight.
+  const viewStatement = (card, month) => {
+    setCardFilter(card.id)
+    setViewedMonth(month)
+    setHistoryOpen(false)
+    requestAnimationFrame(() => document.getElementById('card-expenses')?.scrollIntoView({ behavior: 'smooth' }))
+  }
   // null when closed; `card` or `expense` is the one being edited (`only: 'dates'` opens
   // the card's form with just its dates).
   const [cardModal, setCardModal] = useState(null)
@@ -396,6 +407,8 @@ export default function CreditCardsApp({ initial }) {
         dollars={dollars}
         cardFilter={selectedCard?.id ?? 'all'}
         onFilterChange={setCardFilter}
+        month={viewedMonth}
+        onBackToOpen={() => setViewedMonth(null)}
         onOpenBackup={() => setBackupOpen(true)}
         onOpenImport={() => setImportOpen(true)}
         onAdd={() => setExpenseModal({ expense: null })}
@@ -439,6 +452,7 @@ export default function CreditCardsApp({ initial }) {
           today={today}
           dollars={dollars}
           onPay={(card, month) => setPaymentModal({ cardId: card.id, month })}
+          onView={viewStatement}
           onClose={closeHistory}
         />
       )}

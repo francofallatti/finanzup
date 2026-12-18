@@ -58,7 +58,7 @@ Lo que es de toda la app está en `ROADMAP.md`.
 
 ### 3. Uso diario
 
-- [x] **La tabla de gastos por resumen**: muestra solo el resumen abierto, con la cuota que cada gasto tiene en él y el total al pie para compararlo con el PDF. Los anteriores se ven en "Resúmenes", que con todas las tarjetas tiene una pestaña por tarjeta.
+- [x] **La tabla de gastos por resumen**: muestra solo el resumen abierto, con la cuota que cada gasto tiene en él y el total al pie para compararlo con el PDF. Los anteriores se ven en "Resúmenes", que con todas las tarjetas tiene una pestaña por tarjeta, y su ojo los muestra en la tabla.
 - [x] **El pago de un resumen siempre va al gestor de gastos**: sin "No lo paso"; se elige un solo gasto o el detalle.
 - [x] **Un resumen pagado sale de "Resúmenes para pagar"**: la franja queda solo para lo que falta pagar (y el saldo financiado); el pago se ve y se edita en "Resúmenes".
 - [x] **La cuenta del pago de un resumen es obligatoria**: ya no está "Ninguna: no lo descuento de una cuenta". Un pago nuevo arranca en la cuenta principal en pesos (la primera que no es reservada) y, sin ninguna cuenta en pesos, manda a crearla.

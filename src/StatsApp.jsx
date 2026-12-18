@@ -60,12 +60,22 @@ export default function StatsApp({ initial }) {
     [month, cardExpenses, cards, movements, today, dollars],
   )
   const missingRate = withDollars && dollarKinds.some((kind) => !dollars[kind])
-  // How many expenses each category has, by its id.
+  // The card installments that fall due in the month on screen, as they count in its amounts.
+  const installments = useMemo(
+    () => monthInstallments(cardExpenses, cards, month, today, dollars),
+    [cardExpenses, cards, month, today, dollars],
+  )
+  // How many expenses or incomes each category has in the month on screen, by its id: each
+  // card installment due in it, and each movement of the manager dated in it. The same ones
+  // its amount adds up and its side panel lists.
   const usage = useMemo(() => {
     const counts = new Map()
-    for (const { categoryId } of [...cardExpenses, ...movements]) counts.set(categoryId, (counts.get(categoryId) ?? 0) + 1)
+    const inMonth = movements.filter((movement) => movement.date.slice(0, 7) === month)
+    for (const { categoryId } of [...installments.map(({ expense }) => expense), ...inMonth]) {
+      counts.set(categoryId, (counts.get(categoryId) ?? 0) + 1)
+    }
     return counts
-  }, [cardExpenses, movements])
+  }, [installments, movements, month])
   // The ids of the categories whose subcategories are shown: they start folded.
   const [expanded, setExpanded] = useState(() => new Set())
   // The kinds whose archived categories are in sight: they start folded.
@@ -81,8 +91,8 @@ export default function StatsApp({ initial }) {
   const detailKind = useMemo(() => (detail ? categoriesOfKind(categories, detail.kind) : []), [categories, detail])
   const detailItems = useMemo(
     () =>
-      detail ? categoryItems(detail, detailKind, monthInstallments(cardExpenses, cards, month, today, dollars), movements, month) : [],
-    [detail, detailKind, cardExpenses, cards, month, today, dollars, movements],
+      detail ? categoryItems(detail, detailKind, installments, movements, month) : [],
+    [detail, detailKind, installments, movements, month],
   )
   const menu = useAppMenu()
   // The name of a row: it opens what makes up the month of that category.
@@ -185,7 +195,7 @@ export default function StatsApp({ initial }) {
                           <span
                             className="categories__count"
                             title={
-                              inSubcategories > 0 ? `${own} en la categoría y ${inSubcategories} en sus subcategorías` : 'En total, de todos los meses'
+                              inSubcategories > 0 ? `${own} en la categoría y ${inSubcategories} en sus subcategorías` : `En ${monthLabel(month)}`
                             }
                           >
                             {countLabel(count)}

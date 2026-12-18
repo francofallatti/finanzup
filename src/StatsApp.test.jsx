@@ -81,10 +81,18 @@ describe('StatsApp: the month of each category', () => {
 })
 
 describe('StatsApp: only reads', () => {
-  it('counts what each category has and offers nothing to change them', () => {
+  it('counts what each category has in the month on screen and offers nothing to change them', () => {
     setup()
-    expect(rowOf('Comida').textContent).toMatch(/3 gastos/)
-    expect(rowOf('Sueldo').textContent).toMatch(/2 ingresos/)
+    // December: the asado on the card and the bread of its subcategory.
+    expect(rowOf('Comida').textContent).toMatch(/2 gastos/)
+    expect(rowOf('Comida').querySelector('.categories__count').title).toBe('1 en la categoría y 1 en sus subcategorías')
+    expect(rowOf('Sueldo').textContent).toMatch(/1 ingreso/)
+    fireEvent.click(screen.getByRole('button', { name: 'Mes anterior' }))
+    expect(rowOf('Comida').textContent).toMatch(/1 gasto/)
+    expect(rowOf('Transporte').textContent).toMatch(/1 gasto/)
+    fireEvent.click(screen.getByRole('button', { name: 'Mes anterior' }))
+    // October had nothing: no count at all.
+    expect(rowOf('Comida').querySelector('.categories__count')).toBeNull()
     expect(screen.queryByRole('button', { name: /Editar|Quitar|Agregar|Ordenar|Backup/ })).toBeNull()
   })
 
@@ -94,7 +102,7 @@ describe('StatsApp: only reads', () => {
     // The list still adds it up.
     expect(screen.getByRole('heading', { name: /^Gastos/ }).textContent).toMatch(/56\.000/)
     fireEvent.click(screen.getByRole('button', { name: /1 archivada/ }))
-    expect(rowOf('Transporte').textContent).toMatch(/20\.000.*2 gastos/)
+    expect(rowOf('Transporte').textContent).toMatch(/20\.000.*1 gasto/)
   })
 })
 

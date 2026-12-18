@@ -10,9 +10,12 @@ afterEach(cleanup)
 const older = { id: 'e0', cardId: 'c1', date: '2026-10-20', description: 'Zapatillas', amount: 80000, installments: 1 }
 const setup = ({ cards = [visa, master], list = [older, ...expenses] } = {}) => {
   const onPay = vi.fn()
+  const onView = vi.fn()
   const onClose = vi.fn()
-  render(<StatementsModal cards={cards} expenses={list} today={TODAY} dollars={dollars} onPay={onPay} onClose={onClose} />)
-  return { onPay, onClose }
+  render(
+    <StatementsModal cards={cards} expenses={list} today={TODAY} dollars={dollars} onPay={onPay} onView={onView} onClose={onClose} />,
+  )
+  return { onPay, onView, onClose }
 }
 const sectionOf = (name) => screen.getByRole('region', { name })
 
@@ -66,6 +69,14 @@ describe('StatementsModal', () => {
     expect(onPay).toHaveBeenLastCalledWith(paid, '2026-12')
     fireEvent.click(within(november).getByRole('button', { name: 'Cargar pago' }))
     expect(onPay).toHaveBeenLastCalledWith(paid, '2026-11')
+  })
+
+  it('shows a statement in the table from its eye', () => {
+    const { onView } = setup()
+    const eye = screen.getByRole('button', { name: 'Ver el resumen de nov 26' })
+    expect(eye.title).toBe('Ver resumen')
+    fireEvent.click(eye)
+    expect(onView).toHaveBeenCalledWith(visa, '2026-11')
   })
 
   it('closes with Escape and with the X', () => {
