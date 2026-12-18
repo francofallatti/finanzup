@@ -61,7 +61,7 @@ const CATEGORY_FIELDS = ['id', 'name', 'color', 'icon', 'kind', 'parentId', 'key
 const MERCHANT_FIELDS = ['id', 'name', 'patterns']
 const ACCOUNT_FIELDS = ['id', 'name', 'color', 'currency', 'balance', 'reserved', 'icon', 'portfolio', 'dollar', 'goal']
 const TRANSFER_FIELDS = ['id', 'date', 'fromId', 'toId', 'amount', 'received', 'usd']
-const MOVEMENT_FIELDS = ['id', 'date', 'type', 'amount', 'description', 'categoryId', 'accountId', 'currency', 'recurringId']
+const MOVEMENT_FIELDS = ['id', 'date', 'time', 'type', 'amount', 'description', 'categoryId', 'accountId', 'currency', 'recurringId']
 // The movements that repeat go with the movements (`repeating` in their backup).
 const MOVEMENT_RULE_FIELDS = ['id', 'type', 'description', 'amount', 'currency', 'categoryId', 'accountId', 'day', 'last']
 // The budget is one object (`{ income, groups }`), and a backup holds lists: its income goes
@@ -123,8 +123,8 @@ const KINDS = {
       repeating: { key: 'repeating', id: 'id', fields: MOVEMENT_RULE_FIELDS },
     },
     columns: ['record', ...new Set([...MOVEMENT_FIELDS, ...MOVEMENT_RULE_FIELDS])],
-    // A file from before the movements that repeat.
-    optional: ['recurringId', 'day', 'last'],
+    // A file from before the movements that repeat, or before the time.
+    optional: ['recurringId', 'day', 'last', 'time'],
     file: 'expenses-backup',
   },
   budget: {

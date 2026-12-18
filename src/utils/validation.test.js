@@ -242,6 +242,13 @@ describe('isValidCardExpense', () => {
 })
 
 describe('isValidMovement', () => {
+  it('takes the time it was loaded at, as HH:mm', () => {
+    const base = { id: 'm1', date: '2026-11-03', type: 'expense', amount: 10, description: 'Agua' }
+    expect(isValidMovement({ ...base, time: '09:30' }, '2026-12-17')).toBe(true)
+    expect(isValidMovement({ ...base, time: '9:30' }, '2026-12-17')).toBe(false)
+    expect(isValidMovement({ ...base, time: '24:00' }, '2026-12-17')).toBe(false)
+  })
+
   it('accepts the account it went through, as text', () => {
     const movement = { id: 'm1', date: '2026-01-10', type: 'expense', amount: 300, description: 'Super' }
     expect(isValidMovement({ ...movement, accountId: 'a1' }, '2026-12-01')).toBe(true)

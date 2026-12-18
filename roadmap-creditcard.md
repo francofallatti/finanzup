@@ -58,6 +58,9 @@ Lo que es de toda la app está en `ROADMAP.md`.
 
 ### 3. Uso diario
 
+- [x] **El pago de un resumen siempre va al gestor de gastos**: sin "No lo paso"; se elige un solo gasto o el detalle.
+- [x] **Un resumen pagado sale de "Resúmenes para pagar"**: la franja queda solo para lo que falta pagar (y el saldo financiado); el pago se ve y se edita en "Resúmenes".
+- [x] **La cuenta del pago de un resumen es obligatoria**: ya no está "Ninguna: no lo descuento de una cuenta". Un pago nuevo arranca en la cuenta principal en pesos (la primera que no es reservada) y, sin ninguna cuenta en pesos, manda a crearla.
 - [x] **Devoluciones y reintegros**: un gasto con monto negativo, que se carga desde el formulario ("Compra | Devolución") y resta del resumen, del límite, de lo gastado en el mes y de su categoría. Al importar un resumen, una devolución (y la de una percepción, "DEV PER…") se lee como un renglón más, en negativo.
 - [x] **Gastos que se repiten** (suscripciones, débitos automáticos): se marcan con "Se repite todos los meses" y la app carga uno cada mes, en su día, también los de los meses en que estuvo cerrada. Cada mes es un gasto aparte: cambiar el precio en el último vale para lo que viene y no toca los anteriores. Al borrar uno pregunta si es solo ese o si no se repite más.
 - [x] **Los gastos que se repiten en "Vence el mes que viene".** Lo que las suscripciones van a cargar de acá a fin del mes que viene ya cuenta en "Vence este mes" y "Vence el mes que viene", cada cargo en el resumen que le toca. No ocupa límite ni aparece en la tabla hasta que llega su día.

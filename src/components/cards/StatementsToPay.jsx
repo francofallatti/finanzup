@@ -1,33 +1,30 @@
-import { DOLLAR_NAMES, dollarKind, isPartialPayment } from '../../utils/cards.js'
+import { DOLLAR_NAMES, dollarKind } from '../../utils/cards.js'
 import { formatARS, formatIsoDate, formatMonth, formatPesosAndDollars } from '../../utils/format.js'
 
 const shortDay = (date) => formatIsoDate(date).slice(0, 5)
 
 const monthLabel = (month) => formatMonth(new Date(`${month}-15T12:00`))
 
-// What a closed statement with dollars adds up to all in pesos, and at which dollar: the one
-// of its payment, or today's of its card while it has none.
+// What a closed statement with dollars adds up to all in pesos, at today's dollar of its card.
 const pesosNote = (card) => {
-  const { pesos, usd, rate, payment } = card.closed
-  const dollar = payment?.rate
-    ? `al ${payment.dollar === 'other' ? 'dólar' : `dólar ${DOLLAR_NAMES[payment.dollar]}`} de ${formatARS(rate)}`
-    : `al dólar ${DOLLAR_NAMES[dollarKind(card)]} de hoy (${formatARS(rate)})`
-  return `Todo en pesos: ${formatARS(pesos + usd * rate)}, ${dollar}`
+  const { pesos, usd, rate } = card.closed
+  return `Todo en pesos: ${formatARS(pesos + usd * rate)}, al dólar ${DOLLAR_NAMES[dollarKind(card)]} de hoy (${formatARS(rate)})`
 }
 
 const hasAmounts = ({ pesos, usd }) => pesos > 0 || usd > 0
 
 // The statements to pay, in a strip of its own above the cards: the ones that closed, are
-// still to fall due and have something on them. `cards` come with their usage (cardUsage).
+// still to fall due, have something on them and have no payment yet. Once paid, a statement
+// leaves the strip: it is seen and edited in "Resúmenes" (StatementsModal). `cards` come with their usage (cardUsage).
 // It lists the ones of every card, whichever is chosen below, so it only changes when a
 // statement closes or falls due: nothing under it moves when going through the cards.
 // `onPay(card, month)` opens the form of the payment: from then on the statement stops taking
-// limit, but for what the payment leaves unpaid. With dollars on it, it says what it all adds
+// limit, but for what the payment leaves unpaid, which stays here as `financed`. With dollars on it, it says what it all adds
 // up to in pesos and at which dollar. `financed` (`{ pesos, usd }`, of all the cards) is what
 // a statement paid in part left unpaid: it goes in the same strip, for the same reason.
 // Nothing to pay and nothing financed, nothing to show.
 export default function StatementsToPay({ cards, financed, onPay }) {
-  const toPay = cards.filter(({ closed }) => closed.pending && hasAmounts(closed))
+  const toPay = cards.filter(({ closed }) => closed.pending && !closed.paid && hasAmounts(closed))
   const owes = Boolean(financed) && hasAmounts(financed)
   if (toPay.length === 0 && !owes) return null
 
@@ -52,7 +49,6 @@ export default function StatementsToPay({ cards, financed, onPay }) {
         <ul className="to-pay__list" aria-labelledby="to-pay-title">
           {toPay.map((card) => {
             const { closed } = card
-            const partial = isPartialPayment(closed.payment)
             return (
               <li key={card.id} className="card-list__item">
                 <span className="card-list__chip" style={{ '--card-color': card.color }} />
@@ -61,10 +57,8 @@ export default function StatementsToPay({ cards, financed, onPay }) {
                     {card.name} · resumen de {monthLabel(closed.month)}
                   </span>
                   <span className="muted">
-                    {formatPesosAndDollars(closed.pesos, closed.usd)} ·{' '}
-                    {closed.paid
-                      ? `${partial ? 'pago parcial' : 'pagado'} el ${shortDay(closed.paid)}`
-                      : `vence el ${shortDay(closed.due)}${closed.estimated ? ' (estimado)' : ''}`}
+                    {formatPesosAndDollars(closed.pesos, closed.usd)} · vence el {shortDay(closed.due)}
+                    {closed.estimated ? ' (estimado)' : ''}
                   </span>
                   {hasAmounts(closed.carried) && (
                     <span className="muted">
@@ -72,24 +66,14 @@ export default function StatementsToPay({ cards, financed, onPay }) {
                     </span>
                   )}
                   {closed.usd > 0 && closed.rate && <span className="muted">{pesosNote(card)}</span>}
-                  {hasAmounts(closed.unpaid) && (
-                    <span className="down">
-                      Sin pagar: {formatPesosAndDollars(closed.unpaid.pesos, closed.unpaid.usd)} (pasa al resumen
-                      siguiente)
-                    </span>
-                  )}
                 </span>
                 <button
                   type="button"
-                  className={closed.paid ? 'ghost-button' : 'add-button add-button--small'}
-                  title={
-                    closed.paid
-                      ? 'Cambiar la fecha, el monto o el dólar del pago, o quitarlo'
-                      : 'Lo pagado deja de ocupar límite desde ese día. Lo comprado después del cierre sigue en el resumen que viene.'
-                  }
+                  className="add-button add-button--small"
+                  title="Lo pagado deja de ocupar límite desde ese día. Lo comprado después del cierre sigue en el resumen que viene."
                   onClick={() => onPay(card, closed.month)}
                 >
-                  {closed.paid ? 'Editar pago' : 'Registrar pago'}
+                  Registrar pago
                 </button>
               </li>
             )

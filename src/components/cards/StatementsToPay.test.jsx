@@ -29,14 +29,17 @@ describe('StatementsToPay', () => {
     expect(onPay).toHaveBeenCalledWith(usage[0], '2026-12')
   })
 
-  it('shows a paid statement as paid, with what a part left', () => {
+  it('leaves out a statement once it is paid', () => {
+    const paid = { ...visa, payments: [{ month: '2026-12', date: '2026-12-08' }] }
+    const { container } = setup({ cards: [paid, master] })
+    expect(container.firstChild).toBeNull()
+  })
+
+  it('leaves out one paid in part too, and keeps what is left as financed', () => {
     const paid = { ...visa, payments: [{ month: '2026-12', date: '2026-12-08', pesos: 40000, usd: 10, dollar: 'card', rate: 1400 }] }
     setup({ cards: [paid, master] })
-    const toPay = screen.getByRole('list', { name: 'Resúmenes para pagar' })
-    expect(toPay.textContent).toMatch(/pago parcial el 08\/12/)
-    expect(toPay.textContent).toMatch(/Sin pagar: \$\s60\.000/)
-    expect(toPay.textContent).toMatch(/al dólar tarjeta de \$\s1\.400/)
-    expect(within(toPay).getByRole('button', { name: 'Editar pago' })).toBeTruthy()
+    expect(screen.queryByRole('list')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Editar pago' })).toBeNull()
     expect(screen.getByText(/Saldo financiado/).textContent).toMatch(/60\.000/)
   })
 

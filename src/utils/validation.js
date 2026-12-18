@@ -188,12 +188,16 @@ const isStatementList = (statements) =>
 // at and `dollar` which one that was: the card one, the official one or another.
 // `accountId` is the account it was paid from; nothing checks that it exists, and one that
 // does not (or is not in pesos) just does not count. `expenses` is how it goes to the expense
-// manager: as one expense (`total`) or as each expense of the statement (`detail`).
+// manager: as one expense (`total`) or as each expense of the statement (`detail`). `time`
+// is when it was loaded (HH:mm), which orders its expenses in their day there.
+const isTime = (time) => typeof time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(time)
+
 const isPayment = (payment) =>
   typeof payment?.month === 'string' &&
   /^\d{4}-(0[1-9]|1[0-2])$/.test(payment.month) &&
   isDay(payment.date) &&
   payment.date <= localDay() &&
+  isOptional(payment.time, isTime) &&
   isOptional(payment.pesos, isAmount) &&
   isOptional(payment.usd, isAmount) &&
   isOptional(payment.rate, isPositive) &&
@@ -276,6 +280,8 @@ export const isValidMovement = (movement, today = localDay()) =>
   typeof movement.date === 'string' &&
   movement.date.length === 10 &&
   isValidDate(movement.date, today) &&
+  // When it was loaded (HH:mm, local), which orders it in its day; none counts as noon.
+  isOptional(movement.time, isTime) &&
   MOVEMENT_TYPES.includes(movement.type) &&
   isPositive(movement.amount) &&
   isText(movement.description) &&

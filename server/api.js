@@ -458,7 +458,7 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null 
       idKey: 'id',
       editable: {
         key: 'id',
-        fields: ['date', 'type', 'amount', 'description', 'categoryId', 'accountId', 'currency', 'recurringId'],
+        fields: ['date', 'time', 'type', 'amount', 'description', 'categoryId', 'accountId', 'currency', 'recurringId'],
       },
     },
     // The movements that repeat: each rule loads a plain movement every month (`loadRecurringMovements`).

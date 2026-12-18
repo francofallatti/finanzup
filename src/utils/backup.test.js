@@ -237,10 +237,18 @@ describe('the backup of the expense manager', () => {
     { id: 'r2', type: 'income', description: 'Renta', amount: 80, currency: 'USD', day: 31, last: '2026-10' },
   ]
 
+  it('keeps the time a movement was loaded at', () => {
+    const timed = [{ ...movements[0], time: '09:30' }, movements[1]]
+    expect(parseBackupCsv(toBackupCsv({ movements: timed }))).toEqual({ movements: timed, repeating: [] })
+  })
+
   it('rebuilds the movements that repeat with them, and reads a file from before them', () => {
     const loaded = [...movements, { ...movements[2], id: 'r1-2026-11', recurringId: 'r1' }]
     expect(parseBackupCsv(toBackupCsv({ movements: loaded, repeating }))).toEqual({ movements: loaded, repeating })
-    const old = toBackupCsv({ movements }).replaceAll(',recurringId,day,last', '').replace(/,,,(\r\n)/g, '$1')
+    const old = toBackupCsv({ movements })
+      // Without the time either: the fourth column of every row.
+      .replace(/^([^,\r\n]*,[^,\r\n]*,[^,\r\n]*),[^,\r\n]*,/gm, '$1,')
+      .replaceAll(',recurringId,day,last', '').replace(/,,,(\r\n)/g, '$1')
     expect(old.split('\r\n')[0]).toBe('record,id,date,type,amount,description,categoryId,accountId,currency')
     expect(parseBackupCsv(old)).toEqual({ movements, repeating: [] })
     expect(findBackupError({ movements, repeating }, TODAY)).toBeNull()

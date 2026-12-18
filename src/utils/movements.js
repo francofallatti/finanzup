@@ -152,6 +152,20 @@ export function monthlySeries(movements, month, count = 6) {
 // The movements by day, the newest day first: `{ date, movements, net }`. In a day, the one
 // loaded last goes first. `net` is what came in minus what went out that day, in each
 // currency: `{ ARS, USD }`.
+// The time a movement was loaded at (`time`, HH:mm, local), which orders it in its day. The
+// ones from before the field have none and count as loaded at noon (NO_TIME): among them the
+// order of the array still decides.
+export const NO_TIME = '12:00'
+export const timeOf = (movement) => movement.time ?? NO_TIME
+export const nowTime = (date = new Date()) =>
+  `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+
+// The movements loaded by hand together with the payments of card statements shown as
+// movements (paymentMovements), as groupByDay is to list them. A day goes by the time each was
+// loaded (the payment's for its expenses); at the same time, first what was loaded by hand,
+// the last one on top, and after it the payments, in their own order.
+export const withPayments = (movements, payments) => [...[...payments].reverse(), ...movements]
+
 export function groupByDay(movements) {
   const days = new Map()
   for (const movement of [...movements].reverse()) {
@@ -160,7 +174,9 @@ export function groupByDay(movements) {
   }
   return [...days]
     .sort(([a], [b]) => b.localeCompare(a))
-    .map(([date, list]) => {
+    .map(([date, unsorted]) => {
+      // The last loaded on top; the sort keeps the order of the ones loaded at the same time.
+      const list = unsorted.sort((a, b) => timeOf(b).localeCompare(timeOf(a)))
       const totals = totalsByCurrency(list)
       return { date, movements: list, net: { ARS: totals.ARS.balance, USD: totals.USD.balance } }
     })

@@ -14,7 +14,9 @@ import {
   withCategoryChange,
   isLastOfRule,
   movementRule,
+  nowTime,
   recurringMovements,
+  withPayments,
 } from './movements.js'
 
 const movement = (fields) => ({ id: 'm', date: '2026-11-03', type: 'expense', amount: 100, description: 'x', ...fields })
@@ -134,6 +136,31 @@ describe('groupByDay', () => {
       { date: '2026-11-05', movements: [second], net: { ARS: 1000, USD: 0 } },
       { date: '2026-11-03', movements: [third, first], net: { ARS: -140, USD: 0 } },
     ])
+  })
+})
+
+describe('the time a movement was loaded at', () => {
+  it('orders each day by it, the last loaded on top, and counts the ones without it at noon', () => {
+    const payment = [movement({ id: 'p1', time: '14:00' }), movement({ id: 'p2', time: '14:00' })]
+    const water = movement({ id: 'water', time: '14:05' })
+    const early = movement({ id: 'early', time: '08:00' })
+    const old = movement({ id: 'old' })
+    const [day] = groupByDay(withPayments([water, early, old], payment))
+    expect(day.movements.map((item) => item.id)).toEqual(['water', 'p1', 'p2', 'old', 'early'])
+  })
+
+  it('is the local hour and minute', () => {
+    expect(nowTime(new Date(2026, 11, 17, 9, 5))).toBe('09:05')
+  })
+})
+
+describe('withPayments', () => {
+  it('lists first in a day what was loaded by hand, and the payments of statements after it', () => {
+    const rent = movement({ id: 'rent', description: 'Alquiler' })
+    const water = movement({ id: 'water', description: 'Agua' })
+    const payment = [movement({ id: 'p1', description: 'Heladera' }), movement({ id: 'p2', description: 'Nafta' })]
+    const [day] = groupByDay(withPayments([rent, water], payment))
+    expect(day.movements.map((item) => item.id)).toEqual(['water', 'rent', 'p1', 'p2'])
   })
 })
 

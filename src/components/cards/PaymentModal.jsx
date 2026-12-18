@@ -3,6 +3,7 @@ import { X } from 'lucide-react'
 import ConfirmButton from '../ConfirmButton.jsx'
 import { useCloseOnEscape } from '../../hooks/useCloseOnEscape.js'
 import { DOLLAR_NAMES, PAYMENT_EXPENSES, addMonths, dollarKind, isPartialPayment, rateOn } from '../../utils/cards.js'
+import { nowTime } from '../../utils/movements.js'
 import { formatARS, formatMonth, formatPesosAndDollars, formatUSD } from '../../utils/format.js'
 
 const monthLabel = (month) => formatMonth(new Date(`${month}-15T12:00`))
@@ -18,17 +19,21 @@ const KINDS = [
 // `statement` is its summary (statementSummary), with `payment` when it already has one.
 // `dollars` are the rates (`{ card, official, history? }`) the form starts from.
 // `accounts` are the ones in pesos it can be paid from (it is paid in pesos, its dollars at
-// their rate): choosing one takes the payment out of it.
-// "En el gestor de gastos" says how it shows there (`expenses`): not at all, as one expense or
-// as each expense of the statement (only when all of it is paid). A new payment starts with
-// what the last one chose (`payment-expenses` in localStorage).
-// `onSubmit` gets the payment (`{ month, date, pesos?, usd?, dollar?, rate?, accountId?, expenses? }`), or null to
+// their rate), in the order of the accounts screen. One has to be chosen: the payment comes
+// out of it. A new payment starts on the main one, the first that is not reserved (or the
+// first at all); without any, it sends to make one.
+// "En el gestor de gastos" says how it shows there (`expenses`), and it always does: as one
+// expense or as each expense of the statement (only when all of it is paid). A new payment
+// starts with what the last one chose (`payment-expenses` in localStorage).
+// `time` is when a new payment was loaded (HH:mm), which orders it in its day in the expense
+// manager; editing keeps it.
+// `onSubmit` gets the payment (`{ month, date, time?, pesos?, usd?, dollar?, rate?, accountId, expenses }`), or null to
 // take it back, and throws with the reason when it can't be saved.
 const EXPENSES_KEY = 'payment-expenses'
 const lastExpenses = () => {
   try {
     const saved = localStorage.getItem(EXPENSES_KEY)
-    return ['', ...PAYMENT_EXPENSES].includes(saved) ? saved : 'detail'
+    return PAYMENT_EXPENSES.includes(saved) ? saved : 'detail'
   } catch {
     return 'detail'
   }
@@ -48,10 +53,13 @@ export default function PaymentModal({ card, statement, dollars, accounts = [], 
       usd: String(payment?.usd ?? usd),
       dollar,
       rate: String(payment?.rate ?? rateFor(dollar, date)),
-      // '' is none. An account that is gone is not kept.
-      accountId: accounts.some((account) => account.id === payment?.accountId) ? payment.accountId : '',
-      // '' is not sending it to the expense manager.
-      expenses: payment ? (payment.expenses ?? '') : lastExpenses(),
+      // An account that is gone is not kept: another has to be chosen.
+      accountId: accounts.some((account) => account.id === payment?.accountId)
+        ? payment.accountId
+        : payment
+          ? ''
+          : (accounts.find((account) => !account.reserved) ?? accounts[0])?.id ?? '',
+      expenses: payment?.expenses ?? lastExpenses(),
     }
   })
   const [error, setError] = useState('')
@@ -95,13 +103,15 @@ export default function PaymentModal({ card, statement, dollars, accounts = [], 
     if (!(paidPesos >= 0 && paidPesos <= pesos)) return setError(`Los pesos pagados van de 0 a ${formatARS(pesos)}.`)
     if (!(paidUsd >= 0 && paidUsd <= usd)) return setError(`Los dólares pagados van de 0 a US${formatUSD(usd)}.`)
     if (withDollars && !(rate > 0)) return setError('Poné a cuánto pagaste el dólar.')
+    if (!form.accountId) return setError('Elegí de qué cuenta sale el pago.')
     send({
       month,
       date: form.date,
+      ...(payment ? payment.time && { time: payment.time } : { time: nowTime() }),
       ...(hasLeft && { pesos: paidPesos, usd: paidUsd }),
       ...(withDollars && { dollar: form.dollar, rate }),
-      ...(form.accountId && { accountId: form.accountId }),
-      ...(expenses && { expenses }),
+      accountId: form.accountId,
+      expenses,
     })
     try {
       localStorage.setItem(EXPENSES_KEY, form.expenses)
@@ -193,11 +203,16 @@ export default function PaymentModal({ card, statement, dollars, accounts = [], 
             </>
           )}
 
-          {accounts.length > 0 && (
+          {accounts.length === 0 ? (
+            <p className="modal__hint">
+              El pago sale de una cuenta en pesos y todavía no tenés ninguna: <a href="/accounts">creá una</a> para poder
+              registrarlo.
+            </p>
+          ) : (
             <label>
               Sale de la cuenta
               <select value={form.accountId} onChange={update('accountId')}>
-                <option value="">Ninguna: no lo descuento de una cuenta</option>
+                {!form.accountId && <option value="">Elegí una cuenta</option>}
                 {accounts.map((account) => (
                   <option key={account.id} value={account.id}>
                     {account.name}
@@ -210,21 +225,18 @@ export default function PaymentModal({ card, statement, dollars, accounts = [], 
           <label>
             En el gestor de gastos
             <select value={expenses} onChange={update('expenses')}>
-              <option value="">No lo paso</option>
               <option value="total">Un solo gasto: «Pago {card.name}»</option>
               <option value="detail" disabled={hasLeft}>
                 Cada gasto del resumen, con su categoría
               </option>
             </select>
           </label>
-          {expenses && (
-            <p className="modal__hint">
-              {expenses === 'detail'
-                ? 'Cada gasto del resumen aparece en el gestor de gastos el día del pago, en pesos y con su categoría.'
-                : 'Aparece en el gestor de gastos como un gasto sin categoría, el día del pago.'}
-              {hasLeft && ' Al pagar una parte va siempre como un solo gasto, por lo pagado.'}
-            </p>
-          )}
+          <p className="modal__hint">
+            {expenses === 'detail'
+              ? 'Cada gasto del resumen aparece en el gestor de gastos el día del pago, en pesos y con su categoría.'
+              : 'Aparece en el gestor de gastos como un gasto sin categoría, el día del pago.'}
+            {hasLeft && ' Al pagar una parte va siempre como un solo gasto, por lo pagado.'}
+          </p>
 
           <p className="modal__hint">
             Pagás en total{' '}

@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import PaymentModal from './PaymentModal.jsx'
 import { TODAY, dollars, expenses, visa } from './cardFixtures.js'
+
+// The time a new payment is loaded at.
+const NOW = expect.stringMatching(/^\d\d:\d\d$/)
 import { statementSummary } from '../../utils/cards.js'
 
 afterEach(() => {
@@ -21,6 +24,7 @@ const setup = ({ card = visa, list = expenses, ...props } = {}) => {
       card={card}
       statement={statementSummary(card, list, '2026-12', TODAY, dollars)}
       dollars={dollars}
+      accounts={accounts}
       today={TODAY}
       onSubmit={onSubmit}
       onClose={onClose}
@@ -41,7 +45,7 @@ describe('PaymentModal', () => {
     expect(screen.getByText(/Pagás en total/).textContent).toMatch(/115\.000/)
     save()
     await waitFor(() => expect(onSubmit).toHaveBeenCalled())
-    expect(onSubmit).toHaveBeenCalledWith({ month: '2026-12', date: TODAY, dollar: 'card', rate: 1500, expenses: 'detail' })
+    expect(onSubmit).toHaveBeenCalledWith({ month: '2026-12', date: TODAY, time: NOW, dollar: 'card', rate: 1500, accountId: 'a1', expenses: 'detail' })
   })
 
   it('follows the dollar chosen, and keeps what is typed for another one', async () => {
@@ -68,7 +72,7 @@ describe('PaymentModal', () => {
     expect(screen.queryByLabelText('Pesos por dólar')).toBeNull()
     save()
     await waitFor(() => expect(onSubmit).toHaveBeenCalled())
-    expect(onSubmit).toHaveBeenCalledWith({ month: '2026-12', date: TODAY, pesos: 40000, usd: 0, expenses: 'total' })
+    expect(onSubmit).toHaveBeenCalledWith({ month: '2026-12', date: TODAY, time: NOW, pesos: 40000, usd: 0, accountId: 'a1', expenses: 'total' })
   })
 
   it('does not take more than the statement adds up to, nor a day still to come', () => {
@@ -89,18 +93,35 @@ describe('PaymentModal', () => {
     expect(onSubmit).not.toHaveBeenCalled()
   })
 
-  it('asks which account it leaves only when there is one, and whether it goes to the expense manager', async () => {
-    const first = setup()
+  it('does not save without an account to take it out of, and sends to make one', () => {
+    const { onSubmit } = setup({ accounts: [] })
     expect(screen.queryByLabelText('Sale de la cuenta')).toBeNull()
-    cleanup()
+    expect(screen.getByRole('link', { name: 'creá una' }).getAttribute('href')).toBe('/accounts')
+    save()
+    expect(screen.getByText('Elegí de qué cuenta sale el pago.')).toBeTruthy()
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
 
-    const { onSubmit } = setup({ accounts })
-    choose('Sale de la cuenta', 'a1')
-    choose('En el gestor de gastos', '')
+  it('starts on the main account in pesos: the first one that is not reserved', () => {
+    const reserved = { id: 'a0', name: 'Fondo', color: '#34d399', currency: 'ARS', balance: 0, reserved: true }
+    setup({ accounts: [reserved, ...accounts, { ...accounts[0], id: 'a2', name: 'Otra' }] })
+    expect(screen.getByLabelText('Sale de la cuenta').value).toBe('a1')
+    // There is no option to leave it out of every account.
+    expect(screen.queryByRole('option', { name: /Ninguna/ })).toBeNull()
+  })
+
+  it('always sends it to the expense manager, one way or the other', () => {
+    setup({ accounts })
+    const options = within(screen.getByLabelText('En el gestor de gastos')).getAllByRole('option')
+    expect(options.map((option) => option.value)).toEqual(['total', 'detail'])
+  })
+
+  it('keeps the time of a payment being edited', async () => {
+    const payment = { month: '2026-12', date: '2026-12-08', time: '09:15', accountId: 'a1', expenses: 'total' }
+    const { onSubmit } = setup({ card: { ...visa, payments: [payment] }, accounts })
     save()
     await waitFor(() => expect(onSubmit).toHaveBeenCalled())
-    expect(onSubmit).toHaveBeenCalledWith({ month: '2026-12', date: TODAY, dollar: 'card', rate: 1500, accountId: 'a1' })
-    expect(first.onSubmit).not.toHaveBeenCalled()
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ date: '2026-12-08', time: '09:15' })
   })
 
   it('starts the next payment with what the last one chose for the expense manager', async () => {
@@ -121,9 +142,10 @@ describe('PaymentModal', () => {
     expect(screen.getByLabelText('Pesos pagados').value).toBe('40000')
     expect(screen.getByLabelText('Los dólares los pagué').value).toBe('other')
     expect(screen.getByLabelText('Pesos por dólar').value).toBe('1400')
-    // An account that is gone is not kept, and a payment that did not go to the manager stays out.
+    // An account that is gone is not kept (another has to be chosen), and a payment from
+    // before it had to go to the manager starts on the last way chosen.
     expect(screen.getByLabelText('Sale de la cuenta').value).toBe('')
-    expect(screen.getByLabelText('En el gestor de gastos').value).toBe('')
+    expect(screen.getByLabelText('En el gestor de gastos').value).not.toBe('')
 
     fireEvent.click(screen.getByRole('button', { name: 'Quitar el pago' }))
     expect(onSubmit).not.toHaveBeenCalled()

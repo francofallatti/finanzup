@@ -19,7 +19,9 @@ import {
   isLastOfRule,
   monthMovements,
   movementRule,
+  nowTime,
   totalsByCurrency,
+  withPayments,
 } from './utils/movements.js'
 import { localDay } from './utils/validation.js'
 
@@ -96,7 +98,7 @@ export default function ExpensesApp({ initial }) {
         .join(' y ')
   // Everything on screen: the movements and the payments of statements, of the chosen account.
   const scoped = useMemo(() => {
-    const all = [...movements, ...fromCards]
+    const all = withPayments(movements, fromCards)
     return chosen ? all.filter((movement) => movement.accountId === chosen.account.id) : all
   }, [movements, fromCards, chosen])
   const shown = useMemo(() => monthMovements(scoped, month), [scoped, month])
@@ -134,7 +136,9 @@ export default function ExpensesApp({ initial }) {
     const rule = old && rules.find((item) => item.id === old.recurringId)
     const starts = repeats && !rule
     const recurringId = starts ? `rec-${crypto.randomUUID()}` : old?.recurringId
-    const movement = { ...fields, ...(recurringId && { recurringId }) }
+    // A new one keeps the time it was loaded at; editing never changes it.
+    const time = old ? old.time : nowTime()
+    const movement = { ...fields, ...(time && { time }), ...(recurringId && { recurringId }) }
     await storeMovement(movement)
 
     if (starts) {

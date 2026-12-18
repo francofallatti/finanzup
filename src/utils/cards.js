@@ -327,7 +327,7 @@ export function accountPayments(cards, expenses, today, dollars = null) {
 export const PAYMENT_EXPENSES = ['total', 'detail']
 
 // The payments of statements that go to the expense manager, up to `today`, as the expenses
-// they are there: `{ id, date, type: 'expense', amount, card, month, accountId?, categoryId? }`,
+// they are there: `{ id, date, time?, type: 'expense', amount, card, month, accountId?, categoryId? }`,
 // dated on the day of the payment and in pesos, the dollars at the rate they were paid at
 // (as in accountPayments). With `expenses: 'total'` a payment is one expense for everything
 // paid. With `'detail'`, one per installment of the statement (`expense` and `number`), under
@@ -338,11 +338,11 @@ export function paymentMovements(cards, expenses, today, dollars = null) {
     (card.payments ?? [])
       .filter((payment) => payment.expenses !== undefined && payment.date <= today)
       .flatMap((payment) => {
-        const { month, date, accountId } = payment
+        const { month, date, time, accountId } = payment
         const { pesos, usd, rate, carried } = statementSummary(card, expenses, month, today, dollars)
         const inPesos = (amount, dollarAmount) => Math.round((amount + dollarAmount * (rate ?? 0)) * 100) / 100
         const id = `payment-${card.id}-${month}`
-        const base = { date, type: 'expense', card, month, ...(accountId !== undefined && { accountId }) }
+        const base = { date, ...(time && { time }), type: 'expense', card, month, ...(accountId !== undefined && { accountId }) }
         if (payment.expenses !== 'detail' || isPartialPayment(payment))
           return [{ ...base, id, amount: inPesos(payment.pesos ?? pesos, payment.usd ?? usd) }]
         const installments = expenses
