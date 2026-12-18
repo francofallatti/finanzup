@@ -29,6 +29,8 @@ const monthLabel = (month) => formatMonth(new Date(`${month}-15T12:00`))
 // Changing those days only moves the statements still open: the ones already closed are
 // saved with the dates they had, so the `expenses` of the card stay on their statement.
 // It also asks which dollar the expenses in dollars count at until they are paid.
+// The last 4 digits and the two days are required here, not by the API: a card saved before
+// can lack them, and editing it asks for them.
 // With `only="dates"` it shows just the days and the dates of the statements of `editing`:
 // the rest of the card is saved as it was.
 export default function CardModal({ editing = null, only = null, usedColors, expenses, today, onSubmit, onClose }) {
@@ -95,12 +97,11 @@ export default function CardModal({ editing = null, only = null, usedColors, exp
     const limit = Number(form.limit)
     if (!name) return setError('Ponele un nombre a la tarjeta.')
     if (!(limit > 0)) return setError('El límite debe ser mayor a 0.')
-    if (form.last4 && !/^\d{4}$/.test(form.last4)) return setError('Los últimos dígitos son 4 números.')
+    if (!datesOnly && !/^\d{4}$/.test(form.last4)) return setError('Cargá los últimos 4 dígitos de la tarjeta.')
     const closingDay = Number(form.closingDay)
     const dueDay = Number(form.dueDay)
-    const hasDays = form.closingDay !== '' || form.dueDay !== ''
-    if (hasDays && !(isDay(closingDay) && isDay(dueDay))) {
-      return setError('El cierre y el vencimiento van juntos, y son un día del 1 al 31.')
+    if (!(isDay(closingDay) && isDay(dueDay))) {
+      return setError('Cargá el día de cierre y el de vencimiento, del 1 al 31.')
     }
     const loaded = Object.entries(statements).map(([month, dates]) => ({ month, ...dates }))
     // With other days, what already closed is saved as it was (the loaded dates win).
@@ -108,12 +109,10 @@ export default function CardModal({ editing = null, only = null, usedColors, exp
     const saved = [...kept.filter(({ month }) => !statements[month]), ...loaded]
     // Saving confirms the dates on screen: the statements that matter today (the open one
     // and the one still to be paid) stop being an estimate even when nothing was corrected.
-    if (hasDays) {
-      for (let left = 3; left > 0; left -= 1) {
-        const pending = estimatedStatements({ closingDay, dueDay, statements: saved }, today)
-        if (pending.length === 0) break
-        saved.push(...pending.map(({ month, closing, due }) => ({ month, closing, due })))
-      }
+    for (let left = 3; left > 0; left -= 1) {
+      const pending = estimatedStatements({ closingDay, dueDay, statements: saved }, today)
+      if (pending.length === 0) break
+      saved.push(...pending.map(({ month, closing, due }) => ({ month, closing, due })))
     }
     const realStatements = saved.sort((a, b) => a.month.localeCompare(b.month))
     const wrong = loaded.find(
@@ -135,7 +134,8 @@ export default function CardModal({ editing = null, only = null, usedColors, exp
         limit,
         color: form.color,
         ...(form.last4 && { last4: form.last4 }),
-        ...(hasDays && { closingDay, dueDay }),
+        closingDay,
+        dueDay,
         ...(realStatements.length > 0 && { statements: realStatements }),
         // Marked from the panel, not from this form.
         ...(editing?.payments && { payments: editing.payments }),
@@ -180,7 +180,7 @@ export default function CardModal({ editing = null, only = null, usedColors, exp
               <input type="number" step="any" min="0" value={form.limit} onChange={update('limit')} />
             </label>
             <label>
-              Últimos 4 dígitos (opcional)
+              Últimos 4 dígitos
               <input
                 type="text"
                 inputMode="numeric"
@@ -197,7 +197,7 @@ export default function CardModal({ editing = null, only = null, usedColors, exp
 
           <div className="modal__row">
             <label>
-              Día de cierre (opcional)
+              Día de cierre
               <input
                 type="number"
                 step="1"
@@ -222,8 +222,7 @@ export default function CardModal({ editing = null, only = null, usedColors, exp
             </label>
           </div>
           <p className="modal__hint">
-            Lo comprado después del cierre entra en el resumen siguiente. Sin estos días, cada cuota se da por
-            pagada cuando termina su mes.
+            Lo comprado después del cierre entra en el resumen siguiente.
           </p>
 
           {!datesOnly && (

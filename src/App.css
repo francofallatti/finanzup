@@ -2125,6 +2125,22 @@ tbody tr:hover {
 }
 
 /* The statements that already closed, per card (StatementsModal.jsx). */
+/* A bit wider than the other wide forms: each statement says a lot on its line. */
+.modal--statements {
+  max-width: 760px;
+}
+
+/* One tab per card, when the statements of every card are shown. */
+.statement-history__tabs {
+  border-bottom: 1px solid var(--border);
+}
+
+.statement-history__tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .statement-history {
   margin-top: 16px;
 }
@@ -2169,6 +2185,18 @@ tbody tr:hover {
 
 .statement-history li .ghost-button {
   flex-shrink: 0;
+}
+
+/* A statement without its payment loaded: the dot of something still to be done. */
+.statement-history__missing {
+  position: relative;
+}
+
+.statement-history__dot {
+  width: 8px;
+  height: 8px;
+  background: #facc15;
+  border-radius: 50%;
 }
 
 /* Categories screen */
@@ -3478,6 +3506,17 @@ h3 .categories__spent {
 
 .expenses-table__actions {
   width: 110px;
+}
+
+/* The total of the statement, at the foot. */
+.expenses-table tfoot td {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+  color: var(--muted);
+}
+
+.expenses-table tfoot strong {
+  color: var(--text);
 }
 
 /* Importing the statement of a card (StatementImportModal.jsx). */

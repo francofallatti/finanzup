@@ -14,6 +14,7 @@ import {
   installmentPlan,
   isLastCharge,
   isRefund,
+  openMonth,
   openStatement,
   paymentMovements,
   rateOn,
@@ -29,6 +30,7 @@ import {
   statementMonth,
   statementOf,
   statementRate,
+  statementRows,
   totalUsage,
   usedShare,
 } from './cards.js'
@@ -859,3 +861,42 @@ describe('a refund', () => {
   })
 })
 
+describe('the statement view of the table', () => {
+  // Closes the 5th, falls due the 20th.
+  const visa = { id: 'visa', closingDay: 5, dueDay: 20 }
+  const master = { id: 'master', closingDay: 25, dueDay: 5 }
+  const cards = [visa, master]
+  const list = [
+    { id: 'fridge', cardId: 'visa', date: '2026-09-10', description: 'Heladera', amount: 600, installments: 6 },
+    { id: 'shoes', cardId: 'visa', date: '2026-11-20', description: 'Zapatillas', amount: 100, installments: 1 },
+    { id: 'netflix', cardId: 'visa', date: '2026-11-21', description: 'Netflix', amount: 15.49, installments: 1, currency: 'USD' },
+    { id: 'refund', cardId: 'visa', date: '2026-11-22', description: 'Devolución', amount: -30, installments: 1 },
+    { id: 'super', cardId: 'master', date: '2026-12-01', description: 'Súper', amount: 50, installments: 1 },
+  ]
+
+  it('lists the installment each expense has on a statement, the newest purchase first', () => {
+    const { rows, pesos, usd } = statementRows(list, cards, '2026-12')
+    expect(rows.map((row) => [row.expense.id, row.number, row.amount])).toEqual([
+      ['super', 1, 50],
+      ['refund', 1, -30],
+      ['netflix', 1, 15.49],
+      ['shoes', 1, 100],
+      ['fridge', 3, 100],
+    ])
+    expect(rows[0].card).toBe(master)
+    // What the bank's statement adds up to, each currency apart, a refund taken off.
+    expect(pesos).toBe(220)
+    expect(usd).toBe(15.49)
+  })
+
+  it('is empty on a statement nothing is on', () => {
+    expect(statementRows(list, cards, '2027-06')).toEqual({ rows: [], pesos: 0, usd: 0 })
+  })
+
+  it('opens on the earliest open statement of the cards', () => {
+    // On the 18th Visa (closes the 5th) is on January's and Master (the 25th) still on December's.
+    expect(openMonth(cards, '2026-12-18')).toBe('2026-12')
+    expect(openMonth([visa], '2026-12-18')).toBe('2027-01')
+    expect(openMonth([], '2026-12-18')).toBe('2026-12')
+  })
+})

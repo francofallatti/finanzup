@@ -39,7 +39,7 @@ const rowOf = (description) => screen.getByText(description).closest('tr')
 describe('ExpensesTable', () => {
   it('lists the newest first, and the one loaded last first within a day', () => {
     setup()
-    const descriptions = screen.getAllByRole('row').slice(1).map((row) => row.cells[1].textContent)
+    const descriptions = screen.getAllByRole('row').slice(1, -1).map((row) => row.cells[1].textContent)
     expect(descriptions).toEqual(['Luz de octubre', 'Nube', 'Heladera'])
   })
 
@@ -47,7 +47,7 @@ describe('ExpensesTable', () => {
     setup()
     expect(within(rowOf('Nube')).getByText('US$4.50', { selector: 'strong' })).toBeTruthy()
     expect(within(rowOf('Nube')).getByText('US$4.50', { selector: 'strong' }).closest('td').title).toMatch(/al dólar tarjeta de hoy/)
-    expect(within(rowOf('Heladera')).getByText(/de 6/)).toBeTruthy()
+    expect(within(rowOf('Heladera')).getByText('2/6')).toBeTruthy()
     expect(within(rowOf('Luz de octubre')).getByText('Servicios › Luz')).toBeTruthy()
   })
 
@@ -104,3 +104,31 @@ describe('a refund', () => {
   })
 })
 
+describe('ExpensesTable, the open statement', () => {
+  const descriptions = () => screen.getAllByRole('row').slice(1, -1).map((row) => row.cells[1].textContent)
+
+  it('starts on the open statement, with the installment each expense has on it and its total', () => {
+    setup()
+    expect(screen.queryByRole('button', { name: 'Todos los gastos' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Resumen anterior' })).toBeNull()
+    expect(descriptions()).toEqual(['Luz de octubre', 'Nube', 'Heladera'])
+    expect(rowOf('Heladera').textContent).toMatch(/2\/6/)
+    expect(rowOf('Heladera').textContent).toMatch(/100\.000/)
+    expect(rowOf('Nube').textContent).toMatch(/US\$4\.50/)
+    const foot = screen.getByText(/Total del resumen/).closest('tr')
+    expect(foot.textContent).toMatch(/Total del resumen de nov 26 · 3 gastos/)
+    expect(foot.textContent).toMatch(/130\.000/)
+    expect(foot.textContent).toMatch(/US\$4\.50/)
+  })
+
+  it('says when a statement has nothing on it', () => {
+    setup({ expenses: [] })
+    expect(screen.getByText('No hay gastos en este resumen.')).toBeTruthy()
+  })
+
+  it('edits the whole purchase from its row', () => {
+    const { onEdit } = setup()
+    fireEvent.click(screen.getByRole('button', { name: 'Editar Heladera' }))
+    expect(onEdit).toHaveBeenCalledWith(expenses[0])
+  })
+})

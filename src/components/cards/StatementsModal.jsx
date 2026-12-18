@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { useCloseOnEscape } from '../../hooks/useCloseOnEscape.js'
 import { DOLLAR_NAMES, dollarKind, isPartialPayment, statementHistory } from '../../utils/cards.js'
@@ -32,6 +32,11 @@ const dollarNote = (card, statement, paidUsd) => {
 // The statements of `cards` that already closed, the newest first: what each one added up
 // to in pesos and in dollars, how it was paid and at which dollar. `onPay(card, month)`
 // opens the payment of one, to load it or correct it.
+// With several cards, one tab each, so a card with many statements does not push the next one
+// out of reach. It starts on the first card with a statement to pay (closed, not due yet and
+// without a payment), or on the first one.
+// A statement without a payment loaded carries a yellow dot on its button, and so does the tab
+// of its card.
 export default function StatementsModal({ cards, expenses, today, dollars, onPay, onClose }) {
   const pressedBackdrop = useRef(false)
   useCloseOnEscape(onClose)
@@ -41,6 +46,12 @@ export default function StatementsModal({ cards, expenses, today, dollars, onPay
       (statement) => hasAmounts(statement) || statement.payment,
     ),
   }))
+  const toPay = histories.find(({ statements }) =>
+    statements.some((statement) => statement.pending && !statement.payment && hasAmounts(statement)),
+  )
+  const missingPayment = (statements) => statements.some((statement) => !statement.payment)
+  const [chosenId, setChosenId] = useState((toPay ?? histories[0])?.card.id)
+  const shown = histories.length > 1 ? histories.filter(({ card }) => card.id === chosenId) : histories
 
   return (
     <div
@@ -50,7 +61,7 @@ export default function StatementsModal({ cards, expenses, today, dollars, onPay
       }}
       onClick={(event) => pressedBackdrop.current && event.target === event.currentTarget && onClose()}
     >
-      <div className="modal modal--wide" role="dialog" aria-modal="true" aria-labelledby="statements-modal-title">
+      <div className="modal modal--wide modal--statements" role="dialog" aria-modal="true" aria-labelledby="statements-modal-title">
         <div className="modal__header">
           <h3 id="statements-modal-title">Resúmenes</h3>
           <button type="button" className="icon-button" onClick={onClose} aria-label="Cerrar">
@@ -58,11 +69,33 @@ export default function StatementsModal({ cards, expenses, today, dollars, onPay
           </button>
         </div>
 
-        {histories.map(({ card, statements }) => (
-          <section key={card.id} className="statement-history">
-            <h4>
-              <span className="card-list__chip" style={{ '--card-color': card.color }} /> {card.name}
-            </h4>
+        {histories.length > 1 && (
+          <div className="tabs tabs--wrap statement-history__tabs" role="tablist" aria-label="Tarjetas">
+            {histories.map(({ card, statements }) => (
+              <button
+                key={card.id}
+                type="button"
+                role="tab"
+                aria-selected={card.id === chosenId}
+                onClick={() => setChosenId(card.id)}
+              >
+                <span className="card-list__chip" style={{ '--card-color': card.color }} /> {card.name}
+                {missingPayment(statements) && (
+                  <span className="statement-history__dot" title="Tiene resúmenes sin el pago cargado" />
+                )}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {shown.map(({ card, statements }) => (
+          <section key={card.id} className="statement-history" aria-label={card.name}>
+            {/* With tabs, the chosen tab already names the card. */}
+            {histories.length === 1 && (
+              <h4>
+                <span className="card-list__chip" style={{ '--card-color': card.color }} /> {card.name}
+              </h4>
+            )}
             {statements.length === 0 && <p className="modal__hint">Todavía no cerró ningún resumen con gastos.</p>}
             <ul>
               {statements.map((statement) => {
@@ -94,8 +127,13 @@ export default function StatementsModal({ cards, expenses, today, dollars, onPay
                         </span>
                       )}
                     </div>
-                    <button type="button" className="ghost-button" onClick={() => onPay(card, statement.month)}>
+                    <button
+                      type="button"
+                      className={`ghost-button${statement.payment ? '' : ' statement-history__missing'}`}
+                      onClick={() => onPay(card, statement.month)}
+                    >
                       {statement.payment ? 'Editar pago' : 'Cargar pago'}
+                      {!statement.payment && <span className="ghost-button__dot" data-testid="missing-payment" />}
                     </button>
                   </li>
                 )

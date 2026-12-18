@@ -183,6 +183,35 @@ export function installmentPlan({ date, amount, installments = 1, currency }, ca
   })
 }
 
+// The table of expenses: what the open statement has, as the bank lists it.
+
+// The statement that is open on `today` for `cards`: the earliest of theirs, as each card
+// closes on its own day (one that closes the 5th is already on next month's). Without cards,
+// the month of `today`.
+export const openMonth = (cards, today) =>
+  cards.map((card) => statementMonth(today, card)).sort()[0] ?? monthOf(today)
+
+// The installments `expenses` have on the statement named `month`: `{ expense, card, number,
+// amount }`, with `amount` that of the installment, in the currency of the expense, the newest
+// purchase first (the same day, the one loaded last). `pesos` and `usd` are what they add up
+// to, to the cent. An expense whose card is gone counts as of a card without days.
+export function statementRows(expenses, cards, month) {
+  const rows = expenses
+    .flatMap((expense, index) => {
+      const card = cards.find((item) => item.id === expense.cardId)
+      const installment = installmentPlan(expense, card).find((item) => item.month === month)
+      return installment ? [{ expense, card, index, number: installment.number, amount: installment.amount }] : []
+    })
+    .sort((a, b) => b.expense.date.localeCompare(a.expense.date) || b.index - a.index)
+  const total = (currency) =>
+    Math.round(
+      rows
+        .filter((row) => (row.expense.currency === 'USD') === (currency === 'USD'))
+        .reduce((cents, row) => cents + Math.round(row.amount * 100), 0),
+    ) / 100
+  return { rows: rows.map(({ index, ...row }) => row), pesos: total('ARS'), usd: total('USD') }
+}
+
 const sum = (amounts) => Math.round(amounts.reduce((total, amount) => total + amount * 100, 0)) / 100
 
 // Where an expense of `card` stands on the day `today`: an installment counts as paid once

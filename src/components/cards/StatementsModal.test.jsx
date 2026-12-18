@@ -14,7 +14,7 @@ const setup = ({ cards = [visa, master], list = [older, ...expenses] } = {}) => 
   render(<StatementsModal cards={cards} expenses={list} today={TODAY} dollars={dollars} onPay={onPay} onClose={onClose} />)
   return { onPay, onClose }
 }
-const sectionOf = (name) => screen.getByRole('heading', { name, level: 4 }).closest('section')
+const sectionOf = (name) => screen.getByRole('region', { name })
 
 describe('StatementsModal', () => {
   it('lists the closed statements of each card, the newest first', () => {
@@ -28,8 +28,24 @@ describe('StatementsModal', () => {
     expect(rows[1].textContent).toMatch(/Venció el 20\/11\/2026: se da por pagado/)
   })
 
+  it('shows one card at a time, starting on the one with a statement to pay', () => {
+    setup({ cards: [master, visa] })
+    expect(screen.getByRole('tab', { name: /Visa/ }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.queryByRole('region', { name: 'Master' })).toBeNull()
+    fireEvent.click(screen.getByRole('tab', { name: /Master/ }))
+    expect(screen.queryByRole('region', { name: 'Visa' })).toBeNull()
+    expect(sectionOf('Master')).toBeTruthy()
+  })
+
+  it('has no tabs with a single card', () => {
+    setup({ cards: [visa] })
+    expect(screen.queryByRole('tab')).toBeNull()
+    expect(sectionOf('Visa')).toBeTruthy()
+  })
+
   it('says so when a card has no closed statement with expenses', () => {
     setup()
+    fireEvent.click(screen.getByRole('tab', { name: /Master/ }))
     // Master closes with the month: December is still open.
     expect(within(sectionOf('Master')).getByText('Todavía no cerró ningún resumen con gastos.')).toBeTruthy()
   })
@@ -41,6 +57,10 @@ describe('StatementsModal', () => {
     expect(december.textContent).toMatch(/Pago parcial el 08\/12\/2026/)
     expect(december.textContent).toMatch(/a otro dólar \(\$\s1\.400\) · todo en pesos: \$\s54\.000/)
     expect(december.textContent).toMatch(/Sin pagar: \$\s60\.000/)
+
+    // Only the one without a payment carries the dot.
+    expect(within(december).queryByTestId('missing-payment')).toBeNull()
+    expect(within(november).getByTestId('missing-payment')).toBeTruthy()
 
     fireEvent.click(within(december).getByRole('button', { name: 'Editar pago' }))
     expect(onPay).toHaveBeenLastCalledWith(paid, '2026-12')
