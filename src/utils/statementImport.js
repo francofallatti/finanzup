@@ -5,7 +5,7 @@
 // `{ text, x, right, y }`, see services/pdfText.js) and gives what the statement says;
 // `statementDrafts` turns that into the expenses to load on a card, each with the name of
 // its shop, its category and whether it is already loaded.
-import { addMonths, monthOf, statementOf } from './cards.js'
+import { LOOSE_MATCH, addMonths, matchSlots, monthOf, statementOf } from './cards.js'
 import { activeCategories, categoriesOfKind, normalizeText, suggestCategory } from './categories.js'
 import { matchMerchant } from './merchants.js'
 
@@ -227,18 +227,49 @@ function nearest(expense, candidates) {
   return best
 }
 
+// The expense of the expense manager (`movements`) that `expense` of `card` looks like: one
+// written down by hand around the purchase or the payment of one of its installments, for the
+// same amount (matchSlots: the window of importing from another app), or for about the same
+// the very day of the purchase. The one for the same amount first, then the nearest in time
+// and in amount; null when there is none. A refund looks like none: a movement is no refund.
+function nearestMovement(expense, card, movements) {
+  if (!(expense.amount > 0)) return null
+  const currency = expense.currency ?? 'ARS'
+  const slots = matchSlots(expense, card)
+  let best = null
+  let bestScore = null
+  for (const movement of movements) {
+    if (movement.type !== 'expense' || (movement.currency ?? 'ARS') !== currency) continue
+    for (const slot of slots) {
+      const gap = Math.min(...slot.amounts.map((amount) => Math.abs(movement.amount - amount)))
+      const same = movement.date >= slot.from && movement.date <= slot.to && gap < CLOSE[currency]
+      const about = slot.part.number === 1 && movement.date === expense.date && gap < movement.amount * LOOSE_MATCH
+      if (!same && !about) continue
+      const score = [same ? 0 : 1, daysApart(movement.date, slot.near), gap]
+      // The first part of the score that differs decides.
+      const at = bestScore ? score.findIndex((value, index) => value !== bestScore[index]) : 0
+      if (!bestScore || (at >= 0 && score[at] < bestScore[at])) [best, bestScore] = [movement, score]
+    }
+  }
+  return best
+}
+
 // The expenses to load on `card` from a statement, one draft per row: `{ expense, row,
 // merchant, keyword, status }`. `expense` is ready to save, with the description of its shop
 // (`merchant`, the one whose text it has, or the text as it came) and the category its
 // keywords propose (`keyword`). `status` says whether it is there already: 'imported' (the
 // same voucher on the same day), 'similar' (one loaded by hand that day for that amount),
-// 'future' (dated after `today`, which an expense can't be) or 'new'.
-export function statementDrafts(statement, { card, expenses, merchants, categories, today }) {
+// 'future' (dated after `today`, which an expense can't be) or 'new'. A 'similar' one brings
+// what it looks like in `similarTo`, and `similarIn` says where it is: 'cards' (an expense
+// of the card loaded by hand) or 'movements' (one written down in the expense manager, see
+// nearestMovement). Each one loaded by hand goes with a single row.
+export function statementDrafts(statement, { card, expenses, movements = [], merchants, categories, today }) {
   const own = expenses.filter((expense) => expense.cardId === card.id)
   const offered = categoriesOfKind(activeCategories(categories), 'expense')
   const seen = new Set()
   // The ones not imported from a statement, which an import can't tell by their voucher.
   const byHand = own.filter((expense) => expense.statementText === undefined)
+  const written = [...movements]
 
   return statement.rows.map((row) => {
     const expense = expenseOf(row, card.id)
@@ -255,10 +286,21 @@ export function statementDrafts(statement, { card, expenses, merchants, categori
       (other) => other.id === expense.id || (row.voucher && other.voucher === row.voucher && other.date === row.date),
     )
     // The one loaded by hand it looks like: the nearest in amount, and each one for a single row.
-    const similarTo = imported ? null : nearest(expense, byHand)
-    if (similarTo) byHand.splice(byHand.indexOf(similarTo), 1)
+    const onCard = imported ? null : nearest(expense, byHand)
+    if (onCard) byHand.splice(byHand.indexOf(onCard), 1)
+    const inManager = imported || onCard ? null : nearestMovement(expense, card, written)
+    if (inManager) written.splice(written.indexOf(inManager), 1)
+    const similarTo = onCard ?? inManager
     const status = imported ? 'imported' : similarTo ? 'similar' : row.date > today ? 'future' : 'new'
-    return { expense, row, merchant: match?.merchant ?? null, keyword: suggestion?.keyword ?? null, status, similarTo }
+    return {
+      expense,
+      row,
+      merchant: match?.merchant ?? null,
+      keyword: suggestion?.keyword ?? null,
+      status,
+      similarTo,
+      ...(similarTo && { similarIn: onCard ? 'cards' : 'movements' }),
+    }
   })
 }
 

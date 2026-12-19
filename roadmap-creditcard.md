@@ -12,15 +12,7 @@ Lo que es de toda la app está en `ROADMAP.md`.
 
 ### 3. Uso diario
 
-- [ ] **Buscar en los gastos** (por descripción, por monto), ahora que la tabla muestra solo el resumen abierto.
 - [ ] **Importar resúmenes de otros bancos y en CSV.** Hoy lee el PDF de Visa y de Mastercard del Banco Galicia (`readStatement`): otro formato es otro lector que entregue las mismas filas.
-- [ ] **Los impuestos y las percepciones de un resumen importado**: hoy vienen como una fila más, sin tildar, y se elige cuáles cargar. Falta pulir: una categoría propia y recordar cuáles se cargan siempre.
-- [ ] **Aviso al pasar el límite** al cargar un gasto. Hoy se puede cargar igual y la barra queda en rojo.
-
-### 5. No necesario ahora (a futuro)
-
-- [ ] **Intereses del saldo financiado.** Lo que queda sin pagar de un resumen pasa al siguiente, pero los intereses hay que cargarlos a mano como un gasto. Falta estimarlos (con la tasa de la tarjeta) o un tipo de gasto propio para ellos.
-- [ ] **Cuotas con interés.** Hoy el total se divide en partes iguales: no hay forma de cargar un plan con recargo salvo poniendo el total ya financiado.
 
 ## Hecho
 
@@ -57,6 +49,8 @@ Lo que es de toda la app está en `ROADMAP.md`.
 
 ### 3. Uso diario
 
+- [x] **Elegir con cuál quedarse al importar un resumen**: en cada consumo parecido a uno ya cargado (de la tarjeta o del gestor), quedarse con el del resumen (borra el otro), con el que ya está o con los dos; y dos botones para todos.
+- [x] **Importar un resumen compara contra el gestor de gastos**: una compra ya anotada a mano como gasto del gestor (entre 3 días antes y 20 después del vencimiento de alguna cuota, como al importar de otra app) arranca sin tildar y dice a cuál se parece.
 - [x] **Pagar los dólares de un resumen desde una cuenta en dólares**: el formulario de pago elige si salen de la cuenta en pesos, a una cotización, o en dólares de una cuenta en dólares; las cuentas y el gestor de gastos los llevan en dólares.
 - [x] **Aviso de posible gasto duplicado** (issue #3): al cargar un gasto igual a otro del mismo mes en la misma tarjeta (mismo monto y moneda), pregunta antes de guardarlo.
 - [x] **La tabla de gastos por resumen**: muestra solo el resumen abierto, con la cuota que cada gasto tiene en él y el total al pie para compararlo con el PDF. Los anteriores se ven en "Resúmenes", que con todas las tarjetas tiene una pestaña por tarjeta, y su ojo los muestra en la tabla.

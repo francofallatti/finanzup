@@ -102,6 +102,8 @@ export default function CreditCardsApp({ initial }) {
   // The names of the shops are edited in the settings; here an import reads them, and adds
   // the descriptions typed over a text of the statement.
   const [merchants, setMerchants] = useState(initial.merchants ?? [])
+  // The movements of the expense manager: an import compares against them, and may replace some.
+  const [movements, setMovements] = useState(initial.movements ?? [])
   // The statement whose payment is being loaded (`{ cardId, month }`), and whether the
   // list of past statements is open: it hides while a payment is.
   const [paymentModal, setPaymentModal] = useState(null)
@@ -298,7 +300,8 @@ export default function CreditCardsApp({ initial }) {
   // Loads what an imported statement brings. First the descriptions to remember and the
   // dates of the statement, then each expense: if one can't be saved, the ones before it
   // stay, and importing the file again skips them.
-  const importStatement = async ({ card, expenses: imported, statements, learned }) => {
+  // What the import replaces goes after what it brings: if a save fails, nothing was lost.
+  const importStatement = async ({ card, expenses: imported, statements, learned, replaced = {} }) => {
     let known = merchants
     for (const { name, pattern } of learned) {
       const result = learnPattern(known, { id: `mer-${crypto.randomUUID()}`, name, pattern })
@@ -316,6 +319,15 @@ export default function CreditCardsApp({ initial }) {
     for (const expense of imported) {
       await saveItem('/api/card-expenses', expense)
       setExpenses((prev) => [...prev, expense])
+    }
+    const { expenses: oldExpenses = [], movements: oldMovements = [] } = replaced
+    if (oldExpenses.length > 0) {
+      await deleteItems('/api/card-expenses', oldExpenses)
+      setExpenses((prev) => prev.filter((expense) => !oldExpenses.includes(expense.id)))
+    }
+    if (oldMovements.length > 0) {
+      await deleteItems('/api/movements', oldMovements)
+      setMovements((prev) => prev.filter((movement) => !oldMovements.includes(movement.id)))
     }
     setImportOpen(false)
   }
@@ -506,6 +518,7 @@ export default function CreditCardsApp({ initial }) {
         <StatementImportModal
           cards={cards}
           expenses={expenses}
+          movements={movements}
           merchants={merchants}
           categories={categories}
           today={today}

@@ -34,10 +34,11 @@ export async function loadData() {
   return { assets, transactions, targets, settings }
 }
 
-// What the credit cards page starts with: its own documents, the categories, the accounts
-// and the names of the shops (what an imported statement is saved under).
+// What the credit cards page starts with: its own documents, the categories, the accounts,
+// the names of the shops (what an imported statement is saved under) and the movements of the
+// expense manager (a purchase already written down there by hand, when importing a statement).
 export async function loadCardData() {
-  const [cards, expenses, recurring, spending, categories, accounts, merchants] = await Promise.all(
+  const [cards, expenses, recurring, spending, categories, accounts, merchants, movements] = await Promise.all(
     [
       '/api/cards',
       '/api/card-expenses',
@@ -46,9 +47,10 @@ export async function loadCardData() {
       '/api/categories',
       '/api/accounts',
       '/api/merchants',
+      '/api/movements',
     ].map(read),
   )
-  return { cards, expenses, recurring, spending, categories, accounts, merchants }
+  return { cards, expenses, recurring, spending, categories, accounts, merchants, movements }
 }
 
 // The expenses of the cards and the rules of the ones that repeat, read again: the server

@@ -5,7 +5,7 @@
 // become and whether it is already there, and `buildImport` gives the data as it is left, in
 // the shape of a backup of the whole app (it is saved as a restore of it).
 import { ACCOUNT_CURRENCIES } from './accounts.js'
-import { installmentPlan } from './cards.js'
+import { LOOSE_MATCH, matchSlots } from './cards.js'
 import { activeCategories, categoriesOfKind, normalizeText } from './categories.js'
 import { pickColor } from './colors.js'
 
@@ -32,7 +32,6 @@ function hash(text) {
 
 const text = (value) => (typeof value === 'string' ? value.trim() : value === '' || value == null ? '' : String(value))
 const cents = (amount) => Math.round(amount * 100)
-const shift = (day, days) => new Date(Date.parse(day) + days * DAY).toISOString().slice(0, 10)
 
 // The day of a cell: the number Excel keeps (days since 30/12/1899) or a text that starts
 // with it. Null when it is neither.
@@ -291,30 +290,12 @@ function resolveAccounts(parsed, mapping, accounts) {
 // An amount in pesos typed by hand is often rounded: less than $ 10 apart is the same. In
 // dollars, the same to the cent. (As when importing a statement.)
 const CLOSE = { ARS: 10, USD: 0.005 }
-// How long before the purchase and after an installment is due the same expense may have
-// been written down in the other app: the day it was made, or when its statement was paid.
-const DAYS_BEFORE = 3
-const DAYS_AFTER_DUE = 20
-const DAYS_BEFORE_DUE = 45
-// The day of the purchase the amount may be off by this much: a tip, or a figure rounded by eye.
-const LOOSE = 0.02
-
-// When and for how much each expense of a card may show up as an expense loaded by hand:
-// one slot per installment, from the purchase (or a while before it is due) until a while
-// after it is due. The first one also takes the whole amount.
+// When and for how much each expense of a card may show up as an expense loaded by hand in
+// the other app (matchSlots in utils/cards.js, the same window as importing a statement).
 function cardSlots(cardExpenses, cards) {
   return cardExpenses.flatMap((expense) => {
     const card = cards.find((candidate) => candidate.id === expense.cardId) ?? {}
-    const plan = installmentPlan(expense, card)
-    return plan.map((part, index) => ({
-      expense,
-      card,
-      part,
-      from: index === 0 ? shift(expense.date, -DAYS_BEFORE) : shift(part.due, -DAYS_BEFORE_DUE),
-      to: shift(part.due, DAYS_AFTER_DUE),
-      near: index === 0 ? expense.date : part.due,
-      amounts: index === 0 ? [part.amount, expense.amount] : [part.amount],
-    }))
+    return matchSlots(expense, card).map((slot) => ({ ...slot, expense, card }))
   })
 }
 
@@ -339,7 +320,7 @@ function markSimilar(drafts, { cards, cardExpenses, movements, categories }, tod
       if (draft.status !== 'new' || movement.type !== 'expense' || (movement.currency ?? 'ARS') !== currency) continue
       if (loose ? movement.date !== slot.expense.date : movement.date < slot.from || movement.date > slot.to) continue
       const gap = Math.min(...slot.amounts.map((amount) => Math.abs(movement.amount - amount)))
-      if (!(gap < (loose ? movement.amount * LOOSE : CLOSE[currency]))) continue
+      if (!(gap < (loose ? movement.amount * LOOSE_MATCH : CLOSE[currency]))) continue
       const sameCategory = slot.expense.categoryId && root(slot.expense.categoryId) === root(movement.categoryId) ? 0 : 1
       const score = [sameCategory, Math.abs(Date.parse(movement.date) - Date.parse(slot.near)), gap]
       // The first part of the score that differs decides.

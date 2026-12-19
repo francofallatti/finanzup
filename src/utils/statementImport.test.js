@@ -317,6 +317,50 @@ describe('statementDrafts', () => {
     expect(result.map((draft) => draft.status)).toEqual(['similar', 'new'])
   })
 
+  describe('statementDrafts: what was written down in the expense manager', () => {
+    // The kiosk (05-03, $ 4.500,50) goes in the statement that closes on 05-28 and is due on 06-08.
+    const spent = (changes) => ({ id: 'm1', date: '2026-06-05', type: 'expense', amount: 4500, description: 'Kiosco', ...changes })
+    const withMovements = (movements, expenses = []) =>
+      statementDrafts(statement, { card, expenses, movements, merchants, categories, today: '2026-07-01' })
+
+    it('marks a purchase written down between three days before it and twenty after it is due', () => {
+      const [, kiosk] = withMovements([spent()])
+      expect(kiosk).toMatchObject({ status: 'similar', similarIn: 'movements', similarTo: { id: 'm1' } })
+      expect(withMovements([spent({ date: '2026-04-30' })])[1].status).toBe('similar')
+      expect(withMovements([spent({ date: '2026-06-28' })])[1].status).toBe('similar')
+      expect(withMovements([spent({ date: '2026-04-29' })])[1].status).toBe('new')
+      expect(withMovements([spent({ date: '2026-06-29' })])[1].status).toBe('new')
+    })
+
+    it('takes about the same amount only the very day of the purchase', () => {
+      // The taxi was $ 2.300 on 05-02: $ 2.340 is less than 2% away.
+      const taxi = (date) => withMovements([spent({ date, amount: 2340, description: 'Taxi' })])[0].status
+      expect(taxi('2026-05-02')).toBe('similar')
+      expect(taxi('2026-05-03')).toBe('new')
+    })
+
+    it('finds an installment written down when it was paid', () => {
+      // The 6 installments of $ 10.000,33 of a purchase of 02-10: the third one is due on 05-08.
+      const [, , , furniture] = withMovements([spent({ date: '2026-05-08', amount: 10000, description: 'Muebles' })])
+      expect(furniture).toMatchObject({ status: 'similar', similarIn: 'movements' })
+    })
+
+    it('leaves out incomes, another currency and refunds, and pairs each one with a single row', () => {
+      expect(withMovements([spent({ type: 'income' })])[1].status).toBe('new')
+      expect(withMovements([spent({ date: '2026-05-05', amount: 150, currency: 'USD' })])[2].status).toBe('similar')
+      expect(withMovements([spent({ date: '2026-05-05', amount: 150 })])[2].status).toBe('new')
+      const kiosk = statement.rows[1]
+      const twice = { ...statement, rows: [kiosk, { ...kiosk, voucher: '999999' }, { ...kiosk, voucher: '999998', pesos: -4500.5 }] }
+      const result = statementDrafts(twice, { card, expenses: [], movements: [spent()], merchants, categories, today: '2026-07-01' })
+      expect(result.map((draft) => draft.status)).toEqual(['similar', 'new', 'new'])
+    })
+
+    it('tells one loaded by hand on the card first', () => {
+      const byHand = [{ id: 'e1', cardId: 'c1', date: '2026-05-03', description: 'Kiosco', amount: 4500, installments: 1 }]
+      expect(withMovements([spent()], byHand)[1]).toMatchObject({ status: 'similar', similarIn: 'cards', similarTo: { id: 'e1' } })
+    })
+  })
+
   it('does not compare with the ones imported from a statement', () => {
     const other = { id: 'imp-x', cardId: 'c1', date: '2026-05-03', description: 'Otro', amount: 4500.5, installments: 1, statementText: 'OTRO', voucher: '111111' }
     expect(drafts([other])[1].status).toBe('new')

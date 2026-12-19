@@ -11,6 +11,8 @@ import { readStatement, statementDates, statementDrafts } from '../../utils/stat
 const STATUS_NOTES = {
   imported: 'Ya importado',
   similar: 'Parecido a uno cargado',
+  // Written down by hand in the expense manager (`similarIn: 'movements'`).
+  movements: 'Parecido a un gasto del gestor de gastos',
   future: 'Fecha futura',
 }
 
@@ -19,12 +21,20 @@ const cents = (amount) => Math.round(amount * 100)
 // Imports the statement of a card from the PDF of the bank: reads the file (`readFile`, which
 // gives its text as the PDF places it), shows each purchase with the description and the
 // category it would be saved with, both editable, and loads the ticked ones.
-// `onImport({ card, expenses, statements, learned })` saves them: `statements` are the real
-// dates the statement brings and `learned` the descriptions typed over a text of the
-// statement (`{ name, pattern }`), to keep for the next one.
+// `movements` are the ones of the expense manager: a purchase already written down there by
+// hand starts unticked, as one loaded by hand on the card does (statementDrafts).
+// A row that looks like one already loaded (`similar`) starts unticked: the one there is stays.
+// Ticked, the one of the statement takes its place, and the one there is is deleted, unless
+// "Conservar los dos" is chosen on the row; two buttons above the table do it for all of them.
+// `onImport({ card, expenses, statements, learned, replaced })` saves them: `statements` are the
+// real dates the statement brings, `learned` the descriptions typed over a text of the
+// statement (`{ name, pattern }`), to keep for the next one, and `replaced` what the ticked
+// rows take the place of (`{ expenses, movements }`: the ids of the card expenses and of the
+// movements of the expense manager to delete).
 export default function StatementImportModal({
   cards,
   expenses,
+  movements = [],
   merchants,
   categories,
   today,
@@ -50,8 +60,8 @@ export default function StatementImportModal({
   const card = cards.find((item) => item.id === cardId)
   const offered = useMemo(() => categoryTree(categoriesOfKind(activeCategories(categories), 'expense')), [categories])
   const drafts = useMemo(
-    () => (file && card ? statementDrafts(file.statement, { card, expenses, merchants, categories, today }) : []),
-    [file, card, expenses, merchants, categories, today],
+    () => (file && card ? statementDrafts(file.statement, { card, expenses, movements, merchants, categories, today }) : []),
+    [file, card, expenses, movements, merchants, categories, today],
   )
   const dates = useMemo(() => (file && card ? statementDates(file.statement, card) : []), [file, card])
 
@@ -79,11 +89,16 @@ export default function StatementImportModal({
   const rows = drafts.map((draft) => {
     const edit = edits[draft.expense.id] ?? {}
     const blocked = draft.status === 'imported' || draft.status === 'future'
+    const similar = draft.status === 'similar'
+    const picked = !blocked && (edit.picked ?? (draft.status === 'new' && !draft.row.tax))
     return {
       ...draft,
       blocked,
+      similar,
+      // Ticked, one that looks like one already loaded takes its place, unless both are kept.
+      replaces: similar && picked && !edit.keepBoth,
       // A tax starts unticked: some are paid and some are given back.
-      picked: !blocked && (edit.picked ?? (draft.status === 'new' && !draft.row.tax)),
+      picked,
       description: edit.description ?? draft.expense.description,
       categoryId: edit.categoryId ?? draft.expense.categoryId ?? '',
     }
@@ -91,6 +106,18 @@ export default function StatementImportModal({
   const change = (id, changes) => setEdits((prev) => ({ ...prev, [id]: { ...prev[id], ...changes } }))
 
   const picked = rows.filter((row) => row.picked)
+  const similarRows = rows.filter((row) => row.similar)
+  const replacing = rows.filter((row) => row.replaces)
+  const replacedIn = (where) => replacing.filter((row) => row.similarIn === where).map((row) => row.similarTo.id)
+  const replaced = { expenses: replacedIn('cards'), movements: replacedIn('movements') }
+  // The ones that look like one already loaded, all at once: the statement's in their place, or none.
+  const keepAll = (fromStatement) =>
+    setEdits((prev) => ({
+      ...prev,
+      ...Object.fromEntries(
+        similarRows.map((row) => [row.expense.id, { ...prev[row.expense.id], picked: fromStatement, keepBoth: false }]),
+      ),
+    }))
   const unnamed = picked.some((row) => !row.description.trim())
   // Every expense goes in a category: the ticked rows that still have none hold the import.
   const unfiled = picked.filter((row) => !row.categoryId).length
@@ -129,6 +156,7 @@ export default function StatementImportModal({
         }),
         statements: dates,
         learned: remember ? learned : [],
+        replaced,
       })
     } catch (importError) {
       setError(importError.message)
@@ -137,11 +165,22 @@ export default function StatementImportModal({
   }
 
   const skipped = file?.statement.skipped ?? []
-  const allPicked = rows.some((row) => !row.blocked) && rows.every((row) => row.blocked || row.picked)
+  // "Elegir todos" leaves alone the ones that look like one already loaded: they have their own buttons.
+  const pickable = rows.filter((row) => !row.blocked && !row.similar)
+  const allPicked = pickable.length > 0 && pickable.every((row) => row.picked)
   const pickAll = (value) =>
-    setEdits((prev) =>
-      Object.fromEntries(rows.map((row) => [row.expense.id, { ...prev[row.expense.id], picked: !row.blocked && value }])),
-    )
+    setEdits((prev) => ({
+      ...prev,
+      ...Object.fromEntries(pickable.map((row) => [row.expense.id, { ...prev[row.expense.id], picked: value }])),
+    }))
+  const replacedCount = replacing.length
+  const replacedNote = [
+    replaced.movements.length > 0 &&
+      `${replaced.movements.length} del gestor de gastos`,
+    replaced.expenses.length > 0 && `${replaced.expenses.length} cargado${replaced.expenses.length === 1 ? '' : 's'} a mano en la tarjeta`,
+  ]
+    .filter(Boolean)
+    .join(' y ')
 
   return (
     <div
@@ -195,6 +234,23 @@ export default function StatementImportModal({
                 )}
               </p>
 
+              {similarRows.length > 0 && (
+                <div className="import__similar" role="group" aria-label="Los parecidos a gastos ya cargados">
+                  <span>
+                    {similarRows.length === 1
+                      ? 'Un consumo se parece a un gasto que ya cargaste.'
+                      : `${similarRows.length} consumos se parecen a gastos que ya cargaste.`}{' '}
+                    ¿Con cuál te quedás?
+                  </span>
+                  <button type="button" className="ghost-button" onClick={() => keepAll(true)}>
+                    Con los del resumen
+                  </button>
+                  <button type="button" className="ghost-button" onClick={() => keepAll(false)}>
+                    Con los que ya están
+                  </button>
+                </div>
+              )}
+
               <div className="table-wrapper import__rows">
                 <table className="import-table">
                   <thead>
@@ -245,12 +301,30 @@ export default function StatementImportModal({
                               {STATUS_NOTES[row.status] && (
                                 <em>
                                   {' '}
-                                  · {STATUS_NOTES[row.status]}
+                                  · {STATUS_NOTES[row.similarIn === 'movements' ? 'movements' : row.status]}
                                   {row.similarTo &&
-                                    `: «${row.similarTo.description}» (${formatIn(row.similarTo.amount, row.similarTo.currency ?? 'ARS')})`}
+                                    `: «${row.similarTo.description}» (${formatIn(row.similarTo.amount, row.similarTo.currency ?? 'ARS')}${
+                                      row.similarIn === 'movements' ? ` · ${formatIsoDate(row.similarTo.date)}` : ''
+                                    })`}
                                 </em>
                               )}
                             </span>
+                            {row.similar && row.picked && (
+                              <select
+                                className="import-table__keep"
+                                aria-label={`Qué hacer con «${row.similarTo.description}»`}
+                                value={row.replaces ? 'replace' : 'both'}
+                                onChange={(event) => change(expense.id, { keepBoth: event.target.value === 'both' })}
+                              >
+                                <option value="replace">
+                                  Borrar «{row.similarTo.description}»{row.similarIn === 'movements' ? ' del gestor' : ''} y quedarme con este
+                                </option>
+                                <option value="both">Conservar los dos</option>
+                              </select>
+                            )}
+                            {row.similar && !row.picked && (
+                              <span className="import-table__note">Te quedás con el que ya está</span>
+                            )}
                           </td>
                           <td>
                             <select
@@ -311,6 +385,12 @@ export default function StatementImportModal({
             </>
           )}
 
+          {replacedCount > 0 && (
+            <p className="modal__hint import__blocker">
+              Se borra{replacedCount === 1 ? '' : 'n'} {replacedCount === 1 ? 'un gasto ya cargado' : `${replacedCount} gastos ya cargados`}{' '}
+              ({replacedNote}): los reemplazan los del resumen.
+            </p>
+          )}
           {file && picked.length > 0 && blocker && <p className="modal__hint import__blocker">{blocker}: completala para importar.</p>}
           {error && <p className="modal__error">{error}</p>}
 
@@ -325,7 +405,11 @@ export default function StatementImportModal({
               title={blocker || undefined}
               onClick={submit}
             >
-              {saving ? 'Importando…' : `Importar ${picked.length} ${picked.length === 1 ? 'consumo' : 'consumos'}`}
+              {saving
+                ? 'Importando…'
+                : `Importar ${picked.length} ${picked.length === 1 ? 'consumo' : 'consumos'}${
+                    replacedCount > 0 ? ` y borrar ${replacedCount}` : ''
+                  }`}
             </button>
           </div>
         </div>

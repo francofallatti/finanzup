@@ -537,6 +537,26 @@ const addDays = (day, count) => {
   return date.toISOString().slice(0, 10)
 }
 
+// How long before a purchase, and after one of its installments is due, the same expense may
+// have been written down by hand in the expense manager: the day it was made, or when its
+// statement was paid. And how far off its amount may be the very day of the purchase (a tip,
+// a figure rounded by eye). Both imports use them: from another app and from a statement.
+export const MATCH_DAYS = { before: 3, beforeDue: 45, afterDue: 20 }
+export const LOOSE_MATCH = 0.02
+
+// When and for how much `expense` of `card` may show up as an expense loaded by hand: one
+// slot per installment (`part`, from installmentPlan), from the purchase (or a while before it
+// is due) until a while after it is due, and `near`, the day it is most likely. The first one
+// also takes the whole amount.
+export const matchSlots = (expense, card) =>
+  installmentPlan(expense, card ?? {}).map((part, index) => ({
+    part,
+    from: index === 0 ? addDays(expense.date, -MATCH_DAYS.before) : addDays(part.due, -MATCH_DAYS.beforeDue),
+    to: addDays(part.due, MATCH_DAYS.afterDue),
+    near: index === 0 ? expense.date : part.due,
+    amounts: index === 0 ? [part.amount, expense.amount] : [part.amount],
+  }))
+
 // What was bought in `month` ('YYYY-MM') with every card: each purchase made that month, at
 // its full amount whatever its installments, since it is what the month's spending limit is
 // measured against. In pesos: with `dollars` (see statementRate) the expenses in dollars

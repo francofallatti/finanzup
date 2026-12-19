@@ -99,6 +99,7 @@ describe('StatementImportModal', () => {
     await waitFor(() => expect(onImport).toHaveBeenCalled())
     expect(onImport).toHaveBeenCalledWith({
       card: visa,
+      replaced: { expenses: [], movements: [] },
       expenses: [
         {
           id: 'imp-c1-2026-05-03-512300',
@@ -150,6 +151,49 @@ describe('StatementImportModal', () => {
     expect(screen.getByLabelText('Importar KIOSCO LA ESQUINA').checked).toBe(false)
     expect(screen.getByText(/Parecido a uno cargado: «Kiosco» \(\$\s4\.500\)/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Importar 0 consumos' }).disabled).toBe(true)
+  })
+
+  it('unticks a purchase already written down in the expense manager, and says when', async () => {
+    const movements = [{ id: 'm1', date: '2026-05-20', type: 'expense', amount: 4500, description: 'Kiosco del barrio' }]
+    const { choose } = open({ movements })
+    await choose()
+    expect(screen.getByLabelText('Importar KIOSCO LA ESQUINA').checked).toBe(false)
+    expect(screen.getByText(/Parecido a un gasto del gestor de gastos: «Kiosco del barrio» \(\$\s4\.500 · 20\/05\/2026\)/)).toBeTruthy()
+  })
+
+  it('replaces the ones already loaded with the statement, all at once or one by one', async () => {
+    const movements = [{ id: 'm1', date: '2026-05-20', type: 'expense', amount: 4500, description: 'Kiosco del barrio' }]
+    const { choose, onImport } = open({ movements })
+    await choose()
+    expect(screen.getByText(/Un consumo se parece a un gasto que ya cargaste/)).toBeTruthy()
+    expect(screen.getByText('Te quedás con el que ya está')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Con los del resumen' }))
+    expect(screen.getByLabelText('Importar KIOSCO LA ESQUINA').checked).toBe(true)
+    expect(screen.getByLabelText('Qué hacer con «Kiosco del barrio»').value).toBe('replace')
+    expect(screen.getByText(/Se borra un gasto ya cargado \(1 del gestor de gastos\)/)).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Categoría de KIOSCO LA ESQUINA'), { target: { value: 'cat-comida' } })
+
+    // Keeping both deletes nothing.
+    fireEvent.change(screen.getByLabelText('Qué hacer con «Kiosco del barrio»'), { target: { value: 'both' } })
+    expect(screen.getByRole('button', { name: 'Importar 2 consumos' })).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Qué hacer con «Kiosco del barrio»'), { target: { value: 'replace' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Importar 2 consumos y borrar 1' }))
+    await waitFor(() => expect(onImport).toHaveBeenCalled())
+    expect(onImport.mock.calls[0][0].replaced).toEqual({ expenses: [], movements: ['m1'] })
+  })
+
+  it('goes back to the ones already loaded, and leaves them out of "Elegir todos"', async () => {
+    const expenses = [{ id: 'e2', cardId: 'c1', date: '2026-05-03', description: 'Kiosco', amount: 4500, installments: 1 }]
+    const { choose } = open({ expenses })
+    await choose()
+    fireEvent.click(screen.getByRole('button', { name: 'Con los del resumen' }))
+    expect(screen.getByText(/1 cargado a mano en la tarjeta/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Con los que ya están' }))
+    expect(screen.getByLabelText('Importar KIOSCO LA ESQUINA').checked).toBe(false)
+    fireEvent.click(screen.getByLabelText('Elegir todos'))
+    fireEvent.click(screen.getByLabelText('Elegir todos'))
+    expect(screen.getByLabelText('Importar KIOSCO LA ESQUINA').checked).toBe(false)
   })
 
   it('says why a file could not be read', async () => {
