@@ -113,7 +113,7 @@ export default function ExternalImportModal({ current, onImport, onClose, readFi
   const entries = useMemo(() => {
     const currencyOf = new Map(base.accounts.map((account) => [account.id, account.currency]))
     return accountEntries(accountPayments(base.cards, base.cardExpenses, today, dollars), base.movements).filter(
-      (entry) => currencyOf.get(entry.accountId) === (entry.movement?.currency ?? 'ARS'),
+      (entry) => currencyOf.get(entry.accountId) === entry.currency,
     )
   }, [base, today, dollars])
 

@@ -91,13 +91,15 @@ export const transfersNet = (transfers, id) =>
 // statement made from one (`payments`, accountPayments in utils/cards.js) takes its amount,
 // and each movement of the expense manager that names one (`accountId`) adds it when it is
 // income and takes it when it is an expense. Each entry keeps where it came from (`payment`
-// or `movement`).
+// or `movement`) and its `currency`: a payment's own (its dollars can come out of an account in
+// dollars), a movement's, or pesos.
 export const accountEntries = (payments, movements) => [
   ...payments.map((payment) => ({
     id: `payment-${payment.id}`,
     date: payment.date,
     accountId: payment.accountId,
     amount: -payment.amount,
+    currency: payment.currency ?? 'ARS',
     payment,
   })),
   ...movements
@@ -107,6 +109,7 @@ export const accountEntries = (payments, movements) => [
       date: movement.date,
       accountId: movement.accountId,
       amount: movement.type === 'income' ? movement.amount : -movement.amount,
+      currency: movement.currency ?? 'ARS',
       movement,
     })),
 ]

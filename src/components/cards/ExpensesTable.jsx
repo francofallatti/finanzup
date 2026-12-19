@@ -2,13 +2,14 @@ import { useState } from 'react'
 import { Eye, Pencil, Plus, Repeat, Trash2 } from 'lucide-react'
 import ConfirmButton from '../ConfirmButton.jsx'
 import CategoryIcon from '../categories/CategoryIcon.jsx'
-import { dollarKind, isRefund, openMonth, statementRows } from '../../utils/cards.js'
+import { dollarKind, isRefund, openMonth, statementMonth, statementRows } from '../../utils/cards.js'
 import { categoryLabel } from '../../utils/categories.js'
 import { formatARS, formatIn, formatIsoDate, formatMonth, formatPesosAndDollars } from '../../utils/format.js'
 
 const monthLabel = (month) => formatMonth(new Date(`${month}-15T12:00`))
-// The expenses of the open statement (openMonth: with every card, the oldest of the open
-// ones, since each card closes on its own day), as the bank lists them: one row per expense
+// The expenses of the open statement, as the bank lists them. With every card, each card's
+// own open one: each closes on its own day, so one that already closed (and maybe was paid)
+// does not show while another is still open. Its rows: one row per expense
 // with an installment on it and the amount of that installment (statementRows), with the
 // total of the statement at the foot. The other statements are in "Resúmenes".
 // The tabs narrow it to one card, and the chart with it.
@@ -43,7 +44,11 @@ export default function ExpensesTable({
   const shownCards = cardFilter === 'all' ? cards : cards.filter((card) => card.id === cardFilter)
   const open = openMonth(shownCards, today)
   const month = viewed ?? open
-  const byStatement = statementRows(expenses, cards, month)
+  // The open month of each card shown; one name when they all share it.
+  const openMonths = [...new Set(shownCards.map((card) => statementMonth(today, card)))]
+  const byStatement = statementRows(expenses, cards, viewed ?? ((card) => statementMonth(today, card)))
+  const footLabel =
+    viewed || openMonths.length <= 1 ? `Total del resumen de ${monthLabel(month)}` : 'Total de los resúmenes abiertos'
   const categoryOf = (expense) => categories.find((category) => category.id === expense.categoryId)
 
   // Each amount in the currency of its expense; one in dollars says on hover what it is in
@@ -207,7 +212,10 @@ export default function ExpensesTable({
       )}
 
       <div className="table-wrapper">
-        <table className="expenses-table" aria-label={`Resumen de ${monthLabel(month)}`}>
+        <table
+          className="expenses-table"
+          aria-label={viewed || openMonths.length <= 1 ? `Resumen de ${monthLabel(month)}` : 'Resúmenes abiertos'}
+        >
           <colgroup>
             <col className="expenses-table__date" />
             <col />
@@ -260,8 +268,7 @@ export default function ExpensesTable({
             <tfoot>
               <tr>
                 <td colSpan={4}>
-                  Total del resumen de {monthLabel(month)} · {byStatement.rows.length}{' '}
-                  {byStatement.rows.length === 1 ? 'gasto' : 'gastos'}
+                  {footLabel} · {byStatement.rows.length} {byStatement.rows.length === 1 ? 'gasto' : 'gastos'}
                 </td>
                 <td className="num" colSpan={2}>
                   <strong>{formatPesosAndDollars(byStatement.pesos, byStatement.usd)}</strong>

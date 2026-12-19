@@ -3515,6 +3515,36 @@ h3 .categories__spent {
   width: 110px;
 }
 
+/* The warning of a possible duplicate expense, before saving it. */
+.duplicate__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #facc15;
+}
+
+.duplicate__match {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border-radius: 10px;
+}
+
+.duplicate__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.duplicate__text .muted {
+  font-size: 13px;
+}
+
 /* Above the table, while it shows a statement other than the open one. */
 .expenses-viewing {
   display: flex;

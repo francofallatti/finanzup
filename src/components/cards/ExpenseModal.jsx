@@ -1,11 +1,13 @@
 import { useRef, useState } from 'react'
-import { X } from 'lucide-react'
+import { AlertTriangle, X } from 'lucide-react'
 import { useCloseOnEscape } from '../../hooks/useCloseOnEscape.js'
-import { installmentPlan } from '../../utils/cards.js'
+import { findDuplicate, installmentPlan } from '../../utils/cards.js'
+import CategoryIcon from '../categories/CategoryIcon.jsx'
 import LearnKeyword from '../categories/LearnKeyword.jsx'
 import {
   activeCategories,
   canLearnKeyword,
+  categoryLabel,
   categoryTree,
   findLearnError,
   suggestCategory,
@@ -22,12 +24,16 @@ const MAX_INSTALLMENTS = 120
 // `{ repeats }`, whether it is to repeat every month from now on.
 // "Devolución" loads a refund: the same expense with its amount in negative, in one
 // payment and never repeating. The form always asks for the amount in positive.
+// Before saving, it looks among `expenses` (all of them) for one just like it (findDuplicate:
+// the same card, month, amount and currency) and, if there is one, asks first: "Cancelar" goes
+// back to the form and "Guardar" saves it anyway. Editing asks only when one of those changed.
 export default function ExpenseModal({
   cards,
   categories,
   initialCardId,
   editing = null,
   repeating = false,
+  expenses = [],
   today,
   onSubmit,
   onClose,
@@ -46,8 +52,13 @@ export default function ExpenseModal({
   }))
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  // While it asks about a possible duplicate: the expense to save, what goes with it and the
+  // one it looks like.
+  const [duplicate, setDuplicate] = useState(null)
+  const similarCategory = duplicate && categories.find((item) => item.id === duplicate.similar.categoryId)
   const pressedBackdrop = useRef(false)
-  useCloseOnEscape(onClose)
+  // Escape on the warning of a duplicate goes back to the form, as "Cancelar" does.
+  useCloseOnEscape(duplicate ? () => setDuplicate(null) : onClose)
 
   const update = (field) => (event) => setForm((prev) => ({ ...prev, [field]: event.target.value }))
   // The category follows the description (the keywords of the categories) until one is
@@ -86,7 +97,9 @@ export default function ExpenseModal({
   const plan = validPlan ? installmentPlan({ date: form.date, amount, installments }, card) : null
   // With a closing day the exact day is known; without one, only the month.
   const dueLabel = ({ due }) =>
-    card?.closingDay || card?.statements?.length ? `el ${formatIsoDate(due)}` : `en ${formatMonth(new Date(`${due.slice(0, 7)}-15T12:00`))}`
+    card?.closingDay || card?.statements?.length
+      ? `el ${formatIsoDate(due)}`
+      : `en ${formatMonth(new Date(`${due.slice(0, 7)}-15T12:00`))}`
 
   const submit = async (event) => {
     event.preventDefault()
@@ -102,20 +115,32 @@ export default function ExpenseModal({
     if (learnError) return setError(learnError)
 
     setError('')
+    const expense = {
+      id: editing?.id ?? crypto.randomUUID(),
+      cardId: form.cardId,
+      date: form.date,
+      description,
+      // Cents at most.
+      amount: (form.refund ? -1 : 1) * (Math.round(amount * 100) / 100),
+      installments,
+      ...(form.currency === 'USD' && { currency: 'USD' }),
+      categoryId: form.categoryId,
+    }
+    const extra = { repeats, ...(learn && { learn }) }
+    const changed =
+      !editing ||
+      ['cardId', 'amount'].some((field) => editing[field] !== expense[field]) ||
+      (editing.currency ?? 'ARS') !== (expense.currency ?? 'ARS') ||
+      editing.date.slice(0, 7) !== expense.date.slice(0, 7)
+    const similar = changed && findDuplicate(expense, expenses)
+    if (similar) return setDuplicate({ expense, extra, similar })
+    await save(expense, extra)
+  }
+
+  const save = async (expense, extra) => {
     setSaving(true)
     try {
-      const expense = {
-        id: editing?.id ?? crypto.randomUUID(),
-        cardId: form.cardId,
-        date: form.date,
-        description,
-        // Cents at most.
-        amount: (form.refund ? -1 : 1) * (Math.round(amount * 100) / 100),
-        installments,
-        ...(form.currency === 'USD' && { currency: 'USD' }),
-        categoryId: form.categoryId,
-      }
-      await onSubmit(expense, { repeats, ...(learn && { learn }) })
+      await onSubmit(expense, extra)
     } catch (saveError) {
       setError(saveError.message)
       setSaving(false)
@@ -140,7 +165,58 @@ export default function ExpenseModal({
           </button>
         </div>
 
-        <form className="modal__form" onSubmit={submit}>
+        {duplicate && (
+          <div
+            className="modal__form"
+            role="alertdialog"
+            aria-labelledby="duplicate-title"
+            aria-describedby="duplicate-text"
+          >
+            <h4 id="duplicate-title" className="duplicate__title">
+              <AlertTriangle size={18} /> Posible gasto duplicado
+            </h4>
+            <p id="duplicate-text">
+              Ya registraste un consumo similar este mes en esta tarjeta. ¿Estás seguro de que querés guardarlo?
+            </p>
+            {/* The one already loaded, with the icon of its category, as in the table. */}
+            <div className="duplicate__match">
+              {similarCategory ? (
+                <CategoryIcon icon={similarCategory.icon} color={similarCategory.color} />
+              ) : (
+                <span className="movements__none" />
+              )}
+              <div className="duplicate__text">
+                <strong>{duplicate.similar.description}</strong>
+                <span className="muted">
+                  {similarCategory ? categoryLabel(similarCategory, categories) : 'Sin categoría'} ·{' '}
+                  {formatIsoDate(duplicate.similar.date)}
+                </span>
+              </div>
+              <strong>
+                {duplicate.similar.currency === 'USD'
+                  ? `US${formatUSD(Math.abs(duplicate.similar.amount))}`
+                  : formatARS(Math.abs(duplicate.similar.amount))}
+              </strong>
+            </div>
+            {error && <p className="modal__error">{error}</p>}
+            <div className="modal__actions">
+              <button type="button" className="ghost-button" onClick={() => setDuplicate(null)}>
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="add-button"
+                disabled={saving}
+                autoFocus
+                onClick={() => save(duplicate.expense, duplicate.extra)}
+              >
+                {saving ? 'Guardando…' : 'Guardar'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        <form className="modal__form" onSubmit={submit} style={duplicate ? { display: 'none' } : undefined}>
           <div className="segmented segmented--full" role="group" aria-label="Tipo de gasto">
             {[
               { refund: false, label: 'Compra' },
@@ -203,8 +279,12 @@ export default function ExpenseModal({
               Todavía no hay categorías de gastos: <a href="/categories">creá una</a> para poder guardar.
             </p>
           )}
-          {suggested && <p className="modal__hint">Sugerida por «{suggested.keyword}», una palabra clave de la categoría.</p>}
-          {learns && <LearnKeyword category={category} description={form.description} keyword={keyword} onChange={setKeyword} />}
+          {suggested && (
+            <p className="modal__hint">Sugerida por «{suggested.keyword}», una palabra clave de la categoría.</p>
+          )}
+          {learns && (
+            <LearnKeyword category={category} description={form.description} keyword={keyword} onChange={setKeyword} />
+          )}
 
           <div className="modal__row">
             <label>
@@ -222,38 +302,38 @@ export default function ExpenseModal({
 
           {!form.refund && (
             <>
-          <div className="modal__row">
-            <label>
-              Cuotas
-              <input
-                type="number"
-                step="1"
-                min="1"
-                max={MAX_INSTALLMENTS}
-                value={form.repeats ? '1' : form.installments}
-                onChange={update('installments')}
-                disabled={form.repeats}
-              />
-            </label>
-          </div>
+              <div className="modal__row">
+                <label>
+                  Cuotas
+                  <input
+                    type="number"
+                    step="1"
+                    min="1"
+                    max={MAX_INSTALLMENTS}
+                    value={form.repeats ? '1' : form.installments}
+                    onChange={update('installments')}
+                    disabled={form.repeats}
+                  />
+                </label>
+              </div>
 
-          <label className="account-reserved">
-            <input
-              type="checkbox"
-              checked={form.repeats}
-              onChange={(event) => setForm((prev) => ({ ...prev, repeats: event.target.checked }))}
-            />
-            <span>Se repite todos los meses (suscripción, débito automático)</span>
-          </label>
-          {form.repeats && form.date && (
-            <p className="modal__hint">
-              Se carga solo cada mes, el día {Number(form.date.slice(8))}, con estos datos. Si cambia el precio, editá
-              el último: vale para ese y los que vienen, los anteriores no cambian.
-            </p>
-          )}
-          {repeating && !form.repeats && (
-            <p className="modal__hint">Deja de cargarse desde ahora. Los que ya están quedan.</p>
-          )}
+              <label className="account-reserved">
+                <input
+                  type="checkbox"
+                  checked={form.repeats}
+                  onChange={(event) => setForm((prev) => ({ ...prev, repeats: event.target.checked }))}
+                />
+                <span>Se repite todos los meses (suscripción, débito automático)</span>
+              </label>
+              {form.repeats && form.date && (
+                <p className="modal__hint">
+                  Se carga solo cada mes, el día {Number(form.date.slice(8))}, con estos datos. Si cambia el precio,
+                  editá el último: vale para ese y los que vienen, los anteriores no cambian.
+                </p>
+              )}
+              {repeating && !form.repeats && (
+                <p className="modal__hint">Deja de cargarse desde ahora. Los que ya están quedan.</p>
+              )}
             </>
           )}
           {form.refund && (
@@ -266,8 +346,8 @@ export default function ExpenseModal({
           {plan && plan.length > 1 && (
             <p className="modal__hint">
               Son {plan.length} cuotas de{' '}
-              {form.currency === 'USD' ? `US${formatUSD(plan[0].amount)}` : formatARS(plan[0].amount)}: la primera vence {dueLabel(plan[0])} y la
-              última {dueLabel(plan.at(-1))}.
+              {form.currency === 'USD' ? `US${formatUSD(plan[0].amount)}` : formatARS(plan[0].amount)}: la primera vence{' '}
+              {dueLabel(plan[0])} y la última {dueLabel(plan.at(-1))}.
             </p>
           )}
           {plan && plan.length === 1 && (card?.closingDay || card?.statements?.length > 0) && (
@@ -276,8 +356,10 @@ export default function ExpenseModal({
             </p>
           )}
           {form.currency === 'USD' && (
-            <p className="modal__hint">Se guarda en dólares y cuenta contra el límite al dólar de cada día (el tarjeta, o el oficial si la tarjeta
-              lo tiene elegido).</p>
+            <p className="modal__hint">
+              Se guarda en dólares y cuenta contra el límite al dólar de cada día (el tarjeta, o el oficial si la
+              tarjeta lo tiene elegido).
+            </p>
           )}
           {error && <p className="modal__error">{error}</p>}
 

@@ -84,7 +84,7 @@ export default function ExpensesApp({ initial }) {
     const currencyOf = new Map(accounts.map((account) => [account.id, account.currency]))
     const payments = accountPayments(cards, cardExpenses, today, dollars)
     const entries = accountEntries(payments, movements).filter(
-      (entry) => currencyOf.get(entry.accountId) === (entry.movement?.currency ?? 'ARS'),
+      (entry) => currencyOf.get(entry.accountId) === entry.currency,
     )
     return spendingBalances(accounts, transfers, entries)
   }, [accounts, transfers, cards, cardExpenses, today, dollars, movements])

@@ -181,10 +181,15 @@ describe('what goes through an account besides its transfers', () => {
 
   it('turns payments and movements into entries, leaving out the movements without an account', () => {
     expect(entries).toEqual([
-      { id: 'payment-visa-2026-10', date: '2026-11-02', accountId: 'a1', amount: -120000.5, payment },
-      { id: 'movement-m1', date: '2026-11-03', accountId: 'a1', amount: -30000, movement: expense },
-      { id: 'movement-m2', date: '2026-11-04', accountId: 'a1', amount: 500, movement: income },
+      { id: 'payment-visa-2026-10', date: '2026-11-02', accountId: 'a1', amount: -120000.5, currency: 'ARS', payment },
+      { id: 'movement-m1', date: '2026-11-03', accountId: 'a1', amount: -30000, currency: 'ARS', movement: expense },
+      { id: 'movement-m2', date: '2026-11-04', accountId: 'a1', amount: 500, currency: 'ARS', movement: income },
     ])
+  })
+
+  it('keeps the currency of a payment made in dollars', () => {
+    const [entry] = accountEntries([{ ...payment, id: 'visa-2026-10-usd', accountId: 'u1', currency: 'USD', amount: 10 }], [])
+    expect(entry).toMatchObject({ accountId: 'u1', amount: -10, currency: 'USD' })
   })
 
   it('moves the balance of its account, and of no other', () => {

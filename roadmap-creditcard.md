@@ -15,7 +15,6 @@ Lo que es de toda la app está en `ROADMAP.md`.
 - [ ] **Buscar en los gastos** (por descripción, por monto), ahora que la tabla muestra solo el resumen abierto.
 - [ ] **Importar resúmenes de otros bancos y en CSV.** Hoy lee el PDF de Visa y de Mastercard del Banco Galicia (`readStatement`): otro formato es otro lector que entregue las mismas filas.
 - [ ] **Los impuestos y las percepciones de un resumen importado**: hoy vienen como una fila más, sin tildar, y se elige cuáles cargar. Falta pulir: una categoría propia y recordar cuáles se cargan siempre.
-- [ ] **Pagar los dólares de un resumen desde una cuenta en dólares.** Hoy el pago sale entero de una cuenta en pesos, con los dólares a su cotización.
 - [ ] **Aviso al pasar el límite** al cargar un gasto. Hoy se puede cargar igual y la barra queda en rojo.
 
 ### 5. No necesario ahora (a futuro)
@@ -58,6 +57,8 @@ Lo que es de toda la app está en `ROADMAP.md`.
 
 ### 3. Uso diario
 
+- [x] **Pagar los dólares de un resumen desde una cuenta en dólares**: el formulario de pago elige si salen de la cuenta en pesos, a una cotización, o en dólares de una cuenta en dólares; las cuentas y el gestor de gastos los llevan en dólares.
+- [x] **Aviso de posible gasto duplicado** (issue #3): al cargar un gasto igual a otro del mismo mes en la misma tarjeta (mismo monto y moneda), pregunta antes de guardarlo.
 - [x] **La tabla de gastos por resumen**: muestra solo el resumen abierto, con la cuota que cada gasto tiene en él y el total al pie para compararlo con el PDF. Los anteriores se ven en "Resúmenes", que con todas las tarjetas tiene una pestaña por tarjeta, y su ojo los muestra en la tabla.
 - [x] **El pago de un resumen siempre va al gestor de gastos**: sin "No lo paso"; se elige un solo gasto o el detalle.
 - [x] **Un resumen pagado sale de "Resúmenes para pagar"**: la franja queda solo para lo que falta pagar (y el saldo financiado); el pago se ve y se edita en "Resúmenes".

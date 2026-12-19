@@ -32,6 +32,10 @@ const signed = (amount, currency) => `${amount < 0 ? '−' : '+'}${formatIn(Math
 // Under the tabs, the search: a text of the description, a category, an account and the
 // amount, from and up to (filterMovements). It offers the categories and the accounts the
 // month has movements in, and says how many are left; it is kept when the month changes.
+// The cards screen on the statement a payment comes from: its card, its month.
+const statementLink = (card, month) =>
+  `/credit-card?${new URLSearchParams({ card: card.id, ...(month && { statement: month }) })}`
+
 export default function MovementsList({
   movements,
   categories,
@@ -236,8 +240,8 @@ export default function MovementsList({
                     <div className="order__actions">
                       <a
                         className="order__edit"
-                        href="/credit-card"
-                        aria-label="Ir a las tarjetas de crédito"
+                        href={statementLink(card, movement.month)}
+                        aria-label={`Ver el resumen de ${card.name}`}
                         title="Viene del pago de un resumen: se cambia en Tarjetas de crédito"
                       >
                         <CreditCard size={14} />

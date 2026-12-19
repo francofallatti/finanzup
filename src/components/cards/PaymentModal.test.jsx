@@ -48,6 +48,35 @@ describe('PaymentModal', () => {
     expect(onSubmit).toHaveBeenCalledWith({ month: '2026-12', date: TODAY, time: NOW, dollar: 'card', rate: 1500, accountId: 'a1', expenses: 'detail' })
   })
 
+})
+
+describe('PaymentModal: the dollars from an account in dollars', () => {
+  const usdAccounts = [{ id: 'u1', name: 'Dólares', color: '#4ade80', currency: 'USD', balance: 500 }]
+
+  it('does not offer it without an account in dollars', () => {
+    setup()
+    expect(screen.queryByLabelText('Los dólares salen de')).toBeNull()
+  })
+
+  it('pays the dollars in dollars, without a rate, out of the account chosen', async () => {
+    const { onSubmit } = setup({ usdAccounts })
+    expect(screen.getByLabelText('Los dólares salen de').value).toBe('')
+    choose('Los dólares salen de', 'u1')
+    expect(screen.queryByLabelText('Pesos por dólar')).toBeNull()
+    expect(screen.getByText(/Pagás/).textContent).toMatch(/100\.000 en pesos y US\$10\.00 desde Dólares/)
+    save()
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled())
+    expect(onSubmit).toHaveBeenCalledWith({ month: '2026-12', date: TODAY, time: NOW, accountId: 'a1', usdAccountId: 'u1', expenses: 'detail' })
+  })
+
+  it('opens a payment made from one with its account', () => {
+    const card = { ...visa, payments: [{ month: '2026-12', date: TODAY, accountId: 'a1', usdAccountId: 'u1', expenses: 'total' }] }
+    setup({ card, usdAccounts })
+    expect(screen.getByLabelText('Los dólares salen de').value).toBe('u1')
+  })
+})
+
+describe('PaymentModal: the rest of the form', () => {
   it('follows the dollar chosen, and keeps what is typed for another one', async () => {
     const { onSubmit } = setup()
     choose('Los dólares los pagué', 'official')

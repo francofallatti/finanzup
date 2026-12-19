@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import AppMenu, { MenuButton, useAppMenu } from './components/AppMenu.jsx'
 import BackupModal from './components/BackupModal.jsx'
 import CardModal from './components/cards/CardModal.jsx'
@@ -62,10 +62,25 @@ export default function CreditCardsApp({ initial }) {
   const expenseCategories = useMemo(() => categories.filter((category) => category.kind === 'expense'), [categories])
   // 'all', or the id of the card the chart and the table are narrowed to.
   // Remembered between visits; a card that is gone counts as all of them.
-  const [cardFilter, setFilter] = useState(() => readPreference(FILTER_KEY, 'all'))
+  // A link can open a statement of a card (?card=<id>&statement=YYYY-MM, from the payment of a
+  // statement in the expense manager): that card, that statement, and the table in sight.
+  const [linked] = useState(() => {
+    const params = new URLSearchParams(window.location.search)
+    const card = initial.cards.find((item) => item.id === params.get('card'))
+    const month = params.get('statement')
+    return card ? { cardId: card.id, month: /^\d{4}-\d{2}$/.test(month ?? '') ? month : null } : null
+  })
+  const [cardFilter, setFilter] = useState(() => linked?.cardId ?? readPreference(FILTER_KEY, 'all'))
   // The statement the table shows when it is not the open one ('YYYY-MM'), picked with the eye
   // of a statement in "Resúmenes". Another card goes back to the open one.
-  const [viewedMonth, setViewedMonth] = useState(null)
+  const [viewedMonth, setViewedMonth] = useState(linked?.month ?? null)
+  useEffect(() => {
+    if (!linked) return
+    savePreference(FILTER_KEY, linked.cardId)
+    // The address goes back to plain /credit-card, so a reload opens it as usual.
+    window.history.replaceState(null, '', window.location.pathname)
+    requestAnimationFrame(() => document.getElementById('card-expenses')?.scrollIntoView())
+  }, [linked])
   const setCardFilter = useCallback((next) => {
     setFilter(next)
     savePreference(FILTER_KEY, next)
@@ -192,6 +207,11 @@ export default function CreditCardsApp({ initial }) {
   }
   const payingCard = paymentModal && cards.find((card) => card.id === paymentModal.cardId)
   // A statement is paid in pesos, so only from an account in pesos.
+  // The accounts in dollars the dollars of a statement can be paid from, in dollars.
+  const dollarAccounts = useMemo(
+    () => initial.accounts.filter((account) => account.currency === 'USD' && !account.portfolio),
+    [initial.accounts],
+  )
   const pesoAccounts = useMemo(
     // Not one tied to the portfolio: it takes its balance from there, a payment wouldn't change it.
     () => initial.accounts.filter((account) => account.currency === 'ARS' && !account.portfolio),
@@ -463,6 +483,7 @@ export default function CreditCardsApp({ initial }) {
           statement={statementSummary(payingCard, expenses, paymentModal.month, today, dollars)}
           dollars={dollars}
           accounts={pesoAccounts}
+          usdAccounts={dollarAccounts}
           today={today}
           onSubmit={(payment) => savePayment(payingCard.id, paymentModal.month, payment)}
           onClose={closePaymentModal}
@@ -520,6 +541,7 @@ export default function CreditCardsApp({ initial }) {
           initialCardId={selectedCard?.id ?? cards[0]?.id}
           editing={expenseModal.expense}
           repeating={repeatingIds.has(expenseModal.expense?.recurringId)}
+          expenses={expenses}
           today={today}
           onSubmit={saveExpense}
           onClose={closeExpenseModal}

@@ -90,14 +90,17 @@ describe('MovementsList', () => {
 })
 
 describe('MovementsList: the payment of a card statement', () => {
-  it('names its card with its color, and only links to the cards screen', () => {
+  it('names its card with its color, and only links to its statement in the cards screen', () => {
     const visa = { id: 'v', name: 'Visa', color: '#60a5fa' }
-    const payment = { id: 'p', date: '2026-11-12', type: 'expense', amount: 3000, description: 'Heladera · cuota 2/6', categoryId: 'food', accountId: 'bank', card: visa }
+    const payment = { id: 'p', date: '2026-11-12', type: 'expense', amount: 3000, description: 'Heladera · cuota 2/6', categoryId: 'food', accountId: 'bank', card: visa, month: '2026-11' }
     setup({ movements: [...movements, payment] })
     const row = screen.getByText('Heladera · cuota 2/6').closest('li')
     expect(row.textContent).toMatch(/Supermercado · Banco · Visa/)
     expect(row.querySelector('.card-list__chip').style.getPropertyValue('--card-color')).toBe('#60a5fa')
-    expect(within(row).getByRole('link', { name: 'Ir a las tarjetas de crédito' })).toBeTruthy()
+    // It opens that statement of that card.
+    expect(within(row).getByRole('link', { name: `Ver el resumen de ${visa.name}` }).getAttribute('href')).toBe(
+      `/credit-card?card=${visa.id}&statement=2026-11`,
+    )
     // A movement of the manager itself has no card to show.
     expect(screen.getByText('Verdulería').closest('li').querySelector('.card-list__chip')).toBeNull()
   })

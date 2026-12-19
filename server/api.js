@@ -249,7 +249,8 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null 
   const usedAccounts = ({ rules = true } = {}) =>
     new Set([
       ...readJson(dataFile('transfers.json')).flatMap((transfer) => [transfer.fromId, transfer.toId]),
-      ...readJson(dataFile('cards.json')).flatMap((card) => (card.payments ?? []).map((payment) => payment.accountId)),
+      ...readJson(dataFile('cards.json')).flatMap((card) => (card.payments ?? []).flatMap((payment) => [payment.accountId, payment.usdAccountId]),
+      ),
       ...readJson(dataFile('movements.json')).map((movement) => movement.accountId),
       ...(rules ? readJson(dataFile(MOVEMENT_RULES_FILE)).map((rule) => rule.accountId) : []),
     ])

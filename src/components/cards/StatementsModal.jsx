@@ -120,7 +120,10 @@ export default function StatementsModal({ cards, expenses, today, dollars, onPay
                           anterior
                         </span>
                       )}
-                      {statement.usd > 0 && paidUsd > 0 && (
+                      {statement.usd > 0 && paidUsd > 0 && statement.payment?.usdAccountId !== undefined && (
+                        <span className="muted">US{formatUSD(paidUsd)} pagados en dólares, desde una cuenta en dólares</span>
+                      )}
+                      {statement.usd > 0 && paidUsd > 0 && statement.payment?.usdAccountId === undefined && (
                         <span className="muted">
                           US{formatUSD(paidUsd)} = {dollarNote(card, statement, paidUsd)}
                           {statement.rate ? ` · todo en pesos: ${formatARS(inPesos)}` : ''}

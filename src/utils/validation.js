@@ -203,6 +203,9 @@ const isPayment = (payment) =>
   isOptional(payment.rate, isPositive) &&
   isOptional(payment.dollar, (dollar) => ['card', 'official', 'other'].includes(dollar)) &&
   isOptional(payment.accountId, isText) &&
+  // The account in dollars its dollars came out of, in dollars: then they have no rate.
+  isOptional(payment.usdAccountId, isText) &&
+  !(payment.usdAccountId !== undefined && payment.rate !== undefined) &&
   isOptional(payment.expenses, (expenses) => ['total', 'detail'].includes(expenses))
 
 const isPaymentList = (payments) =>

@@ -22,12 +22,15 @@ const KINDS = [
 // their rate), in the order of the accounts screen. One has to be chosen: the payment comes
 // out of it. A new payment starts on the main one, the first that is not reserved (or the
 // first at all); without any, it sends to make one.
+// `usdAccounts` are the ones in dollars: with any, the dollars of the statement can come out of
+// one of them, in dollars ("Los dólares salen de"), instead of being paid in pesos at a rate. Then
+// the payment has `usdAccountId` and no rate. A new payment starts paying them in pesos.
 // "En el gestor de gastos" says how it shows there (`expenses`), and it always does: as one
 // expense or as each expense of the statement (only when all of it is paid). A new payment
 // starts with what the last one chose (`payment-expenses` in localStorage).
 // `time` is when a new payment was loaded (HH:mm), which orders it in its day in the expense
 // manager; editing keeps it.
-// `onSubmit` gets the payment (`{ month, date, time?, pesos?, usd?, dollar?, rate?, accountId, expenses }`), or null to
+// `onSubmit` gets the payment (`{ month, date, time?, pesos?, usd?, dollar?, rate?, accountId, usdAccountId?, expenses }`), or null to
 // take it back, and throws with the reason when it can't be saved.
 const EXPENSES_KEY = 'payment-expenses'
 const lastExpenses = () => {
@@ -39,7 +42,16 @@ const lastExpenses = () => {
   }
 }
 
-export default function PaymentModal({ card, statement, dollars, accounts = [], today, onSubmit, onClose }) {
+export default function PaymentModal({
+  card,
+  statement,
+  dollars,
+  accounts = [],
+  usdAccounts = [],
+  today,
+  onSubmit,
+  onClose,
+}) {
   const { payment, pesos, usd, month } = statement
   // The rate of a kind on the day of the payment: that day's when it is in the past.
   const rateFor = (kind, date) => (date < today && rateOn(dollars?.history?.[kind], date)) || dollars?.[kind] || ''
@@ -58,8 +70,10 @@ export default function PaymentModal({ card, statement, dollars, accounts = [], 
         ? payment.accountId
         : payment
           ? ''
-          : (accounts.find((account) => !account.reserved) ?? accounts[0])?.id ?? '',
+          : ((accounts.find((account) => !account.reserved) ?? accounts[0])?.id ?? ''),
       expenses: payment?.expenses ?? lastExpenses(),
+      // '' pays the dollars in pesos at a rate; an id, out of that account in dollars.
+      usdAccountId: usdAccounts.some((account) => account.id === payment?.usdAccountId) ? payment.usdAccountId : '',
     }
   })
   const [error, setError] = useState('')
@@ -80,6 +94,9 @@ export default function PaymentModal({ card, statement, dollars, accounts = [], 
   const paidUsd = inPart ? Number(form.usd || 0) : usd
   const rate = Number(form.rate)
   const withDollars = usd > 0 && paidUsd > 0
+  const usdAccount = withDollars ? usdAccounts.find((account) => account.id === form.usdAccountId) : undefined
+  // Paid in pesos at a rate: the dollars count in the pesos that come out of the account.
+  const atRate = withDollars && !usdAccount
   const leftPesos = Math.max(Math.round((pesos - paidPesos) * 100) / 100, 0)
   const leftUsd = Math.max(Math.round((usd - paidUsd) * 100) / 100, 0)
   const hasLeft = leftPesos > 0 || leftUsd > 0
@@ -102,15 +119,16 @@ export default function PaymentModal({ card, statement, dollars, accounts = [], 
     if (!form.date || form.date > today) return setError('La fecha del pago no puede ser futura.')
     if (!(paidPesos >= 0 && paidPesos <= pesos)) return setError(`Los pesos pagados van de 0 a ${formatARS(pesos)}.`)
     if (!(paidUsd >= 0 && paidUsd <= usd)) return setError(`Los dólares pagados van de 0 a US${formatUSD(usd)}.`)
-    if (withDollars && !(rate > 0)) return setError('Poné a cuánto pagaste el dólar.')
+    if (atRate && !(rate > 0)) return setError('Poné a cuánto pagaste el dólar.')
     if (!form.accountId) return setError('Elegí de qué cuenta sale el pago.')
     send({
       month,
       date: form.date,
       ...(payment ? payment.time && { time: payment.time } : { time: nowTime() }),
       ...(hasLeft && { pesos: paidPesos, usd: paidUsd }),
-      ...(withDollars && { dollar: form.dollar, rate }),
+      ...(atRate && { dollar: form.dollar, rate }),
       accountId: form.accountId,
+      ...(usdAccount && { usdAccountId: usdAccount.id }),
       expenses,
     })
     try {
@@ -175,7 +193,40 @@ export default function PaymentModal({ card, statement, dollars, accounts = [], 
             </div>
           )}
 
-          {withDollars && (
+          {accounts.length === 0 ? (
+            <p className="modal__hint">
+              El pago sale de una cuenta en pesos y todavía no tenés ninguna: <a href="/accounts">creá una</a> para
+              poder registrarlo.
+            </p>
+          ) : (
+            <label>
+              Sale de la cuenta
+              <select value={form.accountId} onChange={update('accountId')}>
+                {!form.accountId && <option value="">Elegí una cuenta</option>}
+                {accounts.map((account) => (
+                  <option key={account.id} value={account.id}>
+                    {account.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          {withDollars && usdAccounts.length > 0 && (
+            <label>
+              Los dólares salen de
+              <select value={form.usdAccountId} onChange={update('usdAccountId')}>
+                <option value="">La cuenta del pago, en pesos</option>
+                {usdAccounts.map((account) => (
+                  <option key={account.id} value={account.id}>
+                    {account.name} (en dólares)
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          {atRate && (
             <>
               <div className="modal__row">
                 <label>
@@ -203,25 +254,6 @@ export default function PaymentModal({ card, statement, dollars, accounts = [], 
             </>
           )}
 
-          {accounts.length === 0 ? (
-            <p className="modal__hint">
-              El pago sale de una cuenta en pesos y todavía no tenés ninguna: <a href="/accounts">creá una</a> para poder
-              registrarlo.
-            </p>
-          ) : (
-            <label>
-              Sale de la cuenta
-              <select value={form.accountId} onChange={update('accountId')}>
-                {!form.accountId && <option value="">Elegí una cuenta</option>}
-                {accounts.map((account) => (
-                  <option key={account.id} value={account.id}>
-                    {account.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-
           <label>
             En el gestor de gastos
             <select value={expenses} onChange={update('expenses')}>
@@ -233,14 +265,24 @@ export default function PaymentModal({ card, statement, dollars, accounts = [], 
           </label>
           <p className="modal__hint">
             {expenses === 'detail'
-              ? 'Cada gasto del resumen aparece en el gestor de gastos el día del pago, en pesos y con su categoría.'
+              ? `Cada gasto del resumen aparece en el gestor de gastos el día del pago, ${
+                  usdAccount ? 'en su moneda' : 'en pesos'
+                } y con su categoría.`
               : 'Aparece en el gestor de gastos como un gasto sin categoría, el día del pago.'}
             {hasLeft && ' Al pagar una parte va siempre como un solo gasto, por lo pagado.'}
           </p>
 
           <p className="modal__hint">
-            Pagás en total{' '}
-            <strong>{formatARS(paidPesos + (withDollars && rate > 0 ? paidUsd * rate : 0))}</strong>.
+            {usdAccount ? (
+              <>
+                Pagás <strong>{formatARS(paidPesos)}</strong> en pesos y <strong>US{formatUSD(paidUsd)}</strong> desde{' '}
+                {usdAccount.name}.
+              </>
+            ) : (
+              <>
+                Pagás en total <strong>{formatARS(paidPesos + (atRate && rate > 0 ? paidUsd * rate : 0))}</strong>.
+              </>
+            )}
             {hasLeft &&
               ` Quedan ${formatPesosAndDollars(leftPesos, leftUsd)} sin pagar: pasan al resumen de ${monthLabel(
                 addMonths(month, 1),

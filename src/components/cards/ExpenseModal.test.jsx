@@ -209,6 +209,68 @@ describe('ExpenseModal', () => {
     expect(screen.getByRole('button', { name: 'Guardar' }).disabled).toBe(false)
   })
 
+})
+
+describe('ExpenseModal: a possible duplicate', () => {
+  // On Visa this month, for $ 5.000.
+  const taxi = { id: 'old', cardId: 'c1', date: '2026-11-03', description: 'Taxi', amount: 5000, installments: 1, categoryId: 'k1' }
+  const fill = () => {
+    type('Descripción', 'Remis')
+    type('Monto total (ARS)', '5000')
+    type('Categoría', 'k1')
+  }
+
+  it('asks first, and "Cancelar" goes back to the form without saving', () => {
+    const { onSubmit } = setup({ expenses: [taxi] })
+    fill()
+    save()
+    const warning = screen.getByRole('alertdialog', { name: 'Posible gasto duplicado' })
+    expect(warning.textContent).toMatch(/Ya registraste un consumo similar este mes en esta tarjeta/)
+    // The one already loaded, with its category.
+    expect(warning.textContent).toMatch(/TaxiServicios · 03\/11\/2026/)
+    expect(warning.querySelector('.duplicate__match .category-icon, .duplicate__match svg')).toBeTruthy()
+    expect(onSubmit).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.getByLabelText('Descripción').value).toBe('Remis')
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('saves it as usual with "Guardar"', async () => {
+    const { onSubmit } = setup({ expenses: [taxi] })
+    fill()
+    save()
+    save()
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ description: 'Remis', amount: 5000, cardId: 'c1' })
+  })
+
+  it('does not ask for another amount, and goes back with Escape', () => {
+    const { onSubmit, onClose } = setup({ expenses: [taxi] })
+    fill()
+    type('Monto total (ARS)', '5001')
+    save()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(onSubmit).toHaveBeenCalled()
+    cleanup()
+
+    setup({ expenses: [taxi] })
+    fill()
+    save()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('does not ask again when editing one without changing its card, amount or month', async () => {
+    const { onSubmit } = setup({ expenses: [taxi, { ...taxi, id: 'twin' }], editing: taxi })
+    type('Descripción', 'Taxi al aeropuerto')
+    save()
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled())
+  })
+})
+
+describe('ExpenseModal: closing', () => {
   it('closes with Escape and with the X', () => {
     const { onClose } = setup()
     fireEvent.keyDown(document, { key: 'Escape' })

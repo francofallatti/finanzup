@@ -160,6 +160,22 @@ export function closedStatements(card, expenses, today) {
 // total that adds the expenses up.
 export const isRefund = (expense) => expense.amount < 0
 
+// What a duplicate loaded by mistake looks like: another expense of the same card, in the same
+// calendar month, for the same amount in the same currency. `expenses` are all of them; the
+// one with the id of `expense` (the one being edited) does not count. The newest match, or null.
+export function findDuplicate(expense, expenses) {
+  const currency = expense.currency ?? 'ARS'
+  const matches = expenses.filter(
+    (other) =>
+      other.id !== expense.id &&
+      other.cardId === expense.cardId &&
+      (other.currency ?? 'ARS') === currency &&
+      other.amount === expense.amount &&
+      other.date.slice(0, 7) === expense.date.slice(0, 7),
+  )
+  return matches.sort((a, b) => b.date.localeCompare(a.date))[0] ?? null
+}
+
 // The installments of an expense: one per statement of its card, from the one the purchase
 // goes on. `month` is the statement's and `due` the day it is paid. They are worked out in
 // cents and the last one takes what the division leaves, so they add up to the amount exactly.
@@ -191,15 +207,17 @@ export function installmentPlan({ date, amount, installments = 1, currency }, ca
 export const openMonth = (cards, today) =>
   cards.map((card) => statementMonth(today, card)).sort()[0] ?? monthOf(today)
 
-// The installments `expenses` have on the statement named `month`: `{ expense, card, number,
-// amount }`, with `amount` that of the installment, in the currency of the expense, the newest
+// The installments `expenses` have on the statement named `month` (or, given a function of
+// the card, on the statement it names for each card: with every card, each one's open
+// statement): `{ expense, card, number, amount }`, with `amount` that of the installment, in the currency of the expense, the newest
 // purchase first (the same day, the one loaded last). `pesos` and `usd` are what they add up
 // to, to the cent. An expense whose card is gone counts as of a card without days.
 export function statementRows(expenses, cards, month) {
   const rows = expenses
     .flatMap((expense, index) => {
       const card = cards.find((item) => item.id === expense.cardId)
-      const installment = installmentPlan(expense, card).find((item) => item.month === month)
+      const wanted = typeof month === 'function' ? month(card) : month
+      const installment = installmentPlan(expense, card).find((item) => item.month === wanted)
       return installment ? [{ expense, card, index, number: installment.number, amount: installment.amount }] : []
     })
     .sort((a, b) => b.expense.date.localeCompare(a.expense.date) || b.index - a.index)
@@ -336,17 +354,26 @@ export function accountPayments(cards, expenses, today, dollars = null) {
   return cards.flatMap((card) =>
     (card.payments ?? [])
       .filter((payment) => payment.accountId !== undefined && payment.date <= today)
-      .map((payment) => {
+      .flatMap((payment) => {
         const { pesos, usd, rate } = statementSummary(card, expenses, payment.month, today, dollars)
+        const paidPesos = payment.pesos ?? pesos
         const paidUsd = payment.usd ?? usd
-        return {
-          id: `${card.id}-${payment.month}`,
-          card,
-          month: payment.month,
-          date: payment.date,
-          accountId: payment.accountId,
-          amount: Math.round(((payment.pesos ?? pesos) + paidUsd * (rate ?? 0)) * 100) / 100,
+        const base = { id: `${card.id}-${payment.month}`, card, month: payment.month, date: payment.date }
+        // Its dollars paid from an account in dollars: each currency out of its own account.
+        if (payment.usdAccountId !== undefined && paidUsd > 0) {
+          return [
+            ...(paidPesos > 0 ? [{ ...base, accountId: payment.accountId, currency: 'ARS', amount: paidPesos }] : []),
+            { ...base, id: `${base.id}-usd`, accountId: payment.usdAccountId, currency: 'USD', amount: paidUsd },
+          ]
         }
+        return [
+          {
+            ...base,
+            accountId: payment.accountId,
+            currency: 'ARS',
+            amount: Math.round((paidPesos + paidUsd * (rate ?? 0)) * 100) / 100,
+          },
+        ]
       }),
   )
 }
@@ -367,28 +394,43 @@ export function paymentMovements(cards, expenses, today, dollars = null) {
     (card.payments ?? [])
       .filter((payment) => payment.expenses !== undefined && payment.date <= today)
       .flatMap((payment) => {
-        const { month, date, time, accountId } = payment
+        const { month, date, time, accountId, usdAccountId } = payment
         const { pesos, usd, rate, carried } = statementSummary(card, expenses, month, today, dollars)
-        const inPesos = (amount, dollarAmount) => Math.round((amount + dollarAmount * (rate ?? 0)) * 100) / 100
+        // Its dollars paid from an account in dollars stay in dollars, out of that account.
+        const apart = usdAccountId !== undefined
+        const inPesos = (amount, dollarAmount) =>
+          Math.round((amount + (apart ? 0 : dollarAmount * (rate ?? 0))) * 100) / 100
         const id = `payment-${card.id}-${month}`
         const base = { date, ...(time && { time }), type: 'expense', card, month, ...(accountId !== undefined && { accountId }) }
-        if (payment.expenses !== 'detail' || isPartialPayment(payment))
-          return [{ ...base, id, amount: inPesos(payment.pesos ?? pesos, payment.usd ?? usd) }]
+        const inDollars = { currency: 'USD', accountId: usdAccountId }
+        // The dollars of a whole (or carried) amount, as their own expense when they are apart.
+        const dollarPart = (suffix, dollarAmount, extra = {}) =>
+          apart ? [{ ...base, ...inDollars, id: `${id}${suffix}-usd`, amount: dollarAmount, ...extra }] : []
+        if (payment.expenses !== 'detail' || isPartialPayment(payment)) {
+          const paidUsd = payment.usd ?? usd
+          return [{ ...base, id, amount: inPesos(payment.pesos ?? pesos, paidUsd) }, ...dollarPart('', paidUsd)]
+        }
         const installments = expenses
           .filter((expense) => expense.cardId === card.id)
-          .flatMap((expense) =>
-            installmentPlan(expense, card, () => rate)
+          .flatMap((expense) => {
+            const own = apart && expense.currency === 'USD'
+            return installmentPlan(expense, card, own ? undefined : () => rate)
               .filter((installment) => installment.month === month)
               .map((installment) => ({
                 ...base,
+                ...(own && inDollars),
                 id: `${id}-${expense.id}`,
                 amount: installment.amount,
                 expense,
                 number: installment.number,
                 ...(expense.categoryId !== undefined && { categoryId: expense.categoryId }),
-              })),
-          )
-        return [...installments, { ...base, id: `${id}-carried`, amount: inPesos(carried.pesos, carried.usd), carried: true }]
+              }))
+          })
+        return [
+          ...installments,
+          { ...base, id: `${id}-carried`, amount: inPesos(carried.pesos, carried.usd), carried: true },
+          ...dollarPart('-carried', carried.usd, { carried: true }),
+        ]
       })
       // A refund stays, in negative: without it the detail would add up to more than was paid.
       .filter((movement) => movement.amount !== 0),

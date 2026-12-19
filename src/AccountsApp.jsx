@@ -112,7 +112,7 @@ export default function AccountsApp({ initial }) {
     const currencyOf = new Map(accounts.map((account) => [account.id, account.currency]))
     const payments = accountPayments(initial.cards, initial.cardExpenses, localDay(), cardDollars)
     return accountEntries(payments, initial.movements).filter(
-      (entry) => currencyOf.get(entry.accountId) === (entry.movement?.currency ?? 'ARS'),
+      (entry) => currencyOf.get(entry.accountId) === entry.currency,
     )
   }, [accounts, initial.cards, initial.cardExpenses, initial.movements, cardDollars])
   // The accounts tied to the portfolio have what their part of it is worth now, so the page

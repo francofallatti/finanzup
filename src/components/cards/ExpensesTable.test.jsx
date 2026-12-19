@@ -136,6 +136,19 @@ describe('ExpensesTable, the open statement', () => {
     expect(onBackToOpen).toHaveBeenCalled()
   })
 
+  it('shows the open statement of each card with all of them, not one that already closed', () => {
+    // On the 12th, a card that closes the 5th is already on December's; one without days, on November's.
+    const both = [{ ...cards[0], closingDay: 5, dueDay: 20 }, { id: 'c2', name: 'Master', limit: 500000, color: '#f87171' }]
+    const list = [
+      { id: 'x1', cardId: 'c1', date: '2026-11-03', description: 'Cerrado', amount: 1000, installments: 1, categoryId: 'k1' },
+      { id: 'x2', cardId: 'c1', date: '2026-11-10', description: 'Abierto Visa', amount: 2000, installments: 1, categoryId: 'k1' },
+      { id: 'x3', cardId: 'c2', date: '2026-11-08', description: 'Abierto Master', amount: 3000, installments: 1, categoryId: 'k1' },
+    ]
+    setup({ cards: both, expenses: list })
+    expect(descriptions()).toEqual(['Abierto Visa', 'Abierto Master'])
+    expect(screen.getByText(/Total de los resúmenes abiertos · 2 gastos/)).toBeTruthy()
+  })
+
   it('says nothing about it on the open one', () => {
     setup({ month: '2026-11' })
     expect(screen.queryByText(/Estás viendo/)).toBeNull()

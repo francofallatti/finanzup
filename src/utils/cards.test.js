@@ -15,6 +15,7 @@ import {
   isLastCharge,
   isRefund,
   openMonth,
+  findDuplicate,
   openStatement,
   paymentMovements,
   rateOn,
@@ -583,8 +584,20 @@ describe('accountPayments', () => {
 
   it('gives what each payment took out of its account, its dollars at the rate they were paid at', () => {
     expect(accountPayments(paying(), expenses, TODAY)).toEqual([
-      { id: 'visa-2026-10', card: paying()[0], month: '2026-10', date: '2026-10-31', accountId: 'a1', amount: 10600 },
+      { id: 'visa-2026-10', card: paying()[0], month: '2026-10', date: '2026-10-31', accountId: 'a1', currency: 'ARS', amount: 10600 },
     ])
+  })
+
+  it('takes its dollars out of an account in dollars, in dollars, when they were paid from one', () => {
+    const { rate, dollar, ...inDollars } = payment
+    const both = accountPayments(paying({ ...inDollars, dollar: undefined, rate: undefined, usdAccountId: 'u1' }), expenses, TODAY)
+    expect(both.map(({ id, accountId, currency, amount }) => [id, accountId, currency, amount])).toEqual([
+      ['visa-2026-10', 'a1', 'ARS', 600],
+      ['visa-2026-10-usd', 'u1', 'USD', 10],
+    ])
+    // Paying only the dollars of a part: nothing comes out of the account in pesos.
+    const onlyUsd = accountPayments(paying({ rate: undefined, usdAccountId: 'u1', pesos: 0, usd: 4 }), expenses, TODAY)
+    expect(onlyUsd.map(({ accountId, amount }) => [accountId, amount])).toEqual([['u1', 4]])
   })
 
   it('counts only what was paid when it was a part', () => {
@@ -629,6 +642,18 @@ describe('paymentMovements', () => {
     const [part] = paymentMovements(paying({ expenses: 'detail', pesos: 200, usd: 1 }), expenses, TODAY)
     expect(part).toEqual({ ...base, id: 'payment-visa-2026-10', amount: 1200 })
     expect(paymentMovements(paying({ expenses: 'total', pesos: 0, usd: 0 }), expenses, TODAY)).toEqual([])
+  })
+
+  it('keeps the dollars in dollars, out of the account in dollars, when they were paid from one', () => {
+    const apart = { rate: undefined, dollar: undefined, usdAccountId: 'u1' }
+    expect(paymentMovements(paying({ ...apart, expenses: 'total' }), expenses, TODAY)).toEqual([
+      { ...base, id: 'payment-visa-2026-10', amount: 600 },
+      { ...base, id: 'payment-visa-2026-10-usd', amount: 5, currency: 'USD', accountId: 'u1' },
+    ])
+    expect(paymentMovements(paying({ ...apart, expenses: 'detail' }), expenses, TODAY)).toEqual([
+      { ...base, id: 'payment-visa-2026-10-e1', amount: 600, expense: expenses[0], number: 1, categoryId: 'c1' },
+      { ...base, id: 'payment-visa-2026-10-e2', amount: 5, expense: expenses[1], number: 1, currency: 'USD', accountId: 'u1' },
+    ])
   })
 
   it('adds what came from the statement before to the detail', () => {
@@ -889,6 +914,12 @@ describe('the statement view of the table', () => {
     expect(usd).toBe(15.49)
   })
 
+  it('takes the statement of each card from a function of the card', () => {
+    const { rows } = statementRows(list, cards, (card) => (card?.id === master.id ? '2026-12' : '2027-06'))
+    expect(rows.every((row) => row.card === master)).toBe(true)
+    expect(rows.length).toBeGreaterThan(0)
+  })
+
   it('is empty on a statement nothing is on', () => {
     expect(statementRows(list, cards, '2027-06')).toEqual({ rows: [], pesos: 0, usd: 0 })
   })
@@ -898,5 +929,30 @@ describe('the statement view of the table', () => {
     expect(openMonth(cards, '2026-12-18')).toBe('2026-12')
     expect(openMonth([visa], '2026-12-18')).toBe('2027-01')
     expect(openMonth([], '2026-12-18')).toBe('2026-12')
+  })
+})
+
+describe('a possible duplicate', () => {
+  const taxi = { id: 'a', cardId: 'c1', date: '2026-12-03', description: 'Taxi', amount: 5000, installments: 1 }
+  const list = [
+    taxi,
+    { id: 'b', cardId: 'c1', date: '2026-12-10', description: 'Remis', amount: 5000, installments: 1 },
+    { id: 'c', cardId: 'c2', date: '2026-12-03', description: 'Taxi', amount: 5000, installments: 1 },
+  ]
+  const draft = (changes) => ({ id: 'new', cardId: 'c1', date: '2026-12-18', description: 'Otro', amount: 5000, installments: 1, ...changes })
+
+  it('is another expense of the same card, month, amount and currency, the newest first', () => {
+    expect(findDuplicate(draft(), list).id).toBe('b')
+  })
+
+  it('does not take another card, month, amount or currency', () => {
+    expect(findDuplicate(draft({ cardId: 'c3' }), list)).toBeNull()
+    expect(findDuplicate(draft({ date: '2026-11-30' }), list)).toBeNull()
+    expect(findDuplicate(draft({ amount: 5001 }), list)).toBeNull()
+    expect(findDuplicate(draft({ currency: 'USD' }), list)).toBeNull()
+  })
+
+  it('leaves out the expense being edited', () => {
+    expect(findDuplicate(taxi, [taxi])).toBeNull()
   })
 })

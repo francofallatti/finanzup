@@ -155,6 +155,10 @@ describe('isValidCard', () => {
     // The account it was paid from.
     expect(isValidCard({ ...card, payments: [{ ...payment, accountId: 'a1' }] })).toBe(true)
     expect(isValidCard({ ...card, payments: [{ ...payment, accountId: '' }] })).toBe(false)
+    // Its dollars out of an account in dollars: then they have no rate.
+    expect(isValidCard({ ...card, payments: [{ ...payment, accountId: 'a1', usdAccountId: 'u1' }] })).toBe(true)
+    expect(isValidCard({ ...card, payments: [{ ...payment, usdAccountId: '' }] })).toBe(false)
+    expect(isValidCard({ ...card, payments: [{ ...payment, usdAccountId: 'u1', rate: 1000 }] })).toBe(false)
     expect(isValidCard({ ...card, payments: [{ ...payment, expenses: 'detail' }] })).toBe(true)
     expect(isValidCard({ ...card, payments: [{ ...payment, expenses: 'all' }] })).toBe(false)
     expect(isValidCard({ ...card, payments: [{ ...payment, date: '2999-01-01' }] })).toBe(false)
