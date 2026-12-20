@@ -776,6 +776,51 @@ describe('standalone server', () => {
     expect(await get('/api/budget')).toEqual({ income: 0, groups: [] })
   })
 
+  it('turns the automatic backup on in a folder, next to the key, and off', async () => {
+    await send('/api/settings', 'PUT', { finnhubKey: 'abc123' })
+    expect(await get('/api/auto-backup')).toMatchObject({ on: false, dir: '', keep: 10 })
+
+    const drive = path.join(root, 'drive')
+    fs.mkdirSync(drive)
+    const bad = await send('/api/auto-backup', 'PUT', { dir: path.join(root, 'no', 'existe'), keep: 10 })
+    expect(bad.status).toBe(400)
+    expect((await bad.json()).error).toMatch(/No existe la carpeta/)
+
+    const response = await send('/api/auto-backup', 'PUT', { dir: path.join(drive, 'FinanzUp'), keep: 5 })
+    expect(response.status).toBe(200)
+    const state = await response.json()
+    expect(state).toMatchObject({ on: true, dir: path.join(drive, 'FinanzUp'), keep: 5, error: '' })
+    expect(state.lastFile).toMatch(/^finanzup-backup-.*T.*\.csv$/)
+    expect(fs.readdirSync(path.join(drive, 'FinanzUp'))).toEqual([state.lastFile])
+
+    // Saving the key again does not turn it off.
+    await send('/api/settings', 'PUT', { finnhubKey: 'xyz' })
+    expect(await get('/api/auto-backup')).toMatchObject({ on: true, keep: 5 })
+    expect(await get('/api/settings')).toMatchObject({ finnhubKey: 'xyz', keyAsked: true })
+
+    expect(await (await send('/api/auto-backup', 'PUT', { dir: '' })).json()).toMatchObject({ on: false })
+    expect(await get('/api/settings')).toEqual({ finnhubKey: 'xyz', keyAsked: true })
+  })
+
+  it('deletes the copies named, and only copies that are there', async () => {
+    await send('/api/reset', 'POST', { kinds: ['cards'] })
+    await send('/api/reset', 'POST', { kinds: ['budget'] })
+    const copies = await get('/api/copies')
+    expect(copies).toHaveLength(2)
+
+    // A name that is not a copy deletes nothing, not even the good ones next to it.
+    for (const ids of [['../data'], [copies[0].id, 'before-reset-2000-01-01T00-00-00'], [], 'x']) {
+      expect((await send('/api/copies', 'DELETE', { ids })).status).toBe(400)
+    }
+    expect(await get('/api/copies')).toHaveLength(2)
+
+    const response = await send('/api/copies', 'DELETE', { ids: [copies[1].id] })
+    expect(response.status).toBe(200)
+    expect((await response.json()).map(({ id }) => id)).toEqual([copies[0].id])
+    expect(fs.existsSync(path.join(root, 'backups', copies[1].id))).toBe(false)
+    expect(fs.existsSync(path.join(root, 'data', 'cards.json'))).toBe(true)
+  })
+
   it('lists the copies kept before each replacement and goes back to one', async () => {
     const card = { id: 'c1', name: 'Visa', limit: 500000, color: '#60a5fa' }
     const budget = { income: 1000, groups: [] }

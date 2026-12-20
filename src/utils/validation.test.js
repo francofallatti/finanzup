@@ -13,6 +13,7 @@ import {
   isValidMerchant,
   isValidMovement,
   isValidSettings,
+  isValidAutoBackup,
   isValidTransaction,
   isValidTransfer,
   localDay,
@@ -93,6 +94,17 @@ describe('isValidAsset', () => {
     expect(isValidAsset({ ...asset, category: '' })).toBe(true)
     expect(isValidAsset({ ...asset, ratio: '120' })).toBe(false)
     expect(isValidAsset({ ...asset, type: 'crypto', ratio: 120 })).toBe(false)
+  })
+})
+
+describe('isValidAutoBackup', () => {
+  it('takes a folder and how many files to keep, nothing else', () => {
+    expect(isValidAutoBackup({ dir: 'G:\\Mi unidad\\FinanzUp', keep: 10 })).toBe(true)
+    expect(isValidAutoBackup({ dir: '  ', keep: 10 })).toBe(false)
+    expect(isValidAutoBackup({ dir: 'x', keep: 0 })).toBe(false)
+    expect(isValidAutoBackup({ dir: 'x', keep: '10' })).toBe(false)
+    expect(isValidAutoBackup({ dir: 'x', keep: 10, extra: 1 })).toBe(false)
+    expect(isValidAutoBackup(null)).toBe(false)
   })
 })
 

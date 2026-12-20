@@ -533,7 +533,11 @@ export const summarizeFullRestore = (current, { full }) =>
 // A short mark of what a backup holds (FNV-1a over its file): the same data gives the same
 // mark, so it tells whether the data changed since a backup was downloaded.
 export function backupFingerprint(backup) {
-  const text = toBackupCsv(backup)
+  return hashText(toBackupCsv(backup))
+}
+
+// A short hash of a text (FNV-1a), to tell whether two backups have the same data.
+export function hashText(text) {
   let hash = 0x811c9dc5
   for (let index = 0; index < text.length; index += 1) {
     hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193)

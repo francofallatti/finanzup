@@ -1,0 +1,10 @@
+# Every text file is stored and checked out with LF, whatever core.autocrlf says, so git
+# stops warning about line endings on every commit.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.ico binary
+*.pdf binary
+*.xlsx binary
+*.exe binary

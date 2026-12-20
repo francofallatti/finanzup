@@ -149,6 +149,14 @@ export const restoreBackup = (backup, reason) => request('/api/backup', 'PUT', r
 export const loadCopies = () => read('/api/copies')
 
 // Goes back to the copy `id`. Resolves to `{ full }`, what was put back, by kind of backup.
+// The automatic backup: how it is (`{ on, dir, keep, lastAt, lastFile, error, upToDate,
+// suggestions }`), and turning it on in a folder (`{ dir, keep }`) or off (`{ dir: '' }`).
+export const loadAutoBackup = () => read('/api/auto-backup')
+export const saveAutoBackup = (config) => request('/api/auto-backup', 'PUT', config)
+
+// Deletes the copies with those ids; resolves to the ones left.
+export const deleteCopies = (ids) => request('/api/copies', 'DELETE', { ids })
+
 export const restoreCopy = (id) => request('/api/copies/restore', 'POST', { id })
 
 // Starts over the screens of `kinds` (the kinds of backup): they go back to how a new app

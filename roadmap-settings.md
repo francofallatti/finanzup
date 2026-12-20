@@ -8,8 +8,6 @@ Lo de abajo son sugerencias para ir eligiendo: nada está decidido.
 
 ### 1. Lo que ya existe, en un solo lugar
 
-- [ ] **Borrar copias anteriores** desde la app (hoy se acumulan en `backups/` y solo se borran a mano), o conservar solo las últimas.
-
 ### 2. Monedas y dólar
 
 - [ ] **La moneda de arranque** de cada pantalla (USD o ARS). Hoy cada una recuerda la última elegida en el navegador (`localStorage`), y en uno nuevo vuelve a la de fábrica.
@@ -36,6 +34,7 @@ Lo de abajo son sugerencias para ir eligiendo: nada está decidido.
 
 ### 1. Lo que ya existe, en un solo lugar
 
+- [x] **Borrar copias anteriores** desde "Copias anteriores": cada una con su tacho, y "Dejar solo las 5 más nuevas" cuando hay más.
 - [x] **La pantalla en el menú** ("Configuración", `/settings`). Al principio avisaba que no estaba implementada.
 - [x] **Los backups juntos**: exportar y restaurar el de cada pantalla (portfolio, tarjetas, categorías, cuentas, gestor de gastos) desde una sola lista, con la fecha del último que se descargó y un aviso si los datos cambiaron desde entonces. Los botones "Backup" de cada pantalla quedaron.
 - [x] **Un backup de toda la app**: "Descargar todo" baja un solo archivo con las seis pantallas y "Restaurar todo" lo restaura, mostrando antes qué cambia en cada una. El presupuesto, que no entraba en ninguno, tiene su fila en la lista.

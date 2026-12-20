@@ -35,6 +35,7 @@ import {
   isValidMovementRule,
   isValidRecurring,
   isValidSettings,
+  isValidAutoBackup,
   isValidTargets,
   isValidSpending,
   isValidTransaction,
@@ -42,8 +43,9 @@ import {
   isValidTransfer,
 } from '../src/utils/validation.js'
 import { findMerchantError } from '../src/utils/merchants.js'
-import { listCopies, readCopy, restoreData } from '../scripts/restoreData.js'
+import { deleteCopies, listCopies, readCopy, restoreData } from '../scripts/restoreData.js'
 import { writeJson as writeJsonFile } from './jsonFile.js'
+import { DEFAULT_KEEP, createAutoBackup, prepareFolder, suggestedFolders } from './autoBackup.js'
 import { STARTER_ASSETS } from './starterAssets.js'
 import { STARTER_CATEGORIES } from './starterCategories.js'
 import { CATEGORIZED, fileUncategorizedData } from './uncategorized.js'
@@ -226,7 +228,8 @@ async function proxyYahoo(target, res) {
 // `dataDir` holds the JSON documents (created empty if missing) and `safetyDir` keeps what
 // a restore replaces. `finnhubKey` is the key to use while none was saved from the app.
 // `version` is the release the executable was built for; null in the dev server.
-export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null }) {
+// `autoBackupDelay` is how long after the last save the automatic backup is written.
+export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null, autoBackupDelay = 15000 }) {
   fs.mkdirSync(dataDir, { recursive: true })
   for (const [name, content] of Object.entries(EMPTY_DOCUMENTS)) {
     if (!fs.existsSync(path.join(dataDir, name))) writeJson(path.join(dataDir, name), content)
@@ -243,6 +246,22 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null 
   }
   const settingsFile = dataFile(SETTINGS_FILE)
   const readSettings = () => (fs.existsSync(settingsFile) ? readJson(settingsFile) : {})
+  // The automatic backup, on while settings.json has a folder for it (see server/autoBackup.js).
+  const readAutoConfig = () => {
+    try {
+      const config = readSettings().autoBackup
+      return isValidAutoBackup(config) ? config : null
+    } catch {
+      return null
+    }
+  }
+  const autoBackup = createAutoBackup({ dataDir, readConfig: readAutoConfig, delay: autoBackupDelay })
+  // What changed while the app was closed (a restore from the command line) goes out too.
+  autoBackup.schedule()
+  const autoBackupState = () => {
+    const config = readAutoConfig()
+    return { on: Boolean(config), dir: config?.dir ?? '', keep: config?.keep ?? DEFAULT_KEEP, ...autoBackup.status(), suggestions: suggestedFolders() }
+  }
   // The ids of the accounts in use: the ones some transfer goes out of or into, the ones the
   // payment of a card statement was made from and the ones of the movements, also of the
   // ones that repeat.
@@ -532,13 +551,35 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null 
       // then the app opens the key form by itself. It goes with the data, not with the
       // browser, so a new data folder asks again.
       if (method === 'GET') {
-        return sendJson(res, 200, { finnhubKey, ...readSettings(), keyAsked: fs.existsSync(settingsFile) })
+        const saved = readSettings()
+        return sendJson(res, 200, { finnhubKey, ...saved, keyAsked: Object.hasOwn(saved, 'finnhubKey') })
       }
       if (method !== 'PUT') return next()
       const settings = await readBody(req)
       if (!isValidSettings(settings)) return sendJson(res, 400, { error: 'Datos inválidos' })
-      writeJson(settingsFile, settings)
+      // The key goes next to the rest of the settings (the automatic backup), not over them.
+      writeJson(settingsFile, { ...readSettings(), ...settings })
       return sendJson(res, 200, settings)
+    }
+
+    // GET says how the automatic backup is (`{ on, dir, keep, lastAt, lastFile, error,
+    // suggestions }`). PUT with `{ dir, keep }` turns it on in that folder (created when only
+    // its last part is missing) and writes the first one now; with `{ dir: '' }`, off.
+    if (route === '/api/auto-backup') {
+      if (method === 'GET') return sendJson(res, 200, autoBackupState())
+      if (method !== 'PUT') return next()
+      const { dir = '', keep = DEFAULT_KEEP } = await readBody(req)
+      const { autoBackup: _old, ...rest } = readSettings()
+      if (!String(dir).trim()) {
+        writeJson(settingsFile, rest)
+        return sendJson(res, 200, autoBackupState())
+      }
+      const config = { dir: prepareFolder(dir), keep }
+      if (!isValidAutoBackup(config)) return sendJson(res, 400, { error: 'Datos inválidos' })
+      writeJson(settingsFile, { ...rest, autoBackup: config })
+      autoBackup.reset()
+      autoBackup.run()
+      return sendJson(res, 200, autoBackupState())
     }
 
     // The target allocation of the portfolio is read and replaced whole, like the budget.
@@ -587,10 +628,15 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null 
     }
 
     // The copies of the data that each restore, import and reset left in `safetyDir`: GET
-    // lists them, the newest first, and POST with `{ id }` goes back to one. Going back is
+    // lists them, the newest first, DELETE with `{ ids }` deletes those (and answers the ones
+    // left), and POST with `{ id }` goes back to one. Going back is
     // one more restore of the whole app (checked whole, and what there is now is copied
     // first, so it can be undone too); it answers `{ full }`, what was put back.
     if (route === '/api/copies' && method === 'GET') return sendJson(res, 200, listCopies(safetyDir))
+    if (route === '/api/copies' && method === 'DELETE') {
+      const { ids } = await readBody(req)
+      return sendJson(res, 200, deleteCopies(ids, safetyDir))
+    }
     if (route === '/api/copies/restore' && method === 'POST') {
       const { id } = await readBody(req)
       const copy = readCopy(id, safetyDir)
@@ -658,6 +704,8 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null 
 
     try {
       await handle(route, req.url, req, res, next)
+      // Every save that went through is one more reason for the automatic backup.
+      if (req.method !== 'GET' && route !== '/api/auto-backup' && res.statusCode < 300) autoBackup.schedule()
     } catch (error) {
       // A read fails when a document is broken on disk; a write, when the request is.
       sendJson(res, req.method === 'GET' ? 500 : 400, { error: error.message })

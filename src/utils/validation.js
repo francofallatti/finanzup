@@ -134,6 +134,19 @@ export const isValidSettings = (settings) =>
   typeof settings.finnhubKey === 'string' &&
   /^[\w-]{0,100}$/.test(settings.finnhubKey)
 
+// The automatic backup (`autoBackup` in settings.json): the folder it writes the backup of
+// the whole app to, and how many of its files it keeps there.
+export const isValidAutoBackup = (config) =>
+  config !== null &&
+  typeof config === 'object' &&
+  Object.keys(config).sort().join() === 'dir,keep' &&
+  typeof config.dir === 'string' &&
+  config.dir.trim().length > 0 &&
+  config.dir.length <= 500 &&
+  Number.isInteger(config.keep) &&
+  config.keep >= 1 &&
+  config.keep <= 100
+
 // A stock also bought in Argentina has the `ratio` of its Argentine units (CEDEARs, or
 // local shares per ADR) per share, and `localSymbol` when it trades there under another ticker.
 // Only stocks have a ratio.

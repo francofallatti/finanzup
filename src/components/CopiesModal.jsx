@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { X } from 'lucide-react'
+import { Trash2, X } from 'lucide-react'
 import ConfirmButton from './ConfirmButton.jsx'
 import { listed } from './backupTexts.js'
 import { useCloseOnEscape } from '../hooks/useCloseOnEscape.js'
@@ -20,6 +20,9 @@ const COUNTED = [
   ['accounts', 'cuenta', 'cuentas'],
   ['categories', 'categoría', 'categorías'],
 ]
+// How many copies "Dejar solo las más nuevas" keeps.
+export const KEEP = 5
+
 const describe = (counts) => {
   const parts = COUNTED.filter(([key]) => counts[key]).map(([key, one, many]) => `${counts[key]} ${counts[key] === 1 ? one : many}`)
   return parts.length ? listed(parts) : ''
@@ -29,8 +32,10 @@ const describe = (counts) => {
 // list, the newest first, and going back to one (two clicks). Going back replaces all the
 // data with what the copy has, and keeps what there is now as one more copy. `load` resolves
 // to the copies (`[{ id, reason, at, counts }]`) and `onRestore` gets the id of one and
-// throws with the reason when it can't be done.
-export default function CopiesModal({ load, onRestore, onClose }) {
+// throws with the reason when it can't be done. Each copy is deleted with its trash (two
+// clicks), and with more than KEEP, one button deletes all but the newest: `onDelete` gets
+// the ids and resolves to the copies left.
+export default function CopiesModal({ load, onRestore, onDelete, onClose }) {
   const [copies, setCopies] = useState(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -64,6 +69,21 @@ export default function CopiesModal({ load, onRestore, onClose }) {
     }
   }
 
+  const remove = async (ids, done) => {
+    setWorking(ids[0])
+    try {
+      setCopies(await onDelete(ids))
+      setNotice(done)
+      setError('')
+    } catch (deleteError) {
+      setError(deleteError.message)
+      setNotice('')
+    } finally {
+      setWorking('')
+    }
+  }
+  const older = copies?.slice(KEEP) ?? []
+
   return (
     <div
       className="modal-backdrop"
@@ -84,8 +104,30 @@ export default function CopiesModal({ load, onRestore, onClose }) {
           <p className="modal__hint">
             Antes de restaurar un backup, importar de otra app o empezar de cero, la app guarda una copia de todos
             los datos como estaban. Volver a una reemplaza todo lo que hay por lo que tenía (la key de Finnhub no
-            cambia), y lo de ahora queda guardado como una copia más, así que también se deshace.
+            cambia), y lo de ahora queda guardado como una copia más, así que también se deshace. Una copia borrada
+            no se recupera.
           </p>
+          {older.length > 0 && (
+            <div className="copies__prune">
+              <span className="muted">
+                Hay {copies.length} copias: las {older.length} más viejas se pueden borrar y quedan las {KEEP} más nuevas.
+              </span>
+              <ConfirmButton
+                className="ghost-button"
+                confirmLabel={`Confirmar: borrar ${older.length}`}
+                ariaLabel={`Dejar solo las ${KEEP} copias más nuevas`}
+                disabled={Boolean(working)}
+                onConfirm={() =>
+                  remove(
+                    older.map((copy) => copy.id),
+                    `Listo: se borraron ${older.length} copias y quedaron las ${KEEP} más nuevas.`,
+                  )
+                }
+              >
+                Dejar solo las {KEEP} más nuevas
+              </ConfirmButton>
+            </div>
+          )}
           {notice && <p className="modal__hint backup__notice">{notice}</p>}
           {error && <p className="modal__error">{error}</p>}
           {!copies && !error && <p className="modal__hint">Cargando…</p>}
@@ -107,6 +149,15 @@ export default function CopiesModal({ load, onRestore, onClose }) {
                     onConfirm={() => restore(copy)}
                   >
                     {working === copy.id ? 'Volviendo…' : 'Volver a esta'}
+                  </ConfirmButton>
+                  <ConfirmButton
+                    className="order__delete"
+                    confirmLabel="¿Borrar?"
+                    ariaLabel={`Borrar la copia del ${when(copy)}`}
+                    disabled={Boolean(working)}
+                    onConfirm={() => remove([copy.id], `Listo: se borró la copia del ${when(copy)}.`)}
+                  >
+                    <Trash2 size={16} />
                   </ConfirmButton>
                 </li>
               ))}

@@ -19,7 +19,6 @@ FinanzUp junta en un solo lugar las finanzas de una persona: los gastos de todos
 
 ### 1. Nombre y estructura
 
-- [ ] **Reescribir el `README.md`** para la app entera cuando salgan las pantallas nuevas: hoy dice que el inicio es el gestor de gastos, pero "Qué hace" sigue siendo la lista del portfolio, con las tarjetas y el presupuesto al final; las cuentas, el gestor de gastos, las categorías y las estadísticas casi no aparecen.
 - [ ] **Cambiar de pantalla sin recargar.** Hoy cada enlace del menú recarga la página. Con ocho pantallas conviene un router chico (o uno propio sobre `history`), manteniendo que cada pantalla cargue solo su código.
 - [ ] **Partir `App.css` por pantalla.** Un solo archivo para todas las pantallas va a crecer con cada una: dejar los tokens y lo común en uno y lo propio de cada pantalla aparte.
 
@@ -35,12 +34,10 @@ FinanzUp junta en un solo lugar las finanzas de una persona: los gastos de todos
 ### 4. Usarla fuera de esta compu
 
 - [ ] **Abrirla desde el celular** en la red de casa (hoy el servidor solo escucha en `127.0.0.1`), con las pantallas pensadas para pantalla chica.
-- [ ] **Backup automático a una carpeta** (la de Google Drive para escritorio, OneDrive o Dropbox): elegir la carpeta en la configuración y que la app guarde ahí sola el backup completo cuando los datos cambian, conservando los últimos. Es gratis y no necesita cuenta ni permisos de Google: la sincronización la hace el programa de Drive. La alternativa, subirlo directo con la API de Drive, también es gratis pero pide un proyecto en Google Cloud, iniciar sesión con Google desde la app y mantener ese permiso: queda para después, si la carpeta no alcanza.
 
 ### 5. Calidad técnica
 
-- [ ] **Agregar `.gitattributes`**: git avisa de cambios de fin de línea (LF a CRLF) en varios archivos.
-- [ ] **Tests de los componentes.** Los cálculos, los validadores y la API tienen tests. De las pantallas, los tienen todos los componentes de tarjetas (ver `roadmap-creditcard.md`) parte de categorías (la pantalla, su formulario y el buscador de íconos), estadísticas (la pantalla), parte del gestor de gastos (el gráfico por mes y la lista con su búsqueda) y de cuentas (la historia del total), además del selector de moneda (`CurrencyToggle`); faltan portfolio, presupuesto, configuración y el resto de cuentas y del gestor de gastos. La forma de escribirlos ya está armada (Testing Library sobre jsdom).
+- [ ] **Tests de los componentes.** Los cálculos, los validadores y la API tienen tests. De las pantallas, los tienen todos los componentes de tarjetas (ver `roadmap-creditcard.md`) parte de categorías (la pantalla, su formulario y el buscador de íconos), estadísticas (la pantalla), parte del gestor de gastos (el gráfico por mes y la lista con su búsqueda) y de cuentas (la historia del total), además del selector de moneda (`CurrencyToggle`) y, en la configuración, las copias anteriores (`CopiesModal`) e importar de otra app (`ExternalImportModal`); faltan portfolio, presupuesto, el resto de la configuración y el resto de cuentas y del gestor de gastos. La forma de escribirlos ya está armada (Testing Library sobre jsdom).
 
 ### 6. Conexiones y configuración
 
@@ -50,6 +47,7 @@ FinanzUp junta en un solo lugar las finanzas de una persona: los gastos de todos
 
 ### 1. Nombre y estructura
 
+- [x] **`README.md` reescrito para la app entera**: qué hace cada una de las ocho pantallas, cómo arrancar (por las cuentas), las fuentes de precios, los backups y las copias anteriores.
 - [x] **El gestor de gastos como inicio.** `/` es el gestor de gastos, primero en el menú, y el portfolio se mudó a `/portfolio`. Cualquier dirección que no existe muestra el inicio, también `/expenses`, donde estaba.
 - [x] **Carpeta del proyecto renombrada** a `FinanzUp`, lo último que conservaba el nombre viejo. La memoria de Claude Code, que va por ruta, se movió con ella.
 - [x] **La app se llama FinanzUp**, con su ícono (el `chart-spline` de Lucide) en la pestaña del navegador y en el menú lateral. Cambiaron también el título de cada pantalla y el nombre del ejecutable (`FinanzUp.exe`).
@@ -67,11 +65,13 @@ FinanzUp junta en un solo lugar las finanzas de una persona: los gastos de todos
 
 ### 4. Usarla fuera de esta compu
 
+- [x] **Backup automático a una carpeta** (la de Google Drive para escritorio, OneDrive o Dropbox), elegida en la configuración: la app guarda ahí sola el backup completo unos segundos después de cada cambio y conserva los últimos. Subirlo directo con la API de Drive queda para después, si la carpeta no alcanza.
 - [x] **Ejecutable con el nombre nuevo.** El Release `v2026.12.01.5` publicó `FinanzUp.exe`; las notas avisan que reemplaza a `PortfolioTracker.exe` y que la carpeta `data` es la misma.
 - [x] **Ejecutable que corre sin Node** (`npm run build:exe`, con Bun): un `.exe` que se abre con doble clic, guarda los datos en una carpeta `data/` a su lado y se publica en los Releases del repo público. La API local salió de `vite.config.js` a `server/api.js`, que usan el dev server y el ejecutable, y la app ya no importa los JSON: los pide al arrancar.
 
 ### 5. Calidad técnica
 
+- [x] **`.gitattributes`**: todo archivo de texto se guarda y se baja con LF (`* text=auto eol=lf`), así git deja de avisar de los fines de línea en cada commit.
 - [x] **Escritura atómica y backup**: cada guardado escribe a un temporal y lo renombra (`writeJson` en `server/jsonFile.js`, que usan la API y `restoreData`), y la API deja antes lo que tenía el documento en `<archivo>.bak`.
 - [x] **Dev server protegido:** Vite 5.4.21 y los endpoints de escritura rechazan pedidos de otro origen.
 - [x] **Vitest 5 y Vite 8.** Vitest pasó de 3.2 a 5.1, que pide Vite 6.4 o más nuevo, así que Vite pasó de 5.4 a 8.4 (y `@vitejs/plugin-react` a 6.3). `npm audit` quedó en 0 avisos (antes 5, dos críticos). Piden Node 22.12 o más nuevo.

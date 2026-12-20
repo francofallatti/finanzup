@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ChartSpline, ChevronDown, ChevronRight, CreditCard, DollarSign, Download, Eraser, ExternalLink, FileSpreadsheet, History, FlaskConical, KeyRound, Pencil, Plus, RefreshCw, Shapes, Store, Trash2, Upload } from 'lucide-react'
+import { ChartSpline, ChevronDown, ChevronRight, CreditCard, DollarSign, Download, Eraser, ExternalLink, FileSpreadsheet, FolderSync, History, FlaskConical, KeyRound, Pencil, Plus, RefreshCw, Shapes, Store, Trash2, Upload } from 'lucide-react'
 import AppMenu, { MenuButton, SCREEN_ICONS, STATUS_COLORS, STATUS_LABELS, useAppMenu } from './components/AppMenu.jsx'
+import AutoBackupModal from './components/AutoBackupModal.jsx'
 import BackupModal from './components/BackupModal.jsx'
 import ConfirmButton from './components/ConfirmButton.jsx'
 import MerchantModal from './components/merchants/MerchantModal.jsx'
@@ -13,7 +14,7 @@ import ResetModal from './components/ResetModal.jsx'
 import { BACKUP_TEXTS, backupCounts } from './components/backupTexts.js'
 import { downloadBackup, downloadFullBackup, lastBackups } from './services/backupLog.js'
 import { CONNECTION_CHECKS, runConnectionChecks } from './services/connectionChecks.js'
-import { deleteItems, loadCopies, loadSettingsData, resetData, restoreBackup, restoreCopy, restoreStarterCategories, saveItem, saveSettings, updateItem } from './services/dataStore.js'
+import { deleteCopies, deleteItems, loadAutoBackup, loadCopies, saveAutoBackup, loadSettingsData, resetData, restoreBackup, restoreCopy, restoreStarterCategories, saveItem, saveSettings, updateItem } from './services/dataStore.js'
 import { LATEST_RELEASE_URL, fetchLatestVersion } from './services/releases.js'
 import { getFinnhubKey, isFinnhubKeyAccepted, setFinnhubKey } from './services/finnhubQuotes.js'
 import { APP_NAME, SCREENS } from './screens.js'
@@ -22,7 +23,7 @@ import { DEFAULT_TOTAL_DOLLAR, TOTAL_DOLLARS, TOTAL_DOLLAR_KEY, totalDollar } fr
 import { CARD_DOLLAR_KEY, DOLLAR_NAMES, dollarKind } from './utils/cards.js'
 import { missingStarters } from './utils/categories.js'
 import { readPreference, savePreference } from './services/preferences.js'
-import { formatDate } from './utils/format.js'
+import { formatDate, formatDateTime } from './utils/format.js'
 import { compareVersions } from './utils/version.js'
 import { STARTER_CATEGORIES } from '../server/starterCategories.js'
 import { listed } from './components/backupTexts.js'
@@ -33,6 +34,7 @@ const FULL = 'full'
 const KEY = 'key'
 const RESET = 'reset'
 const COPIES = 'copies'
+const AUTO = 'auto'
 const MERCHANT = 'merchant'
 const TRIAL = 'trial'
 const IMPORT = 'import'
@@ -60,6 +62,19 @@ function fullStatus(statuses) {
   if (statuses.every(({ state }) => state === 'fresh')) return { state: 'fresh', text: 'Al día · todas las pantallas tienen su último backup' }
   if (statuses.every(({ state }) => state === 'never')) return { state: 'never', text: 'Nunca se descargó' }
   return { state: 'stale', text: 'Hay cambios que no están en ningún backup' }
+}
+
+// How the automatic backup stands (`auto`: what the server says; undefined while asking,
+// null when it didn't answer).
+function autoStatus(auto) {
+  if (auto === undefined) return { state: 'never', text: 'Consultando…' }
+  if (auto === null) return { state: 'stale', text: 'No se pudo consultar' }
+  if (!auto.on) return { state: 'never', text: 'Apagado' }
+  if (auto.error) return { state: 'stale', text: auto.error }
+  if (auto.pending) return { state: 'never', text: 'Guarda los últimos cambios en unos segundos' }
+  if (!auto.lastAt) return { state: 'never', text: 'Todavía no guardó ninguno' }
+  const when = formatDateTime(new Date(auto.lastAt))
+  return auto.upToDate ? { state: 'fresh', text: `Al día · el último, del ${when}` } : { state: 'stale', text: `El último es del ${when}` }
 }
 
 // How this copy of the app (`version`, null in the dev server) stands against the last
@@ -137,11 +152,29 @@ export default function SettingsApp({ initial }) {
   useEffect(() => {
     fetchLatestVersion().then(setLatest, () => setLatest(null))
   }, [])
+  // The automatic backup, asked on entering and after anything that may have changed the data.
+  const [auto, setAuto] = useState(undefined)
+  const loadAuto = useCallback(() => {
+    loadAutoBackup().then(setAuto, () => setAuto(null))
+  }, [])
+  useEffect(loadAuto, [loadAuto])
+  // While it waits to write the last changes, it is asked again once they should be there.
+  useEffect(() => {
+    if (!auto?.pending) return undefined
+    const timer = setTimeout(loadAuto, 16000)
+    return () => clearTimeout(timer)
+  }, [auto, loadAuto])
+  const saveAuto = async (config) => {
+    setAuto(await saveAutoBackup(config))
+    setOpen(null)
+  }
+
   // The modal downloads too: what it left is read again when it closes.
   const close = useCallback(() => {
     setOpen(null)
     setLast(lastBackups())
-  }, [])
+    loadAuto()
+  }, [loadAuto])
 
   const checkConnections = useCallback(() => {
     setResults({})
@@ -251,7 +284,10 @@ export default function SettingsApp({ initial }) {
   // The categories' backup warns about what a restore leaves without a category.
   const categorized = [...data.cards.expenses, ...data.movements.movements]
   const statuses = Object.fromEntries(BACKUP_KINDS.map((kind) => [kind, backupStatus(data[kind], last[kind])]))
-  const overall = fullStatus(Object.values(statuses))
+  // An automatic backup with the data as they are now counts as having the whole app saved.
+  const overall = auto?.upToDate
+    ? { state: 'fresh', text: `Al día · backup automático del ${formatDateTime(new Date(auto.lastAt))}` }
+    : fullStatus(Object.values(statuses))
   const missing = missingStarters(data.categories.categories, STARTER_CATEGORIES)
   const release = versionStatus(data.version, latest)
   const { merchants } = data.categories
@@ -286,6 +322,31 @@ export default function SettingsApp({ initial }) {
           {error && <p className="modal__error">{error}</p>}
 
           <ul className="settings__list">
+            <li className="settings__row">
+              <FolderSync size={20} className="settings__icon" aria-hidden="true" />
+              <div className="settings__main">
+                <strong>Backup automático</strong>
+                <span className="muted">
+                  {auto?.on
+                    ? `En ${auto.dir} · guarda los últimos ${auto.keep}`
+                    : 'El de toda la app, solo, en una carpeta que se sincroniza con la nube (Drive, OneDrive, Dropbox)'}
+                </span>
+                <span className={`settings__status muted is-${autoStatus(auto).state}`}>{autoStatus(auto).text}</span>
+              </div>
+              <div className="settings__actions">
+                <button type="button" className="ghost-button" disabled={!auto} onClick={() => setOpen(AUTO)}>
+                  {auto?.on ? (
+                    <>
+                      <Pencil size={14} /> Cambiar
+                    </>
+                  ) : (
+                    <>
+                      <FolderSync size={14} /> Activar
+                    </>
+                  )}
+                </button>
+              </div>
+            </li>
             <BackupRow
               icon={ChartSpline}
               name={`Completo · ${APP_NAME}`}
@@ -568,7 +629,8 @@ export default function SettingsApp({ initial }) {
           onClose={close}
         />
       )}
-      {open === COPIES && <CopiesModal load={loadCopies} onRestore={returnToCopy} onClose={close} />}
+      {open === AUTO && auto && <AutoBackupModal state={auto} onSave={saveAuto} onClose={close} />}
+      {open === COPIES && <CopiesModal load={loadCopies} onRestore={returnToCopy} onDelete={deleteCopies} onClose={close} />}
       {open === FULL && <FullBackupModal current={data} onRestore={restore} onClose={close} />}
       {open === MERCHANT && (
         <MerchantModal editing={editingMerchant} merchants={merchants} onSubmit={saveMerchant} onClose={close} />
@@ -589,7 +651,7 @@ export default function SettingsApp({ initial }) {
       {open === TRIAL && <MerchantTrialModal merchants={merchants} onClose={close} />}
       {open === KEY && <FinnhubKeyModal currentKey={finnhubKey} onSave={saveKey} onClose={close} />}
 
-      {open && open !== FULL && open !== KEY && open !== RESET && open !== COPIES && open !== MERCHANT && open !== TRIAL && open !== IMPORT && (
+      {BACKUP_KINDS.includes(open) && (
         <BackupModal
           {...data[open]}
           expenses={open === 'categories' ? categorized : data[open].expenses}
