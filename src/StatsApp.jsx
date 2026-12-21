@@ -15,6 +15,7 @@ import {
   categoryItems,
   categoryLabel,
   categoryMonth,
+  categorySeries,
   categoryTree,
   isArchived,
   monthByCategory,
@@ -22,6 +23,8 @@ import {
 } from './utils/categories.js'
 
 const monthLabel = (month) => formatMonth(new Date(`${month}-15T12:00`))
+// How many months the chart in the side panel of a category goes back, the one on screen included.
+const TREND_MONTHS = 12
 const hasAmounts = ({ pesos, usd }) => pesos > 0 || usd > 0
 
 // What a category (or a whole list) took in the month, with how it moved against the one
@@ -94,6 +97,17 @@ export default function StatsApp({ initial }) {
       detail ? categoryItems(detail, detailKind, installments, movements, month) : [],
     [detail, detailKind, installments, movements, month],
   )
+  // How the open category went in the months up to the one on screen: what each month counts,
+  // worked out only while a panel is open.
+  const detailSeries = useMemo(() => {
+    if (!detail) return []
+    const months = Array.from({ length: TREND_MONTHS }, (_, index) => addMonths(month, index - TREND_MONTHS + 1))
+    const byMonth = months.map((each) => ({
+      month: each,
+      byCategory: monthByCategory(monthSpending(cardExpenses, cards, each, today, dollars), movements, each),
+    }))
+    return categorySeries(detail, detailKind, byMonth)
+  }, [detail, detailKind, month, cardExpenses, cards, movements, today, dollars])
   const menu = useAppMenu()
   // The name of a row: it opens what makes up the month of that category.
   const nameButton = (category, label = category.name) => (
@@ -249,7 +263,10 @@ export default function StatsApp({ initial }) {
           categories={detailKind}
           items={detailItems}
           spent={categoryMonth(detail, detailKind, current, previous)}
+          series={detailSeries}
+          month={month}
           monthLabel={monthLabel(month)}
+          onPickMonth={setMonth}
           previousLabel={previousLabel}
           onClose={() => setDetailId(null)}
         />

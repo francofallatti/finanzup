@@ -438,25 +438,43 @@ export function monthByCategory(cardSpending, movements, month) {
   return new Map([...cents].map(([id, { pesos, usd }]) => [id, { pesos: pesos / 100, usd: usd / 100 }]))
 }
 
+// What a category took in one month (`byCategory`, from monthByCategory): `{ pesos, usd }`,
+// each added up in cents. A main category counts its subcategories too.
+export function categoryTotal(category, categories, byCategory) {
+  const ids = [category.id, ...subcategoriesOf(categories, category.id).map((sub) => sub.id)]
+  const cents = ids.reduce(
+    (sum, id) => {
+      const { pesos = 0, usd = 0 } = byCategory.get(id) ?? {}
+      return { pesos: sum.pesos + Math.round(pesos * 100), usd: sum.usd + Math.round(usd * 100) }
+    },
+    { pesos: 0, usd: 0 },
+  )
+  return { pesos: cents.pesos / 100, usd: cents.usd / 100 }
+}
+
 // How a category did in a month against the one before (`current` and `previous`, from
 // monthByCategory): `{ pesos, usd, previous: { pesos, usd }, change }`. A main category
 // counts its subcategories too. `change` is how much its pesos moved, in %; null when the
 // month before had none, since there is nothing to compare with.
 export function categoryMonth(category, categories, current, previous) {
-  const ids = [category.id, ...subcategoriesOf(categories, category.id).map((sub) => sub.id)]
-  const total = (byCategory) => {
-    const cents = ids.reduce(
-      (sum, id) => {
-        const { pesos = 0, usd = 0 } = byCategory.get(id) ?? {}
-        return { pesos: sum.pesos + Math.round(pesos * 100), usd: sum.usd + Math.round(usd * 100) }
-      },
-      { pesos: 0, usd: 0 },
-    )
-    return { pesos: cents.pesos / 100, usd: cents.usd / 100 }
-  }
-  const now = total(current)
-  const before = total(previous)
+  const now = categoryTotal(category, categories, current)
+  const before = categoryTotal(category, categories, previous)
   return { ...now, previous: before, change: before.pesos > 0 ? ((now.pesos - before.pesos) / before.pesos) * 100 : null }
+}
+
+// How a category went month by month: one point per item of `months` (`[{ month, byCategory }]`,
+// each from monthByCategory, oldest first), `{ month, pesos, usd }`. Each point is what
+// categoryMonth gives for that month, so it matches the row of the list.
+export function categorySeries(category, categories, months) {
+  return months.map(({ month, byCategory }) => ({ month, ...categoryTotal(category, categories, byCategory) }))
+}
+
+// The average of `key` ('pesos' or 'usd') over the points of a series that have something:
+// the empty months before the first one loaded would pull it down. Null when none has.
+export function seriesAverage(series, key) {
+  const filled = series.filter((point) => point[key] > 0)
+  if (filled.length === 0) return null
+  return Math.round(filled.reduce((sum, point) => sum + Math.round(point[key] * 100), 0) / filled.length) / 100
 }
 
 // Every expense and every income is filed under a category. What would be left without one

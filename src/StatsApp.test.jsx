@@ -7,6 +7,12 @@ import StatsApp from './StatsApp.jsx'
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-12-10T12:00:00'))
+  // Recharts measures its box; jsdom has nothing to measure, and draws no chart.
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
 })
 afterEach(() => {
   cleanup()
@@ -147,5 +153,24 @@ describe('StatsApp: what makes up a category', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }))
     fireEvent.click(screen.getByRole('button', { name: 'Mes siguiente' }))
     expect(open('Sueldo').getByText('No hay nada en esta categoría en ene 27.')).toBeTruthy()
+  })
+  it('shows how it went in the last twelve months, with the average of the months that had something', () => {
+    setup()
+    const panel = open('Comida')
+    expect(panel.getByRole('heading', { name: 'Últimos 12 meses' })).toBeTruthy()
+    // December: 30.000 of the card and 6.000 of bread; November: 24.000 of bread.
+    expect(panel.getByText(/Promedio \$\s30\.000 por mes · con algo en 2 de 12 meses/)).toBeTruthy()
+    expect(panel.queryByRole('group', { name: 'Moneda del gráfico' })).toBeNull()
+  })
+
+  it('goes back twelve months from the one on screen, and lets the dollars be drawn apart', () => {
+    const coffee = { id: 'm9', date: '2026-10-08', type: 'expense', amount: 12.5, description: 'Café', categoryId: 'k1', currency: 'USD' }
+    setup({ movements: [...movements, coffee] })
+    fireEvent.click(screen.getByRole('button', { name: 'Mes anterior' }))
+    const panel = open('Comida')
+    // November back: only November had pesos.
+    expect(panel.getByText(/Promedio \$\s24\.000 por mes · con algo en 1 de 12 meses/)).toBeTruthy()
+    fireEvent.click(panel.getByRole('button', { name: 'USD' }))
+    expect(panel.getByText(/Promedio US\$12\.50 por mes · con algo en 1 de 12 meses/)).toBeTruthy()
   })
 })

@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import CategoryIcon from '../categories/CategoryIcon.jsx'
+import CategoryTrend from './CategoryTrend.jsx'
 import { useCloseOnEscape } from '../../hooks/useCloseOnEscape.js'
 import { formatChange, formatIn, formatIsoDate, formatPesosAndDollars } from '../../utils/format.js'
 
@@ -21,8 +22,20 @@ const money = ({ pesos, usd }) => (pesos > 0 || usd > 0 ? formatPesosAndDollars(
 // from categoryItems (the installments of the cards due in the month and the movements of
 // the expense manager), `spent` from categoryMonth and `categories` are the ones of its
 // kind, to name the subcategory of each item. It only reads: each thing is changed in its
-// own screen.
-export default function CategoryDetail({ category, categories, items, spent, monthLabel, previousLabel, onClose }) {
+// own screen. `series` is how it went in the last months up to `month` (from categorySeries),
+// and `onPickMonth` moves the screen to the one clicked in its chart.
+export default function CategoryDetail({
+  category,
+  categories,
+  items,
+  spent,
+  series,
+  month,
+  monthLabel,
+  previousLabel,
+  onPickMonth,
+  onClose,
+}) {
   useCloseOnEscape(onClose)
   const income = category.kind === 'income'
   const noun = (count) => (income ? (count === 1 ? 'ingreso' : 'ingresos') : count === 1 ? 'gasto' : 'gastos')
@@ -73,6 +86,8 @@ export default function CategoryDetail({ category, categories, items, spent, mon
             <dd>{money(spent.previous)}</dd>
           </div>
         </dl>
+
+        <CategoryTrend series={series} month={month} color={category.color} onPick={onPickMonth} />
 
         <section className="drawer__section">
           <div className="drawer__section-header">

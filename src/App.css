@@ -476,6 +476,11 @@ body {
   text-align: center;
 }
 
+/* How a category went month by month, in its side panel of the statistics (CategoryTrend.jsx). */
+.chart--trend {
+  height: 180px;
+}
+
 /* The chart of the months (MonthlyChart.jsx) and what each of its marks is. */
 .chart--months {
   height: 260px;

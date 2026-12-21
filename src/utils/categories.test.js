@@ -24,6 +24,8 @@ import {
   findParentError,
   areValidKeywords,
   categoryMonth,
+  categorySeries,
+  seriesAverage,
   findKeywordError,
   isNameTaken,
   monthByCategory,
@@ -193,6 +195,24 @@ describe('what went through each category in a month', () => {
     expect(categoryMonth(pay, all, november, october)).toEqual({ pesos: 900000, usd: 0, previous: { pesos: 0, usd: 0 }, change: null })
     expect(categoryMonth(pay, all, october, november).change).toBe(-100)
     expect(categoryMonth(pay, all, new Map(), new Map())).toEqual({ pesos: 0, usd: 0, previous: { pesos: 0, usd: 0 }, change: null })
+  })
+  it('goes month by month as each row of the list does, and averages the months that have something', () => {
+    const months = [
+      { month: '2026-09', byCategory: new Map() },
+      { month: '2026-10', byCategory: october },
+      { month: '2026-11', byCategory: november },
+    ]
+    const series = categorySeries(food, all, months)
+    expect(series).toEqual([
+      { month: '2026-09', pesos: 0, usd: 0 },
+      { month: '2026-10', pesos: 4000, usd: 0 },
+      { month: '2026-11', pesos: 8000.3, usd: 12.5 },
+    ])
+    const { pesos, usd } = categoryMonth(food, all, november, october)
+    expect(series[2]).toMatchObject({ pesos, usd })
+    expect(seriesAverage(series, 'pesos')).toBe(6000.15)
+    expect(seriesAverage(series, 'usd')).toBe(12.5)
+    expect(seriesAverage(categorySeries(pay, all, months.slice(0, 1)), 'pesos')).toBeNull()
   })
 })
 
