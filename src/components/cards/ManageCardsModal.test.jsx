@@ -85,4 +85,38 @@ describe('ManageCardsModal', () => {
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(onClose).toHaveBeenCalledTimes(2)
   })
+
+  it('lists the names of the shops below the cards, the same as in the settings', () => {
+    const merchantEditor = {
+      listOpen: false,
+      toggleList: vi.fn(),
+      openNew: vi.fn(),
+      openEdit: vi.fn(),
+      openTrial: vi.fn(),
+      remove: vi.fn(),
+      error: '',
+    }
+    const uber = { id: 'mc1', name: 'Uber', patterns: ['UBR PENDING', 'UBER TRIP'] }
+    const { rerender } = render(<ManageCardsModal cards={[]} selectedId={null} merchants={[uber]} merchantEditor={merchantEditor} onClose={vi.fn()} />)
+    expect(screen.getByRole('heading', { name: 'Gestionar descripción' })).toBeTruthy()
+    expect(screen.getByText('1 descripción')).toBeTruthy()
+    // Folded: the list is not there until it is unfolded.
+    expect(screen.queryByText('UBR PENDING · UBER TRIP')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Ver todas' }))
+    expect(merchantEditor.toggleList).toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: /Agregar$/ }))
+    expect(merchantEditor.openNew).toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: /Probar/ }))
+    expect(merchantEditor.openTrial).toHaveBeenCalled()
+
+    rerender(
+      <ManageCardsModal cards={[]} selectedId={null} merchants={[uber]} merchantEditor={{ ...merchantEditor, listOpen: true }} onClose={vi.fn()} />,
+    )
+    expect(screen.getByText('UBR PENDING · UBER TRIP')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Editar Uber' }))
+    expect(merchantEditor.openEdit).toHaveBeenCalledWith(uber)
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar Uber' }))
+    fireEvent.click(screen.getByRole('button', { name: '¿Quitar?' }))
+    expect(merchantEditor.remove).toHaveBeenCalledWith('mc1')
+  })
 })

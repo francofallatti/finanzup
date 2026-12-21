@@ -115,4 +115,14 @@ describe('MovementsList: the payment of a card statement', () => {
     expect(row.querySelector('.movements__missing')).toBeNull()
     expect(row.textContent).toMatch(/Resumen de tarjeta · Banco · Visa/)
   })
+
+  it('duplicates a movement from the button left of the pencil', () => {
+    const onCopy = vi.fn()
+    setup({ onCopy })
+    const row = screen.getByText('Verdulería').closest('li')
+    const buttons = within(row).getAllByRole('button').map((button) => button.getAttribute('aria-label'))
+    expect(buttons.indexOf('Duplicar Verdulería')).toBe(buttons.indexOf('Editar Verdulería') - 1)
+    fireEvent.click(within(row).getByRole('button', { name: 'Duplicar Verdulería' }))
+    expect(onCopy).toHaveBeenCalledWith(movements[0])
+  })
 })

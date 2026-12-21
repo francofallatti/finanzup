@@ -25,7 +25,8 @@ const TYPES = [
 // last movement was saved with. Both the category and the account have to be chosen, and the
 // movement is in the currency of its account. `repeating` says that `editing` was loaded by a
 // rule that still repeats; `onSubmit` also gets `repeats`, whether it is to be loaded again
-// every month from now on.
+// every month from now on. `copying` is a movement to duplicate: the form starts with all of
+// it, and saving adds a new one (not repeating) instead of changing it.
 const ACCOUNT_KEY = 'movement-account'
 const lastAccount = () => {
   try {
@@ -40,20 +41,23 @@ export default function MovementModal({
   accounts = [],
   initialType = 'expense',
   editing = null,
+  copying = null,
   repeating = false,
   today,
   onSubmit,
   onClose,
 }) {
+  // What the form starts from: the movement being edited or the one being duplicated.
+  const source = editing ?? copying
   const [form, setForm] = useState(() => ({
-    type: editing?.type ?? initialType,
-    date: editing?.date ?? today,
-    description: editing?.description ?? '',
-    amount: editing ? String(editing.amount) : '',
+    type: source?.type ?? initialType,
+    date: source?.date ?? today,
+    description: source?.description ?? '',
+    amount: source ? String(source.amount) : '',
     // A category that no longer exists counts as none: saving clears it from the movement.
-    categoryId: categories.some((category) => category.id === editing?.categoryId) ? editing.categoryId : '',
+    categoryId: categories.some((category) => category.id === source?.categoryId) ? source.categoryId : '',
     // The same goes for an account that is gone.
-    accountId: [editing ? editing.accountId : lastAccount()].find((id) => accounts.some((account) => account.id === id)) ?? '',
+    accountId: [source ? source.accountId : lastAccount()].find((id) => accounts.some((account) => account.id === id)) ?? '',
     repeats: repeating,
   }))
   const [error, setError] = useState('')
@@ -65,9 +69,9 @@ export default function MovementModal({
   // The categories are of one kind: changing the type leaves the movement without one.
   // The category follows the description (the keywords of the categories of that type) until
   // one is chosen by hand; a movement being edited keeps the one it has.
-  const [picked, setPicked] = useState(editing !== null)
+  const [picked, setPicked] = useState(source !== null)
   // An archived category is not offered, unless the movement being edited is already in it.
-  const offered = activeCategories(categories, editing?.categoryId)
+  const offered = activeCategories(categories, source?.categoryId)
   const suggestFor = (description, type) => suggestCategory(description, categoriesOfKind(offered, type))
   const changeType = (type) => {
     if (form.type === type) return
@@ -101,7 +105,7 @@ export default function MovementModal({
   const learns = byHand && canLearnKeyword(form.description, category, ofType)
   // The amount is in the currency of the account; until one is chosen, in the one it was saved in.
   const account = accounts.find((candidate) => candidate.id === form.accountId)
-  const currency = account?.currency ?? editing?.currency ?? 'ARS'
+  const currency = account?.currency ?? source?.currency ?? 'ARS'
 
   const submit = async (event) => {
     event.preventDefault()
@@ -154,7 +158,7 @@ export default function MovementModal({
     >
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="movement-modal-title">
         <div className="modal__header">
-          <h3 id="movement-modal-title">{editing ? 'Editar movimiento' : 'Agregar movimiento'}</h3>
+          <h3 id="movement-modal-title">{editing ? 'Editar movimiento' : copying ? 'Duplicar movimiento' : 'Agregar movimiento'}</h3>
           <button type="button" className="icon-button" onClick={onClose} aria-label="Cerrar">
             <X size={20} />
           </button>

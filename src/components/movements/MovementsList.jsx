@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CreditCard, Pencil, Plus, Repeat, Search, Trash2 } from 'lucide-react'
+import { Copy, CreditCard, Pencil, Plus, Repeat, Search, Trash2 } from 'lucide-react'
 import ConfirmButton from '../ConfirmButton.jsx'
 import CategoryIcon from '../categories/CategoryIcon.jsx'
 import { categoryLabel, categoryTree } from '../../utils/categories.js'
@@ -43,6 +43,7 @@ export default function MovementsList({
   repeatingIds = new Set(),
   onAdd,
   onEdit,
+  onCopy,
   onDelete,
   onDeleteRepeating,
   onBackup,
@@ -249,6 +250,17 @@ export default function MovementsList({
                     </div>
                   ) : (
                     <div className="order__actions">
+                      {onCopy && (
+                        <button
+                          type="button"
+                          className="order__edit"
+                          aria-label={`Duplicar ${movement.description}`}
+                          title="Duplicar"
+                          onClick={() => onCopy(movement)}
+                        >
+                          <Copy size={14} />
+                        </button>
+                      )}
                       <button
                         type="button"
                         className="order__edit"

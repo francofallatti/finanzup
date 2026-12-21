@@ -297,6 +297,7 @@ export default function ExpensesApp({ initial }) {
         onBackup={() => setBackupOpen(true)}
         onAdd={(type) => setModal({ movement: null, type })}
         onEdit={(movement) => setModal({ movement })}
+        onCopy={(movement) => setModal({ movement: null, copy: movement })}
         onDelete={deleteMovement}
       />
 
@@ -308,6 +309,7 @@ export default function ExpensesApp({ initial }) {
           accounts={accounts.filter((account) => !account.portfolio)}
           initialType={modal.type}
           editing={modal.movement}
+          copying={modal.copy}
           repeating={repeatingIds.has(modal.movement?.recurringId)}
           today={today}
           onSubmit={saveMovement}

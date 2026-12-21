@@ -4,8 +4,6 @@ import AppMenu, { MenuButton, SCREEN_ICONS, STATUS_COLORS, STATUS_LABELS, useApp
 import AutoBackupModal from './components/AutoBackupModal.jsx'
 import BackupModal from './components/BackupModal.jsx'
 import ConfirmButton from './components/ConfirmButton.jsx'
-import MerchantModal from './components/merchants/MerchantModal.jsx'
-import MerchantTrialModal from './components/merchants/MerchantTrialModal.jsx'
 import ExternalImportModal from './components/ExternalImportModal.jsx'
 import FinnhubKeyModal from './components/FinnhubKeyModal.jsx'
 import FullBackupModal from './components/FullBackupModal.jsx'
@@ -14,7 +12,7 @@ import ResetModal from './components/ResetModal.jsx'
 import { BACKUP_TEXTS, backupCounts } from './components/backupTexts.js'
 import { downloadBackup, downloadFullBackup, lastBackups } from './services/backupLog.js'
 import { CONNECTION_CHECKS, runConnectionChecks } from './services/connectionChecks.js'
-import { deleteCopies, deleteItems, loadAutoBackup, loadCopies, saveAutoBackup, loadSettingsData, resetData, restoreBackup, restoreCopy, restoreStarterCategories, saveItem, saveSettings, updateItem } from './services/dataStore.js'
+import { deleteCopies, loadAutoBackup, loadCopies, saveAutoBackup, loadSettingsData, resetData, restoreBackup, restoreCopy, restoreStarterCategories, saveSettings } from './services/dataStore.js'
 import { LATEST_RELEASE_URL, fetchLatestVersion } from './services/releases.js'
 import { getFinnhubKey, isFinnhubKeyAccepted, setFinnhubKey } from './services/finnhubQuotes.js'
 import { APP_NAME, SCREENS } from './screens.js'
@@ -27,6 +25,7 @@ import { formatDate, formatDateTime } from './utils/format.js'
 import { compareVersions } from './utils/version.js'
 import { STARTER_CATEGORIES } from '../server/starterCategories.js'
 import { listed } from './components/backupTexts.js'
+import { useMerchantEditor } from './hooks/useMerchantEditor.jsx'
 
 // What `open` holds while the backup of the whole app, the form of the key or the one to
 // start over is the one open.
@@ -35,8 +34,6 @@ const KEY = 'key'
 const RESET = 'reset'
 const COPIES = 'copies'
 const AUTO = 'auto'
-const MERCHANT = 'merchant'
-const TRIAL = 'trial'
 const IMPORT = 'import'
 
 const screenLabel = (kind) => SCREENS.find((screen) => screen.path === BACKUP_TEXTS[kind].path).label
@@ -145,9 +142,6 @@ export default function SettingsApp({ initial }) {
   // The last release published: undefined while asking, null when GitHub didn't answer.
   const [latest, setLatest] = useState(undefined)
   const [restoring, setRestoring] = useState(false)
-  // The name of a shop being edited (null for a new one), and whether their list is unfolded.
-  const [editingMerchant, setEditingMerchant] = useState(null)
-  const [merchantsOpen, setMerchantsOpen] = useState(false)
   const menu = useAppMenu()
   useEffect(() => {
     fetchLatestVersion().then(setLatest, () => setLatest(null))
@@ -243,32 +237,7 @@ export default function SettingsApp({ initial }) {
 
   const setMerchants = (change) =>
     setData((prev) => ({ ...prev, categories: { ...prev.categories, merchants: change(prev.categories.merchants) } }))
-  const openMerchant = (merchant) => {
-    setEditingMerchant(merchant)
-    setOpen(MERCHANT)
-  }
-  // Adds the name of a shop, or changes the one being edited.
-  const saveMerchant = async (merchant) => {
-    if (editingMerchant) {
-      await updateItem('/api/merchants', merchant.id, { name: merchant.name, patterns: merchant.patterns })
-      setMerchants((list) => list.map((item) => (item.id === merchant.id ? merchant : item)))
-    } else {
-      await saveItem('/api/merchants', merchant)
-      setMerchants((list) => [...list, merchant])
-    }
-    // What was just saved is left in sight.
-    setMerchantsOpen(true)
-    setOpen(null)
-  }
-  const removeMerchant = async (id) => {
-    try {
-      await deleteItems('/api/merchants', [id])
-      setMerchants((list) => list.filter((item) => item.id !== id))
-      setError('')
-    } catch (removeError) {
-      setError(removeError.message)
-    }
-  }
+  const merchantEditor = useMerchantEditor(data.categories.merchants, setMerchants)
 
   // '' removes it. Throws with the reason when it can't be saved.
   const saveKey = async (key) => {
@@ -479,24 +448,24 @@ export default function SettingsApp({ initial }) {
                   <button
                     type="button"
                     className="categories__toggle settings__fold"
-                    aria-expanded={merchantsOpen}
-                    onClick={() => setMerchantsOpen((shown) => !shown)}
+                    aria-expanded={merchantEditor.listOpen}
+                    onClick={merchantEditor.toggleList}
                   >
-                    {merchantsOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                    {merchantEditor.listOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                     {merchants.length === 1 ? '1 descripción' : `${merchants.length} descripciones`}
                   </button>
                 )}
               </div>
               <div className="settings__actions">
-                <button type="button" className="ghost-button" disabled={!merchants.length} onClick={() => setOpen(TRIAL)}>
+                <button type="button" className="ghost-button" disabled={!merchants.length} onClick={merchantEditor.openTrial}>
                   <FlaskConical size={14} /> Probar
                 </button>
-                <button type="button" className="ghost-button" onClick={() => openMerchant(null)}>
+                <button type="button" className="ghost-button" onClick={merchantEditor.openNew}>
                   <Plus size={14} /> Agregar
                 </button>
               </div>
             </li>
-            {merchantsOpen &&
+            {merchantEditor.listOpen &&
               merchants.map((merchant) => (
                 <li key={merchant.id} className="settings__row settings__row--sub">
                   <Store size={18} className="settings__icon" aria-hidden="true" />
@@ -509,7 +478,7 @@ export default function SettingsApp({ initial }) {
                       type="button"
                       className="icon-button"
                       aria-label={`Editar ${merchant.name}`}
-                      onClick={() => openMerchant(merchant)}
+                      onClick={() => merchantEditor.openEdit(merchant)}
                     >
                       <Pencil size={16} />
                     </button>
@@ -517,7 +486,7 @@ export default function SettingsApp({ initial }) {
                       className="order__delete"
                       ariaLabel={`Quitar ${merchant.name}`}
                       confirmLabel="¿Quitar?"
-                      onConfirm={() => removeMerchant(merchant.id)}
+                      onConfirm={() => merchantEditor.remove(merchant.id)}
                     >
                       <Trash2 size={16} />
                     </ConfirmButton>
@@ -525,6 +494,7 @@ export default function SettingsApp({ initial }) {
                 </li>
               ))}
           </ul>
+          {merchantEditor.error && <p className="modal__error">{merchantEditor.error}</p>}
         </section>
 
         <section className="settings__section">
@@ -632,9 +602,7 @@ export default function SettingsApp({ initial }) {
       {open === AUTO && auto && <AutoBackupModal state={auto} onSave={saveAuto} onClose={close} />}
       {open === COPIES && <CopiesModal load={loadCopies} onRestore={returnToCopy} onDelete={deleteCopies} onClose={close} />}
       {open === FULL && <FullBackupModal current={data} onRestore={restore} onClose={close} />}
-      {open === MERCHANT && (
-        <MerchantModal editing={editingMerchant} merchants={merchants} onSubmit={saveMerchant} onClose={close} />
-      )}
+      {merchantEditor.modals}
       {open === IMPORT && (
         <ExternalImportModal
           current={{
@@ -648,7 +616,6 @@ export default function SettingsApp({ initial }) {
           onClose={close}
         />
       )}
-      {open === TRIAL && <MerchantTrialModal merchants={merchants} onClose={close} />}
       {open === KEY && <FinnhubKeyModal currentKey={finnhubKey} onSave={saveKey} onClose={close} />}
 
       {BACKUP_KINDS.includes(open) && (

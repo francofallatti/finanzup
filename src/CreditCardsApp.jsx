@@ -40,6 +40,7 @@ import {
 } from './utils/cards.js'
 import { formatARS, formatMonth, formatPesosAndDollars } from './utils/format.js'
 import { learnPattern } from './utils/merchants.js'
+import { useMerchantEditor } from './hooks/useMerchantEditor.jsx'
 import { localDay } from './utils/validation.js'
 
 // Where the card the screen is narrowed to is remembered.
@@ -102,6 +103,8 @@ export default function CreditCardsApp({ initial }) {
   // The names of the shops are edited in the settings; here an import reads them, and adds
   // the descriptions typed over a text of the statement.
   const [merchants, setMerchants] = useState(initial.merchants ?? [])
+  // The names of the shops can be edited from the settings of the cards too.
+  const merchantEditor = useMerchantEditor(merchants, setMerchants)
   // The movements of the expense manager: an import compares against them, and may replace some.
   const [movements, setMovements] = useState(initial.movements ?? [])
   // The statement whose payment is being loaded (`{ cardId, month }`), and whether the
@@ -462,9 +465,11 @@ export default function CreditCardsApp({ initial }) {
         />
       )}
 
-      {manageOpen && !cardModal && !limitOpen && cards.length > 0 && (
+      {manageOpen && !cardModal && !limitOpen && !merchantEditor.isOpen && cards.length > 0 && (
         <ManageCardsModal
           cards={usage}
+          merchants={merchants}
+          merchantEditor={merchantEditor}
           selectedId={selectedCard?.id ?? null}
           onSelect={setCardFilter}
           onAdd={() => setCardModal({ card: null })}
@@ -528,6 +533,8 @@ export default function CreditCardsApp({ initial }) {
           onClose={closeImport}
         />
       )}
+
+      {merchantEditor.modals}
 
       {limitOpen && <SpendingLimitModal current={monthlyLimit} onSave={saveLimit} onClose={closeLimit} />}
 

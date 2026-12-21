@@ -3448,6 +3448,38 @@ h3 .categories__spent {
   text-transform: uppercase;
 }
 
+/* "Gestionar descripción" in the cards' settings: below the cards, its two buttons and its list. */
+.modal h4.manage-heading--spaced {
+  margin-top: 20px;
+}
+
+.manage-setting__buttons {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+}
+
+.manage-merchants {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: -8px 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.manage-merchants__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.manage-merchants__item .manage-setting__text {
+  flex: 1;
+}
+
 /* What hangs from a row of the settings (the descriptions under "Gestionar descripción"):
    folded with the button of the row, and set in from it. */
 .settings__fold {
