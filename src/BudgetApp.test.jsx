@@ -12,6 +12,13 @@ vi.mock('./services/dataStore.js', () => ({
 }))
 vi.mock('./services/dolarApi.js', () => ({ fetchDollarHistory: vi.fn(), fetchDollarRates: vi.fn() }))
 
+// Recharts measures its container, and jsdom has nothing to measure with.
+globalThis.ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-12-10T12:00:00'))
@@ -33,7 +40,7 @@ const budget = {
   groups: [{ id: 'g1', name: 'Ocio', color: '#f87171', percent: 10, categoryIds: ['k1'] }],
 }
 const setup = (initial = {}) =>
-  render(<BudgetApp initial={{ budget, categories, cards, expenses: [expense], ...initial }} />)
+  render(<BudgetApp initial={{ budget, categories, cards, expenses: [expense], movements: [], ...initial }} />)
 
 describe('BudgetApp: its backup', () => {
   const choose = (container, csv) =>
@@ -60,6 +67,81 @@ describe('BudgetApp: its backup', () => {
     expect(income.value).toBe('800000')
     fireEvent.blur(income)
     expect(saveBudget).not.toHaveBeenCalled()
+  })
+})
+
+describe('BudgetApp: the movements of the expense manager', () => {
+  const salary = { id: 'm1', date: '2026-11-20', type: 'income', amount: 2000000, description: 'Sueldo', categoryId: 'k9' }
+  const extra = { ...salary, id: 'm2', date: '2026-12-01', amount: 50000 }
+  const outing = { id: 'm3', date: '2026-12-05', type: 'expense', amount: 20000, description: 'Cine', categoryId: 'k1' }
+  const part = () => within(screen.getByRole('heading', { name: 'Ocio' }).closest('article'))
+  // Intl puts a non-breaking space after the sign.
+  const text = (element) => element.textContent.replace(/\s/g, ' ')
+
+  it('fills the parts with them too, and splits the income of the last whole month while this one is not all in', () => {
+    setup({ movements: [salary, extra, outing] })
+    expect(screen.queryByLabelText('Ingreso del mes (ARS)')).toBeNull()
+    expect(text(screen.getByText('Ingreso de nov 26').parentElement)).toContain('$ 2.000.000En dic 26 entraron $ 50.000')
+    // The 30.000 of the card and the 20.000 of the manager, of a 10% of the income.
+    expect(text(part().getByText(/de \$/).parentElement)).toBe('$ 50.000 de $ 200.000')
+  })
+
+  it('counts what came in on a month that is over', () => {
+    setup({ movements: [salary, extra, outing] })
+    fireEvent.click(screen.getByRole('button', { name: 'Mes anterior' }))
+    expect(text(screen.getByText('Ingreso de nov 26').parentElement)).toContain('Lo que entró en el gestor de gastos.')
+    fireEvent.click(screen.getByRole('button', { name: 'Mes anterior' }))
+    expect(screen.getByText('Sin ingresos en oct 26')).toBeTruthy()
+  })
+
+  it('keeps the income typed by hand out of what it saves', async () => {
+    setup({ movements: [salary] })
+    fireEvent.click(screen.getByRole('button', { name: 'Editar Ocio' }))
+    expect(screen.getByText(/con el ingreso de/).textContent.replace(/\s/g, ' ')).toContain('Son $ 200.000 por mes, con el ingreso de $ 2.000.000')
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(saveBudget).toHaveBeenCalledWith(budget))
+  })
+
+  it('asks for the official dollar when the manager has movements in dollars', async () => {
+    fetchDollarHistory.mockResolvedValue(new Map([['2026-12-04', 1000]]))
+    setup({ expenses: [], movements: [salary, { ...outing, amount: 10, currency: 'USD' }] })
+    await waitFor(() => expect(text(part().getByText(/de \$/).parentElement)).toBe('$ 10.000 de $ 200.000'))
+  })
+})
+
+describe('BudgetApp: the expenses of a category', () => {
+  const clean = (element) => element.textContent.replace(/\s/g, ' ')
+  const row = (name) => screen.getByRole('button', { name })
+
+  it('lists what its row adds up, with dollars in pesos and without its subcategories', async () => {
+    fetchDollarHistory.mockResolvedValue(new Map([['2026-12-04', 1000]]))
+    const bars = { id: 'k2', name: 'Bares', color: '#4ade80', icon: 'utensils', kind: 'expense', parentId: 'k1' }
+    const move = { id: 'm1', date: '2026-12-05', type: 'expense', amount: 10, currency: 'USD', description: 'Cine', categoryId: 'k1' }
+    const beer = { id: 'm2', date: '2026-12-06', type: 'expense', amount: 7000, description: 'Cerveza', categoryId: 'k2' }
+    const old = { id: 'm3', date: '2026-11-06', type: 'expense', amount: 20000, description: 'Teatro', categoryId: 'k1' }
+    setup({ categories: [...categories, bars], movements: [move, beer, old] })
+    // The 30.000 of the card and the US$10 of the manager.
+    await waitFor(() => expect(clean(row(/^Salidas\s*\$/))).toBe('Salidas$ 40.000'))
+
+    fireEvent.click(row(/^Salidas\s*\$/))
+    const panel = within(screen.getByRole('dialog', { name: 'Salidas' }))
+    expect(clean(screen.getByRole('dialog'))).toContain('$ 40.000en dic 26+100')
+    expect(panel.getAllByRole('listitem').map((item) => clean(item))).toEqual([
+      'GastoCine05/12/2026 · en dólares$ 10.000',
+      'TarjetaCena02/12/2026 · Visa$ 30.000',
+    ])
+    expect(panel.queryByText('Teatro')).toBeNull()
+
+    fireEvent.click(panel.getByRole('button', { name: 'Cerrar' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(row(/Bares/))
+    expect(within(screen.getByRole('dialog', { name: 'Salidas › Bares' })).getByText('Cerveza')).toBeTruthy()
+  })
+
+  it('opens one that no part has too', () => {
+    setup({ budget: { income: 0, groups: [] } })
+    fireEvent.click(row(/^Salidas\s*\$/))
+    expect(within(screen.getByRole('dialog', { name: 'Salidas' })).getByText('Cena')).toBeTruthy()
   })
 })
 

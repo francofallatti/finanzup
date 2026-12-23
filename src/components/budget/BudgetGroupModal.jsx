@@ -110,7 +110,7 @@ export default function BudgetGroupModal({ editing = null, budget, categories, o
             <p className="modal__hint">
               {budget.income > 0
                 ? `Son ${formatARS(worth)} por mes, con el ingreso de ${formatARS(budget.income)}.`
-                : 'Cargá el ingreso del mes para ver cuánto es en pesos.'}
+                : 'Cuando haya un ingreso vas a ver cuánto es en pesos.'}
             </p>
           )}
 

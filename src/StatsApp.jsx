@@ -3,6 +3,9 @@ import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Columns2 } from 'lu
 import AppMenu, { MenuButton, useAppMenu } from './components/AppMenu.jsx'
 import CategoryIcon from './components/categories/CategoryIcon.jsx'
 import CategoryDetail from './components/stats/CategoryDetail.jsx'
+import SpendingChart from './components/cards/SpendingChart.jsx'
+import CategoryChart from './components/movements/CategoryChart.jsx'
+import MonthlyChart from './components/movements/MonthlyChart.jsx'
 import { useCardDollars } from './hooks/useCardDollars.js'
 import { readPreference, savePreference } from './services/preferences.js'
 import { monthInstallments, monthSpending } from './utils/budget.js'
@@ -16,17 +19,33 @@ import {
   categoryItems,
   categoryLabel,
   categoryMonth,
+  categoryMovements,
   categorySeries,
   categoryTree,
   isArchived,
+  kindMonth,
   monthByCategory,
-  monthTotals,
+  monthsBetween,
+  periodTotals,
   scopeSources,
+  sumByCategory,
   statsScopes,
   subcategoriesOf,
 } from './utils/categories.js'
 
 const monthLabel = (month) => formatMonth(new Date(`${month}-15T12:00`))
+// How a range of months reads: "dic 26", or "oct 26 – dic 26".
+const periodLabel = (from, to) => (from === to ? monthLabel(to) : `${monthLabel(from)} – ${monthLabel(to)}`)
+// The lengths of a period that are one click away; 'custom' picks where it starts.
+const SPANS = [
+  { value: 1, label: 'Mes' },
+  { value: 3, label: '3 meses' },
+  { value: 6, label: '6 meses' },
+  { value: 12, label: '12 meses' },
+  { value: 'custom', label: 'Desde…' },
+]
+// How many months the chart of the months shows at least.
+const CHART_MONTHS = 6
 // How many months the chart in the side panel of a category goes back, the one on screen included.
 const TREND_MONTHS = 12
 const HIDE_EMPTY_KEY = 'stats-hide-empty'
@@ -61,7 +80,7 @@ function MonthAmount({ spent, kind, previousLabel, side = false }) {
 }
 
 // The top of the screen: what came in, what went out and what was left in the month of the
-// whole app (`totals`, from monthTotals), each against the month it is compared with
+// whole app (`totals`, from periodTotals), each against the period it is compared with
 // (`against`: "el mes anterior", or its name). With `side` (comparing two months) each card
 // also says what that month had.
 // With `onlyExpenses` (a card: it has nothing but expenses) only the expenses are shown.
@@ -95,7 +114,7 @@ function MonthTotals({ totals, previousLabel, against, side = false, onlyExpense
       : formatPesosAndDollars(saving.pesos, saving.usd)
   const savingTone = short || (mixed && saving.pesos < 0) ? 'down' : 'up'
   return (
-    <section className="stats-totals" aria-label="Totales del mes">
+    <section className="stats-totals" aria-label="Totales del período">
       {!onlyExpenses && (
         <div className="stats-totals__card">
           <span className="label">Ingresos</span>
@@ -157,50 +176,106 @@ export default function StatsApp({ initial }) {
   }
   const today = localDay()
   // The month whose totals are shown, as 'YYYY-MM'.
+  // The period on screen ends in `month`; `span` says how many months it takes (1, 3, 6 or 12),
+  // or 'custom' to start it in `customFrom`. The arrows move it all.
   const [month, setMonth] = useState(() => monthOf(today))
-  // Comparing two months side by side: the other month ('YYYY-MM'), or null to compare with
-  // the month before, as always. It stays put while the arrows move the month on screen.
+  const [span, setSpan] = useState(1)
+  const [customFrom, setCustomFrom] = useState(() => addMonths(monthOf(today), -2))
+  const from = span === 'custom' ? (customFrom < month ? customFrom : month) : addMonths(month, -(span - 1))
+  const months = useMemo(() => monthsBetween(from, month), [from, month])
+  const length = months.length
+  // Comparing two periods side by side: the month the other one ends in ('YYYY-MM'), or null to
+  // compare with the period right before, as always. It stays put while the arrows move.
   const [compareWith, setCompareWith] = useState(null)
-  const other = compareWith && compareWith !== month ? compareWith : addMonths(month, -1)
+  const otherEnd = compareWith && compareWith !== month ? compareWith : addMonths(from, -1)
+  const otherFrom = addMonths(otherEnd, -(length - 1))
+  const otherMonths = useMemo(() => monthsBetween(otherFrom, otherEnd), [otherFrom, otherEnd])
   const side = compareWith !== null
-  const compareOptions = Array.from({ length: COMPARE_MONTHS + 1 }, (_, index) => addMonths(monthOf(today), -index)).filter(
-    (each) => each !== month,
-  )
+  const lastMonths = Array.from({ length: COMPARE_MONTHS + 1 }, (_, index) => addMonths(monthOf(today), -index))
+  const compareOptions = lastMonths.filter((each) => each !== month)
   const { withDollars, dollarKinds, dollars } = useCardDollars(cards, initial.cardExpenses)
-  // What went through each category in the month on screen and in the one before.
-  const [current, previous] = useMemo(
-    () =>
-      [month, other].map((each) => monthByCategory(monthSpending(cardExpenses, cards, each, today, dollars), movements, each)),
-    [month, other, cardExpenses, cards, movements, today, dollars],
-  )
-  // The month of the whole app: what came in, what went out and what was left.
+  // What went through each category in one month, all of it and by source, worked out once.
+  const byMonth = useMemo(() => {
+    const cache = new Map()
+    return (each) => {
+      if (!cache.has(each)) {
+        const spending = monthSpending(cardExpenses, cards, each, today, dollars)
+        cache.set(each, {
+          all: monthByCategory(spending, movements, each),
+          cards: monthByCategory(spending, [], each),
+          manager: monthByCategory(new Map(), movements, each),
+        })
+      }
+      return cache.get(each)
+    }
+  }, [cardExpenses, cards, movements, today, dollars])
+  // What went through each category in the period on screen and in the one it is compared with.
+  const current = useMemo(() => sumByCategory(months.map((each) => byMonth(each).all)), [months, byMonth])
+  const previous = useMemo(() => sumByCategory(otherMonths.map((each) => byMonth(each).all)), [otherMonths, byMonth])
+  // What the cards alone took in the period and in the one it is compared with.
+  const cardPart = useMemo(() => sumByCategory(months.map((each) => byMonth(each).cards)), [months, byMonth])
+  const previousCardPart = useMemo(() => sumByCategory(otherMonths.map((each) => byMonth(each).cards)), [otherMonths, byMonth])
+  // The period of the whole app: what came in, what went out and what was left.
   const totals = useMemo(
     () =>
-      monthTotals(categories, {
-        cardSpending: monthSpending(cardExpenses, cards, month, today, dollars),
-        movements,
-        month,
+      periodTotals(categories, {
+        current,
         previous,
+        cards: cardPart,
+        manager: sumByCategory(months.map((each) => byMonth(each).manager)),
       }),
-    [categories, cardExpenses, cards, month, today, dollars, movements, previous],
+    [categories, current, previous, cardPart, months, byMonth],
   )
   const missingRate = withDollars && dollarKinds.some((kind) => !dollars[kind])
-  // The card installments that fall due in the month on screen, as they count in its amounts.
-  const installments = useMemo(
-    () => monthInstallments(cardExpenses, cards, month, today, dollars),
-    [cardExpenses, cards, month, today, dollars],
+  // The card installments that fall due in each month of the period, as they count in its amounts.
+  const installmentsByMonth = useMemo(
+    () => months.map((each) => [each, monthInstallments(cardExpenses, cards, each, today, dollars)]),
+    [months, cardExpenses, cards, today, dollars],
   )
-  // How many expenses or incomes each category has in the month on screen, by its id: each
+  // How many expenses or incomes each category has in the period on screen, by its id: each
   // card installment due in it, and each movement of the manager dated in it. The same ones
   // its amount adds up and its side panel lists.
   const usage = useMemo(() => {
     const counts = new Map()
-    const inMonth = movements.filter((movement) => movement.date.slice(0, 7) === month)
-    for (const { categoryId } of [...installments.map(({ expense }) => expense), ...inMonth]) {
+    const inPeriod = movements.filter((movement) => movement.date.slice(0, 7) >= from && movement.date.slice(0, 7) <= month)
+    const due = installmentsByMonth.flatMap(([, installments]) => installments.map(({ expense }) => expense))
+    for (const { categoryId } of [...due, ...inPeriod]) {
       counts.set(categoryId, (counts.get(categoryId) ?? 0) + 1)
     }
     return counts
-  }, [installments, movements, month])
+  }, [installmentsByMonth, movements, from, month])
+  // The charts: what each month of the last ones took (at least CHART_MONTHS, the whole period
+  // when it is longer), and what each expense category took in the period, in one currency.
+  const chartMonths = useMemo(() => monthsBetween(addMonths(month, -(Math.max(CHART_MONTHS, length) - 1)), month), [month, length])
+  const monthPoints = useMemo(
+    () =>
+      chartMonths.map((each) => {
+        const none = new Map()
+        const income = kindMonth(categoriesOfKind(categories, 'income'), byMonth(each).all, none)
+        const expense = kindMonth(categoriesOfKind(categories, 'expense'), byMonth(each).all, none)
+        return { month: each, income, expense }
+      }),
+    [chartMonths, categories, byMonth],
+  )
+  const chartCurrencies = ['ARS', ...(monthPoints.some(({ income, expense }) => income.usd !== 0 || expense.usd !== 0) || totals.expense.usd !== 0 ? ['USD'] : [])]
+  const [chartCurrency, setChartCurrency] = useState('ARS')
+  const charted = chartCurrencies.includes(chartCurrency) ? chartCurrency : 'ARS'
+  const key = charted === 'USD' ? 'usd' : 'pesos'
+  const series = monthPoints.map(({ month: each, income, expense }) => ({
+    month: each,
+    income: income[key],
+    expense: expense[key],
+    balance: Math.round((income[key] - expense[key]) * 100) / 100,
+  }))
+  const chartToggle = chartCurrencies.length > 1 && (
+    <div className="segmented" role="group" aria-label="Moneda del gráfico">
+      {chartCurrencies.map((currency) => (
+        <button key={currency} type="button" aria-pressed={charted === currency} onClick={() => setChartCurrency(currency)}>
+          {currency}
+        </button>
+      ))}
+    </div>
+  )
   // The ids of the categories whose subcategories are shown: they start folded.
   const [expanded, setExpanded] = useState(() => new Set())
   // The kinds whose archived categories are in sight: they start folded.
@@ -216,34 +291,42 @@ export default function StatsApp({ initial }) {
   const detailKind = useMemo(() => (detail ? categoriesOfKind(categories, detail.kind) : []), [categories, detail])
   const detailItems = useMemo(
     () =>
-      detail ? categoryItems(detail, detailKind, installments, movements, month) : [],
-    [detail, detailKind, installments, movements, month],
+      detail
+        ? installmentsByMonth
+            .flatMap(([each, installments]) => categoryItems(detail, detailKind, installments, movements, each))
+            .sort((a, b) => b.date.localeCompare(a.date))
+        : [],
+    [detail, detailKind, installmentsByMonth, movements],
   )
   // How the open category went in the months up to the one on screen: what each month counts,
   // worked out only while a panel is open.
   const detailSeries = useMemo(() => {
     if (!detail) return []
     const months = Array.from({ length: TREND_MONTHS }, (_, index) => addMonths(month, index - TREND_MONTHS + 1))
-    const byMonth = months.map((each) => ({
-      month: each,
-      byCategory: monthByCategory(monthSpending(cardExpenses, cards, each, today, dollars), movements, each),
-    }))
-    return categorySeries(detail, detailKind, byMonth)
-  }, [detail, detailKind, month, cardExpenses, cards, movements, today, dollars])
+    return categorySeries(
+      detail,
+      detailKind,
+      months.map((each) => ({ month: each, byCategory: byMonth(each).all })),
+    )
+  }, [detail, detailKind, month, byMonth])
   const menu = useAppMenu()
   // The name of a row: it opens what makes up the month of that category.
   const nameButton = (category, label = category.name) => (
     <button
       type="button"
       className="categories__name categories__open"
-      title={`Ver qué hay en ${monthLabel(month)}`}
+      title={`Ver qué hay en ${period}`}
       onClick={() => setDetailId(category.id)}
     >
       {label}
     </button>
   )
-  const previousLabel = `En ${monthLabel(other)}`
-  const against = other === addMonths(month, -1) ? 'el mes anterior' : monthLabel(other)
+  const period = periodLabel(from, month)
+  const otherPeriod = periodLabel(otherFrom, otherEnd)
+  const previousLabel = `En ${otherPeriod}`
+  const against =
+    otherEnd !== addMonths(from, -1) ? otherPeriod : length === 1 ? 'el mes anterior' : `los ${length} meses anteriores`
+  const inPeriodWord = length === 1 ? 'este mes' : 'en el período'
 
   return (
     <div className="app">
@@ -258,7 +341,7 @@ export default function StatsApp({ initial }) {
             <button type="button" className="icon-button" aria-label="Mes anterior" onClick={() => setMonth(addMonths(month, -1))}>
               <ChevronLeft size={18} />
             </button>
-            <span className="label">Montos de {monthLabel(month)}</span>
+            <span className="label">Montos de {period}</span>
             <button type="button" className="icon-button" aria-label="Mes siguiente" onClick={() => setMonth(addMonths(month, 1))}>
               <ChevronRight size={18} />
             </button>
@@ -266,20 +349,45 @@ export default function StatsApp({ initial }) {
               type="button"
               className="stats-compare__toggle"
               aria-pressed={side}
-              title="Ver cada monto al lado del de otro mes"
-              onClick={() => setCompareWith(side ? null : addMonths(month, -1))}
+              title="Ver cada monto al lado del de otro período"
+              onClick={() => setCompareWith(side ? null : addMonths(from, -1))}
             >
               <Columns2 size={14} />
               Comparar
             </button>
           </div>
+          <div className="stats-period">
+            <div className="segmented" role="group" aria-label="Cuántos meses">
+              {SPANS.map((each) => (
+                <button key={each.value} type="button" aria-pressed={span === each.value} onClick={() => {
+                    // "Desde…" starts where the period on screen starts.
+                    if (each.value === 'custom' && span !== 'custom') setCustomFrom(from)
+                    setSpan(each.value)
+                  }}
+                >
+                  {each.label}
+                </button>
+              ))}
+            </div>
+            {span === 'custom' && (
+              <select value={from} onChange={(event) => setCustomFrom(event.target.value)} aria-label="Primer mes del período">
+                {lastMonths
+                  .filter((each) => each <= month)
+                  .map((each) => (
+                    <option key={each} value={each}>
+                      {monthLabel(each)}
+                    </option>
+                  ))}
+              </select>
+            )}
+          </div>
           {side && (
             <label className="stats-compare">
               <span className="label">con</span>
-              <select value={other} onChange={(event) => setCompareWith(event.target.value)} aria-label="Mes con el que se compara">
+              <select value={otherEnd} onChange={(event) => setCompareWith(event.target.value)} aria-label="Período con el que se compara">
                 {compareOptions.map((each) => (
                   <option key={each} value={each}>
-                    {monthLabel(each)}
+                    {periodLabel(addMonths(each, -(length - 1)), each)}
                   </option>
                 ))}
               </select>
@@ -321,6 +429,41 @@ export default function StatsApp({ initial }) {
 
       <MonthTotals totals={totals} previousLabel={previousLabel} against={against} side={side} onlyExpenses={onCard} />
 
+      {!onCard && (
+        <section className="charts stats-charts">
+          <MonthlyChart series={series} month={month} currency={charted} actions={chartToggle} />
+          <CategoryChart
+            movements={categoryMovements(current, categories, charted)}
+            previous={categoryMovements(previous, categories, charted)}
+            previousLabel={otherPeriod}
+            categories={categories}
+            currency={charted}
+            actions={chartToggle}
+            emptyText={`No hay gastos ${inPeriodWord}.`}
+          />
+        </section>
+      )}
+
+      {cardExpenses.length > 0 && (
+        <section className="charts stats-charts" aria-label="Tarjetas">
+          <SpendingChart
+            expenses={cardExpenses}
+            cards={cards}
+            today={today}
+            dollars={dollars}
+            scope={onCard ? cards.find((card) => `card:${card.id}` === scope)?.name : 'Tarjetas'}
+          />
+          <CategoryChart
+            title="Tarjetas por categoría"
+            movements={categoryMovements(cardPart, categories)}
+            previous={categoryMovements(previousCardPart, categories)}
+            previousLabel={otherPeriod}
+            categories={categories}
+            emptyText={`No hay cuotas que venzan ${inPeriodWord}.`}
+          />
+        </section>
+      )}
+
       <section className={`categories${side ? ' categories--compare' : ''}`}>
         {CATEGORY_KINDS.filter((kind) => !onCard || kind === 'expense').map((kind) => {
           const ofKind = categoriesOfKind(categories, kind)
@@ -350,11 +493,11 @@ export default function StatsApp({ initial }) {
                 </h3>
                 {side && (
                   <span className="stats-compare__columns muted">
-                    {monthLabel(other)} <ArrowRight size={12} aria-hidden="true" /> {monthLabel(month)}
+                    {otherPeriod} <ArrowRight size={12} aria-hidden="true" /> {period}
                   </span>
                 )}
                 {hidden > 0 && (
-                  <span className="muted">{hidden === 1 ? '1 sin nada este mes' : `${hidden} sin nada este mes`}</span>
+                  <span className="muted">{hidden === 1 ? `1 sin nada ${inPeriodWord}` : `${hidden} sin nada ${inPeriodWord}`}</span>
                 )}
               </div>
 
@@ -362,7 +505,7 @@ export default function StatsApp({ initial }) {
                 archived.length === 0 && (
                   <p className="categories__empty">
                     {hidden > 0
-                      ? `Ninguna tuvo ${kind === 'income' ? 'ingresos' : 'gastos'} este mes.`
+                      ? `Ninguna tuvo ${kind === 'income' ? 'ingresos' : 'gastos'} ${inPeriodWord}.`
                       : `Todavía no hay categorías de ${KIND_LABELS[kind].toLowerCase()}.`}
                   </p>
                 )
@@ -397,7 +540,7 @@ export default function StatsApp({ initial }) {
                           <span
                             className="categories__count"
                             title={
-                              inSubcategories > 0 ? `${own} en la categoría y ${inSubcategories} en sus subcategorías` : `En ${monthLabel(month)}`
+                              inSubcategories > 0 ? `${own} en la categoría y ${inSubcategories} en sus subcategorías` : `En ${period}`
                             }
                           >
                             {countLabel(count)}
@@ -453,7 +596,7 @@ export default function StatsApp({ initial }) {
           spent={categoryMonth(detail, detailKind, current, previous)}
           series={detailSeries}
           month={month}
-          monthLabel={monthLabel(month)}
+          monthLabel={period}
           onPickMonth={setMonth}
           previousLabel={previousLabel}
           onClose={() => setDetailId(null)}

@@ -25,7 +25,17 @@ function SliceTooltip({ active, payload, currency }) {
 // moved against it ("+50%", red: spending more is the bad news), or "nuevo" when it had
 // nothing then; `previousLabel` is how that month reads ("nov 26"), for the `title`. While
 // that month has no expenses at all there is nothing to compare, and nothing is said.
-export default function CategoryChart({ movements, previous, previousLabel, categories, currency = 'ARS', actions }) {
+// `emptyText` is what it says without any expense, and `title` its heading.
+export default function CategoryChart({
+  movements,
+  previous,
+  previousLabel,
+  categories,
+  currency = 'ARS',
+  actions,
+  emptyText = 'Todavía no hay gastos en este mes.',
+  title = 'Gastos por categoría',
+}) {
   const before = useMemo(() => totalsByCategory(previous ?? [], categories), [previous, categories])
   const compared = before.length > 0
   const data = useMemo(
@@ -43,12 +53,12 @@ export default function CategoryChart({ movements, previous, previousLabel, cate
   return (
     <div className="card">
       <div className="card__header">
-        <h3>Gastos por categoría</h3>
+        <h3>{title}</h3>
         {actions}
       </div>
 
       {data.length === 0 ? (
-        <p className="chart__empty">Todavía no hay gastos en este mes.</p>
+        <p className="chart__empty">{emptyText}</p>
       ) : (
         <div className="category-chart">
           <div className="chart category-chart__donut">

@@ -24,9 +24,12 @@ const NO_KINDS = []
 // card and official ones, and their `history`). Pesos and dollars are owed apart, but
 // against a limit, a budget or in a chart the dollars count in pesos. Asked for only when
 // there are expenses in dollars (`withDollars`). `dollarKinds` are the dollars in use: the
-// ones of the cards that have expenses in dollars.
-export function useCardDollars(cards, expenses) {
-  const withDollars = hasDollars(expenses)
+// ones of the cards that have expenses in dollars. `movements` (optional) are the ones of the
+// expense manager that count with them: theirs in dollars go at the official one.
+const NO_MOVEMENTS = []
+export function useCardDollars(cards, expenses, movements = NO_MOVEMENTS) {
+  const movedDollars = useMemo(() => hasDollars(movements), [movements])
+  const withDollars = hasDollars(expenses) || movedDollars
   const { rates, failed: rateFailed } = useDollarRates(withDollars)
   const [lastRates, setLastRates] = useState(savedRates)
   useEffect(() => {
@@ -43,8 +46,9 @@ export function useCardDollars(cards, expenses) {
   }, [rates])
   const dollarKinds = useMemo(() => {
     const inDollars = new Set(expenses.filter((expense) => expense.currency === 'USD').map((expense) => expense.cardId))
-    return [...new Set(cards.filter((card) => inDollars.has(card.id)).map(dollarKind))].sort()
-  }, [cards, expenses])
+    const kinds = cards.filter((card) => inDollars.has(card.id)).map(dollarKind)
+    return [...new Set(movedDollars ? [...kinds, 'official'] : kinds)].sort()
+  }, [cards, expenses, movedDollars])
   const { history, failed: historyFailed } = useDollarHistory(withDollars ? HISTORY_KINDS : NO_KINDS)
   const dollars = useMemo(
     () => ({ card: rates?.card ?? lastRates.card, official: rates?.official ?? lastRates.official, history }),
@@ -56,7 +60,7 @@ export function useCardDollars(cards, expenses) {
 // What the menu lists under "Conexiones" on a screen that only asks for these dollars:
 // today's and the one of the days the statements were paid. It takes what useCardDollars gives.
 export function cardDollarConnections({ withDollars, rates, rateFailed, history, historyFailed }) {
-  const paused = { status: 'idle', label: 'En pausa', hint: 'Se pide solo si hay gastos en dólares' }
+  const paused = { status: 'idle', label: 'En pausa', hint: 'Se pide solo si hay montos en dólares' }
   return [
     {
       name: 'Dólar de hoy',
@@ -70,7 +74,7 @@ export function cardDollarConnections({ withDollars, rates, rateFailed, history,
         ? {
             status: historyFailed ? 'error' : history ? 'live' : 'connecting',
             label: history && !historyFailed ? 'Cargado' : undefined,
-            hint: 'El dólar del día en que se pagó cada resumen. Si falla, cuentan al de hoy.',
+            hint: 'El dólar de cada día pasado. Si falla, se usa el de hoy.',
           }
         : paused),
     },

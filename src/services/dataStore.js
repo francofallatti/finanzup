@@ -62,10 +62,10 @@ export async function loadCardExpenses() {
 
 // What the budget page starts with: its document, and what it is measured against.
 export async function loadBudgetData() {
-  const [budget, categories, cards, expenses] = await Promise.all(
-    ['/api/budget', '/api/categories', '/api/cards', '/api/card-expenses'].map(read),
+  const [budget, categories, cards, expenses, movements] = await Promise.all(
+    ['/api/budget', '/api/categories', '/api/cards', '/api/card-expenses', '/api/movements'].map(read),
   )
-  return { budget, categories, cards, expenses }
+  return { budget, categories, cards, expenses, movements }
 }
 
 // What the accounts page starts with: the accounts and the transfers between them, and what

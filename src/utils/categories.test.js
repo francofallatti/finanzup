@@ -31,6 +31,10 @@ import {
   kindMonth,
   monthByCategory,
   monthTotals,
+  monthsBetween,
+  periodTotals,
+  sumByCategory,
+  categoryMovements,
   scopeSources,
   statsScopes,
   normalizeText,
@@ -233,6 +237,36 @@ describe('what went through each category in a month', () => {
     expect(totals.saving.share).toBeCloseTo(99.11, 2)
     expect(totals.sources).toEqual({ cards: { pesos: 5000, usd: 0 }, manager: { pesos: 3000.3, usd: 12.5 } })
     expect(monthTotals(all, { cardSpending: new Map(), movements: [], month: '2026-11', previous: new Map() }).saving.share).toBeNull()
+  })
+
+  it('lists the months of a range, across a year', () => {
+    expect(monthsBetween('2026-11', '2027-02')).toEqual(['2026-11', '2026-12', '2027-01', '2027-02'])
+    expect(monthsBetween('2026-11', '2026-11')).toEqual(['2026-11'])
+    expect(monthsBetween('2026-12', '2026-11')).toEqual([])
+  })
+
+  it('adds several months up by category, in cents', () => {
+    const both = sumByCategory([october, november])
+    expect(both.get('k1')).toEqual({ pesos: 10500.2, usd: 12.5 })
+    expect(both.get('k2')).toEqual({ pesos: 1500.1, usd: 0 })
+    expect(sumByCategory([]).size).toBe(0)
+  })
+
+  it('totals a range of months as the sum of its months', () => {
+    const cards = sumByCategory([monthByCategory(new Map([['k1', 3500]]), [], '2026-10'), monthByCategory(new Map([['k1', 5000]]), [], '2026-11')])
+    const manager = sumByCategory(['2026-10', '2026-11'].map((month) => monthByCategory(new Map(), movements, month)))
+    const totals = periodTotals(all, { current: sumByCategory([october, november]), previous: new Map(), cards, manager })
+    expect(totals.expense).toMatchObject({ pesos: 12000.3, usd: 12.5, change: null })
+    expect(totals.income.pesos).toBe(900000)
+    expect(totals.sources).toEqual({ cards: { pesos: 8500, usd: 0 }, manager: { pesos: 3500.3, usd: 12.5 } })
+  })
+
+  it('turns what each expense category took into movements of one currency, for the charts', () => {
+    expect(categoryMovements(november, all)).toEqual([
+      { type: 'expense', categoryId: 'k1', amount: 7000.2 },
+      { type: 'expense', categoryId: 'k2', amount: 1000.1 },
+    ])
+    expect(categoryMovements(november, all, 'USD')).toEqual([{ type: 'expense', categoryId: 'k1', amount: 12.5 }])
   })
 })
 

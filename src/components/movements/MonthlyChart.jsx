@@ -27,11 +27,13 @@ function MonthTooltip({ active, payload, currency }) {
 // out in each, and a line with what was left, the saving (under zero when more went out).
 // `movements` are all the ones in `currency`, of any month; `month` ('YYYY-MM') is the last
 // one drawn, the one on screen; `actions` is what goes next to the title (the choice of
-// currency). Under the chart, what was saved in those months altogether.
-export default function MonthlyChart({ movements, month, currency = 'ARS', actions }) {
+// currency). Under the chart, what was saved in those months altogether. `series`, when
+// given, are the points already worked out (`{ month, income, expense, balance }`, the
+// statistics pass theirs) and take the place of the movements.
+export default function MonthlyChart({ movements, series, month, currency = 'ARS', actions }) {
   const data = useMemo(
-    () => monthlySeries(movements, month).map((point) => ({ ...point, label: monthLabel(point.month) })),
-    [movements, month],
+    () => (series ?? monthlySeries(movements, month)).map((point) => ({ ...point, label: monthLabel(point.month) })),
+    [series, movements, month],
   )
   const active = data.filter((point) => point.income > 0 || point.expense > 0)
   const saved = active.reduce((sum, point) => sum + Math.round(point.balance * 100), 0) / 100

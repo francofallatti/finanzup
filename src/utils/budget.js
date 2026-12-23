@@ -1,7 +1,8 @@
 // The budget (budget.json): the income of a month split in parts ("Gastos fijos", "Ocio"),
 // each with the categories that count against it. Nothing derived is saved: what was spent
-// comes from the expenses of the cards.
-import { installmentPlan, monthOf, ratesOf } from './cards.js'
+// comes from the expenses of the cards and the movements of the expense manager, and the
+// income from those movements.
+import { addMonths, installmentPlan, monthOf, rateOn, ratesOf } from './cards.js'
 
 const round = (value) => Math.round(value * 100) / 100
 
@@ -33,9 +34,63 @@ export function monthInstallments(expenses, cards, month, today, dollars) {
   })
 }
 
+// The cents in pesos of a movement of the expense manager. One in dollars counts at the
+// official dollar of its day, or today's when that one is not known; without any, as 0.
+// `dollars` is what statementRate takes.
+const centsOf = ({ amount, currency, date }, dollars) => {
+  const rate = currency === 'USD' ? (rateOn(dollars?.history?.official, date) ?? dollars?.official ?? 0) : 1
+  return Math.round(amount * rate * 100)
+}
+
+// The movements of the expense manager with the ones in dollars turned into pesos, as
+// monthExpenses counts them, and marked `inDollars`.
+export const movementsInPesos = (movements, dollars) =>
+  movements.map((movement) =>
+    movement.currency === 'USD'
+      ? { ...movement, amount: centsOf(movement, dollars) / 100, currency: 'ARS', inDollars: true }
+      : movement,
+  )
+
+// Everything spent in `month` under each category, in pesos: what the cards took
+// (`cardSpending`, from monthSpending) and the expenses of the manager dated in it. The
+// statements the manager shows as expenses are not in `movements`: nothing counts twice.
+export function monthExpenses(cardSpending, movements, month, dollars) {
+  const cents = new Map([...cardSpending].map(([id, amount]) => [id, Math.round(amount * 100)]))
+  for (const movement of movements) {
+    if (movement.type !== 'expense' || monthOf(movement.date) !== month) continue
+    const key = movement.categoryId ?? ''
+    cents.set(key, (cents.get(key) ?? 0) + centsOf(movement, dollars))
+  }
+  return new Map([...cents].map(([key, value]) => [key, value / 100]))
+}
+
+// What came in during `month`, in pesos.
+export const monthIncome = (movements, month, dollars) =>
+  movements
+    .filter((movement) => movement.type === 'income' && monthOf(movement.date) === month)
+    .reduce((sum, movement) => sum + centsOf(movement, dollars), 0) / 100
+
+// The income the budget of `month` is split from: `{ income, received, month }`, where
+// `received` is what came in that month and `month` the one `income` is from. A month that is
+// over counts what came in. The one going on (or one to come) is not all in yet: until it
+// goes over the last whole month, that one stands for it, so the shares of the income don't
+// start the month at 0. Without any income in the manager it is the one typed by hand
+// (`typed`, the `income` of budget.json), and `month` is null.
+export function budgetIncome(movements, month, today, dollars, typed) {
+  if (!movements.some((movement) => movement.type === 'income')) return { income: typed, received: 0, month: null }
+  const received = monthIncome(movements, month, dollars)
+  const current = monthOf(today)
+  if (month >= current) {
+    const last = addMonths(current, -1)
+    const reference = monthIncome(movements, last, dollars)
+    if (reference > received) return { income: reference, received, month: last }
+  }
+  return { income: received, received, month }
+}
+
 const bySpent = (a, b) => b.spent - a.spent
 
-// How a month stands against the budget. `spending` is what monthSpending gives and
+// How a month stands against the budget. `spending` is what monthExpenses gives and
 // `categories` all of them. A category counts in the part that lists it; a subcategory that
 // no part lists goes with its category. What no part takes (and the expenses without a
 // category, `category: null`) ends in `unassigned`.

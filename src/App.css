@@ -2468,6 +2468,10 @@ tbody tr:hover {
   gap: 6px;
 }
 
+.budget-income strong {
+  font-size: 22px;
+}
+
 .budget-income input {
   width: 100%;
   min-width: 0;
@@ -2577,6 +2581,26 @@ tbody tr:hover {
   padding: 8px 0;
   font-size: 14px;
   border-top: 1px solid var(--border);
+}
+
+.budget-group__open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin: -8px 0;
+  padding: 8px 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.budget-group__open:hover .budget-group__name {
+  text-decoration: underline;
 }
 
 .budget-group__name {
@@ -4100,6 +4124,29 @@ h3 .categories__spent {
 .stats-compare__toggle[aria-pressed='true'] {
   border-color: var(--accent);
   color: var(--accent);
+}
+
+.stats-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.stats-period select {
+  font-size: 13px;
+}
+
+.stats-charts {
+  align-items: start;
+  margin-bottom: 24px;
+}
+
+/* Out of the cards page the card does not stretch, so the area chart needs its own height. */
+.stats-charts .chart--area {
+  flex: none;
+  height: 300px;
 }
 
 .stats-compare {

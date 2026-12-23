@@ -18,7 +18,7 @@ const totalOf = (items) => {
 }
 const money = ({ pesos, usd }) => (pesos > 0 || usd > 0 ? formatPesosAndDollars(pesos, usd) : '—')
 
-// Side panel of the statistics screen: what makes up the month of a category. `items` come
+// Side panel of the statistics and the budget screens: what makes up the month of a category. `items` come
 // from categoryItems (the installments of the cards due in the month and the movements of
 // the expense manager), `spent` from categoryMonth and `categories` are the ones of its
 // kind, to name the subcategory of each item. It only reads: each thing is changed in its

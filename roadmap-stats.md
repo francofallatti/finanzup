@@ -4,16 +4,10 @@ Qué va a tener la pantalla de estadísticas (`/stats`) y en qué orden. La idea
 
 ## Pendiente
 
-### 1. Por categoría
-
-- [ ] **Un rango de meses** (de tal mes a tal otro, o "últimos 3 / 6 / 12"), además de ir de un mes al otro con las flechas.
-
 ### 2. Traer lo que está en otras pantallas
 
 Cada uno se decide por separado: se mueve acá, o se deja allá y acá va la versión completa.
 
-- [ ] **Del gestor de gastos**: la evolución por mes (ingresos, gastos y ahorro) y la torta por categoría.
-- [ ] **De las tarjetas**: el gráfico de gastos por día, mes y año, y un análisis de sus gastos por categoría (supermercado, servicios, otros), con un gráfico.
 - [ ] **De las cuentas**: la historia del total.
 - [ ] **Del presupuesto**: cómo cerró cada parte en los meses anteriores.
 
@@ -37,3 +31,9 @@ Cada uno se decide por separado: se mueve acá, o se deja allá y acá va la ver
 - [x] **La cantidad de gastos del mes** (issue #2): el contador de cada fila cuenta lo del mes elegido, no todo el historial: las cuotas de tarjeta que vencen en él y los movimientos con fecha en él.
 - [x] **Los gastos de una categoría**: tocar el nombre de una fila abre un panel lateral con lo que la compone en el mes (las cuotas de tarjeta que vencen y los movimientos del gestor, con los de sus subcategorías), cuánto vino de cada lado y lo del mes anterior, con los enlaces a donde se editan.
 - [x] **La evolución de una categoría** mes a mes: en su panel, un gráfico de barras con los últimos 12 meses hasta el elegido (el elegido resaltado), la línea del promedio de los meses que tuvieron algo y, con dólares, el selector ARS | USD. Tocar una barra lleva a ese mes.
+- [x] **Un rango de meses**: "Mes | 3 meses | 6 meses | 12 meses | Desde…" debajo del mes; el período termina en el mes de las flechas y todo (los totales, las filas, los gráficos y el panel de una categoría) suma esos meses, contra los mismos meses justo antes, o contra otro período del mismo largo al comparar.
+
+### 3. Traer lo que está en otras pantallas
+
+- [x] **Del gestor de gastos**: la evolución por mes (ingresos, gastos y ahorro, al menos seis meses) y la torta de gastos por categoría, debajo de las tarjetas de totales. Salen de los mismos números de la pantalla (las cuotas de las tarjetas y los movimientos del gestor), no solo del gestor, y siguen el filtro y el período; con una tarjeta elegida queda solo la torta.
+- [x] **De las tarjetas**: el gráfico de gastos por día, mes y año (el mismo de su pantalla) y "Tarjetas por categoría", la torta con lo que tomaron solo las tarjetas en el período, contra el período con el que se compara. Siguen el filtro: con una tarjeta elegida son solo de ella y reemplazan a los gráficos de toda la app.

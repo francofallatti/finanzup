@@ -2,14 +2,12 @@
 
 Qué va a tener la pantalla de presupuesto (`/budget`) y en qué orden. La idea: partir el ingreso del mes en partes (gastos fijos, ocio, ahorro…), decir qué categorías entran en cada una y ver cómo se va llenando cada parte con los gastos. Hoy tiene la primera versión. Arriba va lo pendiente y al final lo hecho.
 
-Depende de las categorías (`roadmap-categories.md`) y, por ahora, solo mira los gastos de las tarjetas: todavía no lee los movimientos del gestor de gastos (`roadmap-expenses.md`).
+Depende de las categorías (`roadmap-categories.md`) y lee los gastos de las tarjetas y los movimientos del gestor de gastos (`roadmap-expenses.md`), de donde sale también el ingreso.
 
 ## Pendiente
 
 ### 2. Más datos
 
-- [ ] **Gastos e ingresos del gestor de gastos** (`movements.json`), que ya existe: el ingreso del mes deja de cargarse a mano y los gastos que no pasan por una tarjeta también llenan las partes.
-- [ ] **Ver los gastos de una categoría** del mes, al tocarla.
 - [ ] **Asignar desde acá** a una parte las categorías que caen en "Sin asignar" (todo gasto ya tiene su categoría: lo que falta es ponerla en una parte).
 
 ### 3. Más adelante
@@ -33,3 +31,8 @@ Depende de las categorías (`roadmap-categories.md`) y, por ahora, solo mira los
 - [x] **El dólar en el menú lateral** ("Conexiones"), como en la pantalla de tarjetas: el de hoy y el histórico, en pausa si no hay gastos en dólares.
 - [x] **Quitar una categoría la saca de su parte.** Antes quedaba su id guardado en la parte, y si la categoría se volvía a crear desde la configuración reaparecía ahí.
 - [x] **Sumarlo al backup.** Tiene el suyo (`budget-backup-….csv`) y va en el de toda la app.
+
+### 2. Más datos
+
+- [x] **Gastos e ingresos del gestor de gastos**: los gastos que no pasan por una tarjeta también llenan las partes, y el ingreso sale de lo que entró en el mes. Mientras el mes en curso no pasa al anterior, cuenta el del anterior, así las partes en % sirven desde el primer día. Los dólares van al oficial de su día. El ingreso a mano queda solo para quien no carga ingresos en el gestor.
+- [x] **Ver los gastos de una categoría** del mes, al tocarla: el mismo panel lateral de las estadísticas, con lo que suma esa fila, todo en pesos, y sus últimos 12 meses.

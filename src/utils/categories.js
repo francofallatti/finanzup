@@ -1,3 +1,5 @@
+import { addMonths } from './cards.js'
+
 // Categories (categories.json) are shared by the whole app: every expense and income will
 // point at one. They are either for expenses or for income.
 export const CATEGORY_KINDS = ['expense', 'income']
@@ -472,14 +474,34 @@ export function kindMonth(categories, current, previous) {
   return { ...now, previous: before, change: before.pesos > 0 ? ((now.pesos - before.pesos) / before.pesos) * 100 : null }
 }
 
-// The month of the whole app, for the top of the statistics: what came in (`income`) and what
+// The months from `from` to `to` ('YYYY-MM'), both included, the oldest first. Empty when
+// `from` comes after `to`.
+export function monthsBetween(from, to) {
+  const months = []
+  for (let month = from; month <= to; month = addMonths(month, 1)) months.push(month)
+  return months
+}
+
+// Several months of monthByCategory added up into one, by category: `{ pesos, usd }`, in cents.
+export function sumByCategory(maps) {
+  const cents = new Map()
+  for (const map of maps) {
+    for (const [id, { pesos, usd }] of map) {
+      const entry = cents.get(id) ?? { pesos: 0, usd: 0 }
+      cents.set(id, { pesos: entry.pesos + Math.round(pesos * 100), usd: entry.usd + Math.round(usd * 100) })
+    }
+  }
+  return new Map([...cents].map(([id, { pesos, usd }]) => [id, { pesos: pesos / 100, usd: usd / 100 }]))
+}
+
+// A period of the whole app, for the top of the statistics: what came in (`income`) and what
 // went out (`expense`), each as kindMonth gives it, what was left (`saving`: `{ pesos, usd,
-// share }`, `share` the % of the pesos that came in, null without any), and where the expenses
-// came from (`sources`: `{ cards, manager }`, each `{ pesos, usd }`). `cardSpending` is what
-// monthSpending gives for `month` and `movements` all of the expense manager; pesos and dollars
-// are never added together.
-export function monthTotals(categories, { cardSpending, movements, month, previous }) {
-  const current = monthByCategory(cardSpending, movements, month)
+// share }`, `share` the % of the pesos that came in, null without any; and `previousSaving`)
+// and where the expenses came from (`sources`: `{ cards, manager }`, each `{ pesos, usd }`).
+// `current` and `previous` are monthByCategory (or sumByCategory) of the period and of the
+// one it is compared with; `cards` and `manager`, the same as `current` for the cards alone and
+// for the expense manager alone. Pesos and dollars are never added together.
+export function periodTotals(categories, { current, previous, cards, manager }) {
   const income = kindMonth(categoriesOfKind(categories, 'income'), current, previous)
   const expenses = categoriesOfKind(categories, 'expense')
   const expense = kindMonth(expenses, current, previous)
@@ -498,11 +520,31 @@ export function monthTotals(categories, { cardSpending, movements, month, previo
       pesos: Math.round((income.previous.pesos - expense.previous.pesos) * 100) / 100,
       usd: Math.round((income.previous.usd - expense.previous.usd) * 100) / 100,
     },
-    sources: {
-      cards: part(monthByCategory(cardSpending, [], month)),
-      manager: part(monthByCategory(new Map(), movements, month)),
-    },
+    sources: { cards: part(cards), manager: part(manager) },
   }
+}
+
+// periodTotals of one month. `cardSpending` is what monthSpending gives for `month` and
+// `movements` all of the expense manager.
+export function monthTotals(categories, { cardSpending, movements, month, previous }) {
+  return periodTotals(categories, {
+    current: monthByCategory(cardSpending, movements, month),
+    previous,
+    cards: monthByCategory(cardSpending, [], month),
+    manager: monthByCategory(new Map(), movements, month),
+  })
+}
+
+// What a period took in each expense category (`byCategory`, from monthByCategory or
+// sumByCategory) as expense movements in one currency ('ARS' or 'USD'), one per category
+// with something: what the charts of the expense manager read (totalsByCategory). Only the
+// expense categories there are, as the totals of the statistics count them.
+export function categoryMovements(byCategory, categories, currency = 'ARS') {
+  const expenses = new Set(categoriesOfKind(categories, 'expense').map((category) => category.id))
+  const key = currency === 'USD' ? 'usd' : 'pesos'
+  return [...byCategory]
+    .filter(([id, amounts]) => expenses.has(id) && amounts[key] !== 0)
+    .map(([categoryId, amounts]) => ({ type: 'expense', categoryId, amount: amounts[key] }))
 }
 
 // What the statistics count, cut to one source (`scope`): 'all', 'card:<id>' (only the
@@ -619,7 +661,7 @@ export function fileUncategorized(categories, lists, kindOf = (item) => item.typ
 // its subcategories too. The newest first, a card expense by the day it was bought. Each is
 // `{ id, source: 'card' | 'movement', date, description, amount, currency, categoryId }`,
 // a card one with its `card` and, when it is paid in several, its `installment`
-// (`{ number, count }`) and `inDollars` when the purchase was in dollars. They add up to
+// (`{ number, count }`), and `inDollars` when its amount in pesos was in dollars. They add up to
 // what categoryMonth gives.
 export function categoryItems(category, categories, installments, movements, month) {
   const ids = new Set([category.id, ...subcategoriesOf(categories, category.id).map((sub) => sub.id)])
@@ -639,7 +681,7 @@ export function categoryItems(category, categories, installments, movements, mon
     }))
   const fromMovements = movements
     .filter((movement) => ids.has(movement.categoryId) && movement.date.slice(0, 7) === month)
-    .map(({ id, date, description, amount, currency = 'ARS', categoryId }) => ({
+    .map(({ id, date, description, amount, currency = 'ARS', categoryId, inDollars }) => ({
       id,
       source: 'movement',
       date,
@@ -647,6 +689,7 @@ export function categoryItems(category, categories, installments, movements, mon
       amount,
       currency,
       categoryId,
+      ...(inDollars && { inDollars }),
     }))
   return [...fromCards, ...fromMovements].sort((a, b) => b.date.localeCompare(a.date))
 }

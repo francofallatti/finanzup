@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { budgetSummary, groupAmount, groupsByCategory, mergeInBudget, monthInstallments, monthSpending, removeFromBudget } from './budget.js'
+import { budgetIncome, budgetSummary, groupAmount, groupsByCategory, mergeInBudget, monthExpenses, monthIncome, monthInstallments, monthSpending, removeFromBudget } from './budget.js'
 
 const TODAY = '2026-11-12'
 // Closes on the 25th and is paid on the 5th of the next month.
@@ -49,6 +49,52 @@ describe('monthSpending', () => {
     const expenses = [expense({ amount: 10, currency: 'USD', categoryId: 'fun' })]
     expect(monthSpending(expenses, [plain], '2026-11', TODAY, { card: 1500 }).get('fun')).toBe(15000)
     expect(monthSpending(expenses, [plain], '2026-11', TODAY, {}).get('fun')).toBe(0)
+  })
+})
+
+describe('the movements of the expense manager', () => {
+  const move = (fields) => ({ id: 'm', date: '2026-11-03', type: 'expense', amount: 100, description: 'x', categoryId: 'fun', ...fields })
+  const dollars = { card: 1900, official: 1500, history: { official: new Map([['2026-10-30', 1400]]), card: new Map() } }
+
+  it('adds the expenses of the month to what the cards took', () => {
+    const movements = [
+      move({ amount: 0.1 }),
+      move({ amount: 0.2, date: '2026-11-30' }),
+      move({ amount: 70, categoryId: 'food' }),
+      move({ amount: 40, categoryId: undefined }),
+      move({ amount: 999, date: '2026-10-31' }),
+      move({ amount: 5000, type: 'income', categoryId: 'salary' }),
+    ]
+    const cards = new Map([['fun', 1000], ['power', 50]])
+    expect([...monthExpenses(cards, movements, '2026-11', dollars)]).toEqual([['fun', 1000.3], ['power', 50], ['food', 70], ['', 40]])
+    expect([...cards]).toEqual([['fun', 1000], ['power', 50]])
+  })
+
+  it('counts dollars at the official one of their day, then at the one of today, then as nothing', () => {
+    // A Sunday: the rate is Friday's.
+    const sunday = move({ date: '2026-11-01', amount: 10, currency: 'USD' })
+    expect(monthExpenses(new Map(), [sunday], '2026-11', dollars).get('fun')).toBe(14000)
+    expect(monthExpenses(new Map(), [sunday], '2026-11', { ...dollars, history: null }).get('fun')).toBe(15000)
+    expect(monthExpenses(new Map(), [sunday], '2026-11', {}).get('fun')).toBe(0)
+    expect(monthIncome([{ ...sunday, type: 'income' }, move({ type: 'income', amount: 500 })], '2026-11', dollars)).toBe(14500)
+  })
+
+  it('splits what came in: a month that is over counts its own, and the one going on the last whole one until it goes over it', () => {
+    const income = (date, amount) => move({ type: 'income', date, amount })
+    const movements = [income('2026-09-20', 900), income('2026-10-20', 700), income('2026-11-02', 50)]
+    const of = (month, list = movements) => budgetIncome(list, month, TODAY, dollars, 333)
+
+    expect(of('2026-10')).toEqual({ income: 700, received: 700, month: '2026-10' })
+    expect(of('2026-08')).toEqual({ income: 0, received: 0, month: '2026-08' })
+    expect(of('2026-11')).toEqual({ income: 700, received: 50, month: '2026-10' })
+    expect(of('2026-12')).toEqual({ income: 700, received: 0, month: '2026-10' })
+    expect(of('2026-11', [...movements, income('2026-11-10', 800)])).toEqual({ income: 850, received: 850, month: '2026-11' })
+    // Nothing the month before: what came in, however little.
+    expect(of('2026-11', [income('2026-11-02', 50)])).toEqual({ income: 50, received: 50, month: '2026-11' })
+  })
+
+  it('goes by the income typed by hand only without any in the manager', () => {
+    expect(budgetIncome([move({})], '2026-11', TODAY, dollars, 333)).toEqual({ income: 333, received: 0, month: null })
   })
 })
 

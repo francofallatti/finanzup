@@ -5,24 +5,28 @@ import BackupModal from './components/BackupModal.jsx'
 import ConfirmButton from './components/ConfirmButton.jsx'
 import BudgetGroupModal from './components/budget/BudgetGroupModal.jsx'
 import CategoryIcon from './components/categories/CategoryIcon.jsx'
+import CategoryDetail from './components/stats/CategoryDetail.jsx'
 import { cardDollarConnections, useCardDollars } from './hooks/useCardDollars.js'
 import { restoreBackup, saveBudget } from './services/dataStore.js'
 import { backupToBudget, budgetToBackup } from './utils/backup.js'
-import { budgetSummary, monthSpending } from './utils/budget.js'
+import { budgetIncome, budgetSummary, monthExpenses, monthInstallments, monthSpending, movementsInPesos } from './utils/budget.js'
 import { addMonths, monthOf, usedShare } from './utils/cards.js'
-import { categoriesOfKind, categoryLabel } from './utils/categories.js'
+import { categoriesOfKind, categoryItems, categoryLabel, categoryMonth, categorySeries, monthByCategory } from './utils/categories.js'
 import { formatARS, formatMonth } from './utils/format.js'
 import { localDay } from './utils/validation.js'
 
 // What the field of the income shows: nothing while there is none.
 const incomeField = (income) => (income ? String(income) : '')
 
+// How many months the chart of a category shows, up to the one on screen.
+const TREND_MONTHS = 12
+
 // 'dic 26', from '2026-12'.
 const monthLabel = (month) => formatMonth(new Date(`${month}-15T12:00`))
 
 // One part of the budget (or what no part takes, without `onEdit`): how full it is and the
-// categories that fill it.
-function BudgetGroup({ group, categories, onEdit, onDelete }) {
+// categories that fill it. `onOpen` gets the category clicked.
+function BudgetGroup({ group, categories, onEdit, onDelete, onOpen }) {
   const over = group.remaining < 0
   return (
     <article className="budget-group">
@@ -67,12 +71,18 @@ function BudgetGroup({ group, categories, onEdit, onDelete }) {
           {group.items.map(({ category, spent }) => (
             <li key={category?.id ?? 'none'}>
               {category ? (
-                <CategoryIcon icon={category.icon} color={category.color} small />
+                <button type="button" className="budget-group__open" title="Ver sus gastos del mes" onClick={() => onOpen(category.id)}>
+                  <CategoryIcon icon={category.icon} color={category.color} small />
+                  <span className="budget-group__name">{categoryLabel(category, categories)}</span>
+                  <span>{formatARS(spent)}</span>
+                </button>
               ) : (
-                <span className="budget-group__none" />
+                <>
+                  <span className="budget-group__none" />
+                  <span className="budget-group__name">Sin categoría</span>
+                  <span>{formatARS(spent)}</span>
+                </>
               )}
-              <span className="budget-group__name">{category ? categoryLabel(category, categories) : 'Sin categoría'}</span>
-              <span>{formatARS(spent)}</span>
             </li>
           ))}
         </ul>
@@ -84,11 +94,11 @@ function BudgetGroup({ group, categories, onEdit, onDelete }) {
 }
 
 // The budget screen (/budget): the income of the month split in parts, and how the expenses
-// of the cards fill each one. It keeps its own document (budget.json); categories, cards and
-// expenses are only read.
+// of the cards and of the expense manager fill each one. It keeps its own document
+// (budget.json); the rest is only read, the income too (it comes from the manager).
 export default function BudgetApp({ initial }) {
   const [budget, setBudget] = useState(initial.budget)
-  const { cards, expenses } = initial
+  const { cards, expenses, movements } = initial
   const categories = useMemo(() => categoriesOfKind(initial.categories, 'expense'), [initial.categories])
   const today = localDay()
   // The month on screen, as 'YYYY-MM'. The budget is the same for every month.
@@ -102,12 +112,27 @@ export default function BudgetApp({ initial }) {
   const [backupOpen, setBackupOpen] = useState(false)
   const closeBackup = useCallback(() => setBackupOpen(false), [])
 
-  const cardDollars = useCardDollars(cards, expenses)
+  const cardDollars = useCardDollars(cards, expenses, movements)
   const { withDollars, dollarKinds, dollars } = cardDollars
   const connections = cardDollarConnections(cardDollars)
+  const source = useMemo(
+    () => budgetIncome(movements, month, today, dollars, budget.income),
+    [movements, month, today, dollars, budget.income],
+  )
+  // Typed by hand only while the manager has no income at all.
+  const typed = source.month === null
+  // Of the last whole month: the one on screen is not all in yet.
+  const borrowed = !typed && source.month !== month
+  // The budget as it counts on the month on screen: what is saved is `budget`.
+  const counted = useMemo(() => ({ ...budget, income: source.income }), [budget, source.income])
   const summary = useMemo(
-    () => budgetSummary(budget, categories, monthSpending(expenses, cards, month, today, dollars)),
-    [budget, categories, expenses, cards, month, today, dollars],
+    () =>
+      budgetSummary(
+        counted,
+        categories,
+        monthExpenses(monthSpending(expenses, cards, month, today, dollars), movements, month, dollars),
+      ),
+    [counted, categories, expenses, cards, movements, month, today, dollars],
   )
 
   // The whole document is saved at once.
@@ -155,6 +180,28 @@ export default function BudgetApp({ initial }) {
     setError('')
   }
 
+  // The category open in the side panel: what its row adds up, one by one. Each subcategory
+  // has its own row, so the panel gets the category alone; and all in pesos, like the row.
+  const [detailId, setDetailId] = useState(null)
+  const closeDetail = useCallback(() => setDetailId(null), [])
+  const detail = useMemo(() => {
+    const category = categories.find((candidate) => candidate.id === detailId)
+    if (!category) return null
+    const alone = [category]
+    const inPesos = movementsInPesos(movements, dollars)
+    const months = Array.from({ length: TREND_MONTHS }, (_, index) => addMonths(month, index - TREND_MONTHS + 1)).map((each) => ({
+      month: each,
+      byCategory: monthByCategory(monthSpending(expenses, cards, each, today, dollars), inPesos, each),
+    }))
+    return {
+      category: { ...category, name: categoryLabel(category, categories) },
+      categories: alone,
+      items: categoryItems(category, alone, monthInstallments(expenses, cards, month, today, dollars), inPesos, month),
+      spent: categoryMonth(category, alone, months.at(-1).byCategory, months.at(-2).byCategory),
+      series: categorySeries(category, alone, months),
+    }
+  }, [detailId, categories, movements, expenses, cards, month, today, dollars])
+
   const missingRate = withDollars && dollarKinds.some((kind) => !dollars[kind])
 
   return (
@@ -178,25 +225,44 @@ export default function BudgetApp({ initial }) {
             <strong>{formatARS(summary.spent)}</strong>
           </div>
           <span className="label">
-            {budget.income > 0 ? `de ${formatARS(budget.income)} de ingreso` : 'Cargá tu ingreso del mes para empezar'}
+            {source.income > 0
+              ? `de ${formatARS(source.income)} de ingreso${borrowed ? ` (el de ${monthLabel(source.month)})` : ''}`
+              : typed
+                ? 'Cargá un ingreso en el gestor de gastos para empezar'
+                : `Sin ingresos en ${monthLabel(month)}`}
           </span>
-          {missingRate && <span className="label down">Sin cotización del dólar: los gastos en US$ no cuentan</span>}
+          {missingRate && <span className="label down">Sin cotización del dólar: los montos en US$ no cuentan</span>}
         </div>
 
         <div className="gain-card gain-card--neutral">
-          <label className="budget-income">
-            <span className="label">Ingreso del mes (ARS)</span>
-            <input
-              type="number"
-              step="any"
-              min="0"
-              placeholder="0"
-              value={incomeText}
-              onChange={(event) => setIncomeText(event.target.value)}
-              onBlur={saveIncome}
-              onKeyDown={(event) => event.key === 'Enter' && event.target.blur()}
-            />
-          </label>
+          {typed ? (
+            <div className="budget-income">
+              <label className="budget-income">
+                <span className="label">Ingreso del mes (ARS)</span>
+                <input
+                  type="number"
+                  step="any"
+                  min="0"
+                  placeholder="0"
+                  value={incomeText}
+                  onChange={(event) => setIncomeText(event.target.value)}
+                  onBlur={saveIncome}
+                  onKeyDown={(event) => event.key === 'Enter' && event.target.blur()}
+                />
+              </label>
+              <span className="modal__hint">Con ingresos en el gestor de gastos, sale solo de ahí.</span>
+            </div>
+          ) : (
+            <div className="budget-income">
+              <span className="label">Ingreso de {monthLabel(source.month)}</span>
+              <strong>{formatARS(source.income)}</strong>
+              <span className="modal__hint">
+                {borrowed
+                  ? `En ${monthLabel(month)} entraron ${formatARS(source.received)}: hasta que lo pase, cuenta el de ${monthLabel(source.month)}.`
+                  : 'Lo que entró en el gestor de gastos.'}
+              </span>
+            </div>
+          )}
           <dl className="gain-card__breakdown">
             <div>
               <dt>Repartido en partes</dt>
@@ -228,7 +294,7 @@ export default function BudgetApp({ initial }) {
         {budget.groups.length === 0 && (
           <p className="categories__empty">
             Partí tu ingreso en partes (gastos fijos, ocio, ahorro…) y elegí qué categorías entran en cada una. Se van
-            llenando con las cuotas de las tarjetas que vencen en el mes.
+            llenando con las cuotas de las tarjetas que vencen en el mes y los gastos del gestor.
           </p>
         )}
 
@@ -240,29 +306,42 @@ export default function BudgetApp({ initial }) {
               categories={categories}
               onEdit={() => setModal({ group: budget.groups.find((other) => other.id === group.id) })}
               onDelete={() => deleteGroup(group.id)}
+              onOpen={setDetailId}
             />
           ))}
           {summary.unassigned.spent > 0 && (
             <BudgetGroup
               group={{ name: 'Sin asignar', color: 'var(--muted)', ...summary.unassigned }}
               categories={categories}
+              onOpen={setDetailId}
             />
           )}
         </div>
         {summary.unassigned.spent > 0 && (
           <p className="modal__hint">
-            "Sin asignar" son gastos de categorías que no están en ninguna parte, o sin categoría (se la ponés en
-            Tarjetas de crédito).
+            "Sin asignar" son gastos de categorías que no están en ninguna parte: para sumarlas, editá una parte y
+            marcalas.
           </p>
         )}
       </section>
+
+      {detail && (
+        <CategoryDetail
+          {...detail}
+          month={month}
+          monthLabel={monthLabel(month)}
+          previousLabel={`En ${monthLabel(addMonths(month, -1))}`}
+          onPickMonth={setMonth}
+          onClose={closeDetail}
+        />
+      )}
 
       {backupOpen && <BackupModal {...budgetToBackup(budget)} onRestore={restore} onClose={closeBackup} />}
 
       {modal && (
         <BudgetGroupModal
           editing={modal.group}
-          budget={budget}
+          budget={counted}
           categories={categories}
           onSubmit={saveGroup}
           onClose={closeModal}
