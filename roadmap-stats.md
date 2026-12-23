@@ -7,7 +7,6 @@ Qué va a tener la pantalla de estadísticas (`/stats`) y en qué orden. La idea
 ### 1. Por categoría
 
 - [ ] **Un rango de meses** (de tal mes a tal otro, o "últimos 3 / 6 / 12"), además de ir de un mes al otro con las flechas.
-- [ ] **Filtrar**: por tipo, por cuenta o por tarjeta, y ocultar las categorías sin nada en el período.
 
 ### 2. Traer lo que está en otras pantallas
 
@@ -15,7 +14,6 @@ Cada uno se decide por separado: se mueve acá, o se deja allá y acá va la ver
 
 - [ ] **Del gestor de gastos**: la evolución por mes (ingresos, gastos y ahorro) y la torta por categoría.
 - [ ] **De las tarjetas**: el gráfico de gastos por día, mes y año, y un análisis de sus gastos por categoría (supermercado, servicios, otros), con un gráfico.
-- [ ] **Ingresos y gastos totales del mes**, de toda la app (tarjetas y gestor de gastos), con la variación contra el mes anterior.
 - [ ] **De las cuentas**: la historia del total.
 - [ ] **Del presupuesto**: cómo cerró cada parte en los meses anteriores.
 
@@ -30,6 +28,8 @@ Cada uno se decide por separado: se mueve acá, o se deja allá y acá va la ver
 ### 1. Primera versión
 
 - [x] **La pantalla y su dirección** (`/stats`), en el menú lateral, debajo de Categorías.
+- [x] **Filtrar por tarjeta o por cuenta**, y ocultar las categorías sin nada en el mes: arriba, "Todo" y una pastilla por cada tarjeta con gastos y cada cuenta con movimientos; todo lo de abajo (las tarjetas de totales, las listas y el panel de una categoría) cuenta solo eso. "Ocultar las que están en 0" se recuerda en el navegador. Filtrar por tipo no hizo falta: las listas ya van separadas en gastos e ingresos.
+- [x] **Ingresos, gastos y ahorro del mes**, de toda la app, en tres tarjetas arriba de las listas: cada uno con su variación contra el mes anterior, los gastos con cuánto vino de las tarjetas y cuánto del gestor, y el ahorro con qué % de lo que entró es ("Gastaste de más" si salió más de lo que entró). Los totales que iban en el título de cada lista pasaron ahí.
 - [x] **Lo que pasó por cada categoría en el mes**, que estaba en la pantalla de categorías: las dos listas (gastos e ingresos) con su total, cada categoría con sus subcategorías desplegables, lo del mes con su variación contra el anterior, cuántos gastos tiene y las flechas para cambiar de mes. Suma las cuotas de las tarjetas que vencen ese mes y los movimientos del gestor de gastos. Solo lectura.
 
 ### 2. Por categoría

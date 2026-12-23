@@ -63,9 +63,8 @@ describe('StatsApp: the month of each category', () => {
 
   it('adds up each list, and counts a subcategory on its own once unfolded', () => {
     setup()
-    const expensesTitle = screen.getByRole('heading', { name: /^Gastos/ })
-    // 56.000 against 74.000 the month before.
-    expect(expensesTitle.textContent).toMatch(/56\.000−24%/)
+    // 56.000 against 74.000 the month before, on top of the screen.
+    expect(totalOf('Gastos').textContent).toMatch(/56\.000−24% vs\. el mes anterior/)
     fireEvent.click(screen.getByRole('button', { name: /1 subcategoría/ }))
     expect(spentOf('Panadería').textContent).toMatch(/6\.000−75%/)
   })
@@ -83,6 +82,73 @@ describe('StatsApp: the month of each category', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Mes siguiente' }))
     // January: nothing yet, against December.
     expect(spentOf('Comida').textContent).toMatch(/\$\s0−100%/)
+  })
+})
+
+// The card of one of the totals of the month, by its label.
+const totalOf = (label) =>
+  within(screen.getByRole('region', { name: 'Totales del mes' }))
+    .getByText(label)
+    .closest('.stats-totals__card')
+
+describe('StatsApp: the totals of the month', () => {
+  it('says what came in, what went out, where it came from and what was left', () => {
+    setup()
+    expect(totalOf('Ingresos').textContent).toMatch(/900\.000\+20% vs\. el mes anterior/)
+    expect(totalOf('Ingresos').querySelector('.up')).toBeTruthy()
+    // The asado on the card; the bread and the bus in the manager.
+    expect(totalOf('Gastos').textContent).toMatch(/Tarjetas \$\s30\.000 · Gestor \$\s26\.000/)
+    expect(totalOf('Gastos').querySelector('.up').textContent).toMatch(/−24%/)
+    expect(totalOf('Ahorro').textContent).toMatch(/844\.000.*94% de lo que entró/)
+  })
+
+  it('says so when more went out than came in', () => {
+    setup({ movements: movements.filter((movement) => movement.type === 'expense') })
+    expect(totalOf('Gastaste de más').querySelector('strong.down').textContent).toMatch(/^\$\s56\.000$/)
+    expect(totalOf('Gastaste de más').textContent).toMatch(/Salió más de lo que entró/)
+    expect(totalOf('Ingresos').textContent).not.toMatch(/vs\./)
+  })
+
+  it('gives each currency its sign when pesos and dollars go opposite ways', () => {
+    const dollarsIn = { id: 'm9', date: '2026-12-04', type: 'income', amount: 100, description: 'Freelance', categoryId: 'k4', currency: 'USD' }
+    setup({ movements: [...movements.filter((movement) => movement.type === 'expense'), dollarsIn] })
+    expect(totalOf('Ahorro').querySelector('strong.down').textContent).toMatch(/^-\$\s56\.000 y \+US\$100\.00$/)
+  })
+})
+
+describe('StatsApp: the filters', () => {
+  const accounts = [{ id: 'a1', name: 'Banco', color: '#34d399', currency: 'ARS', balance: 0 }]
+  // The bus and the salary went through the bank; the bread, through no account.
+  const withAccounts = movements.map((movement) => (['m3', 'm4'].includes(movement.id) ? { ...movement, accountId: 'a1' } : movement))
+  const scopes = () => screen.getByRole('group', { name: 'Qué contar' })
+
+  it('counts only one card, or only what went through one account', () => {
+    setup({ accounts, movements: withAccounts })
+    expect(within(scopes()).getAllByRole('button').map((button) => button.textContent)).toEqual(['Todo', 'Visa', 'Banco'])
+    fireEvent.click(within(scopes()).getByRole('button', { name: 'Visa' }))
+    // Only the asado on the card.
+    expect(totalOf('Gastos').textContent).toMatch(/\$\s30\.000/)
+    expect(spentOf('Comida').textContent).toMatch(/30\.000/)
+    expect(screen.getByText(/Solo las cuotas de esta tarjeta/)).toBeTruthy()
+    // A card has only expenses: no incomes, no savings.
+    expect(screen.queryByRole('heading', { name: 'Ingresos' })).toBeNull()
+    expect(within(screen.getByRole('region', { name: 'Totales del mes' })).queryByText('Ahorro')).toBeNull()
+    fireEvent.click(within(scopes()).getByRole('button', { name: 'Banco' }))
+    expect(totalOf('Gastos').textContent).toMatch(/\$\s20\.000/)
+    expect(totalOf('Ingresos').textContent).toMatch(/900\.000/)
+    expect(spentOf('Comida')).toBeNull()
+    fireEvent.click(within(scopes()).getByRole('button', { name: 'Todo' }))
+    expect(totalOf('Gastos').textContent).toMatch(/56\.000/)
+  })
+
+  it('hides the categories with nothing in the month, and remembers it', () => {
+    setup({ accounts, movements: withAccounts })
+    fireEvent.click(within(scopes()).getByRole('button', { name: 'Banco' }))
+    fireEvent.click(screen.getByLabelText('Ocultar las que están en 0'))
+    expect(screen.queryByText('Comida', { selector: '.categories__name' })).toBeNull()
+    expect(rowOf('Transporte')).toBeTruthy()
+    expect(screen.getByText('1 sin nada este mes')).toBeTruthy()
+    expect(localStorage.getItem('stats-hide-empty')).toBe('true')
   })
 })
 
@@ -106,7 +172,7 @@ describe('StatsApp: only reads', () => {
     setup({ categories: categories.map((category) => (category.id === 'k3' ? { ...category, archived: true } : category)) })
     expect(screen.queryByText('Transporte', { selector: '.categories__name' })).toBeNull()
     // The list still adds it up.
-    expect(screen.getByRole('heading', { name: /^Gastos/ }).textContent).toMatch(/56\.000/)
+    expect(totalOf('Gastos').textContent).toMatch(/56\.000/)
     fireEvent.click(screen.getByRole('button', { name: /1 archivada/ }))
     expect(rowOf('Transporte').textContent).toMatch(/20\.000.*1 gasto/)
   })

@@ -148,6 +148,9 @@ export const restoreBackup = (backup, reason) => request('/api/backup', 'PUT', r
 // `[{ id, reason, at, counts }]`.
 export const loadCopies = () => read('/api/copies')
 
+// The history of changes of the last 30 days, the newest first (see utils/changelog.js).
+export const loadChangelog = () => read('/api/changelog')
+
 // Goes back to the copy `id`. Resolves to `{ full }`, what was put back, by kind of backup.
 // The automatic backup: how it is (`{ on, dir, keep, lastAt, lastFile, error, upToDate,
 // suggestions }`), and turning it on in a folder (`{ dir, keep }`) or off (`{ dir: '' }`).
@@ -195,10 +198,10 @@ export async function loadCategoryData() {
 // What the statistics screen starts with. It edits nothing: the categories, and what went
 // through them (the expenses of the cards, with their cards, and the movements).
 export async function loadStatsData() {
-  const [categories, cardExpenses, movements, cards] = await Promise.all(
-    ['/api/categories', '/api/card-expenses', '/api/movements', '/api/cards'].map(read),
+  const [categories, cardExpenses, movements, cards, accounts] = await Promise.all(
+    ['/api/categories', '/api/card-expenses', '/api/movements', '/api/cards', '/api/accounts'].map(read),
   )
-  return { categories, cardExpenses, movements, cards }
+  return { categories, cardExpenses, movements, cards, accounts }
 }
 
 // What the settings screen starts with: everything that goes in a backup, by its kind, and

@@ -462,6 +462,69 @@ export function categoryMonth(category, categories, current, previous) {
   return { ...now, previous: before, change: before.pesos > 0 ? ((now.pesos - before.pesos) / before.pesos) * 100 : null }
 }
 
+// A whole list in a month (`categories` of one kind): every main category with its
+// subcategories, as categoryMonth gives it, so it adds up to what the rows show.
+export function kindMonth(categories, current, previous) {
+  const months = categories.filter((category) => !category.parentId).map((category) => categoryMonth(category, categories, current, previous))
+  const sum = (pick) => months.reduce((all, each) => all + Math.round(pick(each) * 100), 0) / 100
+  const now = { pesos: sum((each) => each.pesos), usd: sum((each) => each.usd) }
+  const before = { pesos: sum((each) => each.previous.pesos), usd: sum((each) => each.previous.usd) }
+  return { ...now, previous: before, change: before.pesos > 0 ? ((now.pesos - before.pesos) / before.pesos) * 100 : null }
+}
+
+// The month of the whole app, for the top of the statistics: what came in (`income`) and what
+// went out (`expense`), each as kindMonth gives it, what was left (`saving`: `{ pesos, usd,
+// share }`, `share` the % of the pesos that came in, null without any), and where the expenses
+// came from (`sources`: `{ cards, manager }`, each `{ pesos, usd }`). `cardSpending` is what
+// monthSpending gives for `month` and `movements` all of the expense manager; pesos and dollars
+// are never added together.
+export function monthTotals(categories, { cardSpending, movements, month, previous }) {
+  const current = monthByCategory(cardSpending, movements, month)
+  const income = kindMonth(categoriesOfKind(categories, 'income'), current, previous)
+  const expenses = categoriesOfKind(categories, 'expense')
+  const expense = kindMonth(expenses, current, previous)
+  const none = new Map()
+  const part = (byCategory) => {
+    const { pesos, usd } = kindMonth(expenses, byCategory, none)
+    return { pesos, usd }
+  }
+  const pesos = Math.round((income.pesos - expense.pesos) * 100) / 100
+  const usd = Math.round((income.usd - expense.usd) * 100) / 100
+  return {
+    income,
+    expense,
+    saving: { pesos, usd, share: income.pesos > 0 ? (pesos / income.pesos) * 100 : null },
+    sources: {
+      cards: part(monthByCategory(cardSpending, [], month)),
+      manager: part(monthByCategory(new Map(), movements, month)),
+    },
+  }
+}
+
+// What the statistics count, cut to one source (`scope`): 'all', 'card:<id>' (only the
+// expenses of that card) or 'account:<id>' (only the movements of the expense manager that
+// went through that account). A card is not an account: its statements are paid from one,
+// but its expenses count by the installments due, so they stay out of an account.
+export function scopeSources(cardExpenses, movements, scope) {
+  const [kind, id] = scope.split(':')
+  if (kind === 'card') return { cardExpenses: cardExpenses.filter((expense) => expense.cardId === id), movements: [] }
+  if (kind === 'account') return { cardExpenses: [], movements: movements.filter((movement) => movement.accountId === id) }
+  return { cardExpenses, movements }
+}
+
+// The sources the statistics can be cut to, in the order of their screens: the cards with
+// some expense, then the accounts some movement went through (`[{ scope, name, color }]`).
+export function statsScopes(cards, accounts, cardExpenses, movements) {
+  const usedCards = new Set(cardExpenses.map((expense) => expense.cardId))
+  const usedAccounts = new Set(movements.map((movement) => movement.accountId))
+  return [
+    ...cards.filter((card) => usedCards.has(card.id)).map((card) => ({ scope: `card:${card.id}`, name: card.name, color: card.color })),
+    ...accounts
+      .filter((account) => usedAccounts.has(account.id))
+      .map((account) => ({ scope: `account:${account.id}`, name: account.name, color: account.color })),
+  ]
+}
+
 // How a category went month by month: one point per item of `months` (`[{ month, byCategory }]`,
 // each from monthByCategory, oldest first), `{ month, pesos, usd }`. Each point is what
 // categoryMonth gives for that month, so it matches the row of the list.

@@ -4,6 +4,7 @@ dist
 src/data/history.json
 # The Finnhub key entered in the app.
 src/data/settings.json
+src/data/changelog.txt
 
 # The executable (npm run build:exe) and the built app it carries inside.
 dist-exe/

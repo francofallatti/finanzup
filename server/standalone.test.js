@@ -927,4 +927,20 @@ describe('standalone server', () => {
     expect((await fetch(`${url}/missing.js`)).status).toBe(404)
     expect((await fetch(`${url}/api/unknown`)).status).toBe(404)
   })
+
+  it('writes what each save changed in the history, and keeps a deleted item', async () => {
+    await send('/api/assets', 'POST', asset)
+    await send('/api/assets', 'PATCH', { id: 'ETH', changes: { name: 'Ether' } })
+    await send('/api/assets', 'DELETE', { ids: ['ETH'] })
+    // A rejected save says nothing.
+    await send('/api/assets', 'POST', { symbol: 'X' })
+    const entries = await get('/api/changelog')
+    expect(entries.map((entry) => entry.text)).toEqual([
+      'Se borró el activo ETH',
+      'Se editó el activo ETH: nombre: Ethereum → Ether',
+      'Se agregó el activo ETH',
+    ])
+    expect(entries[0].item).toEqual({ ...asset, name: 'Ether' })
+    expect(fs.readFileSync(dataFile('changelog.txt'), 'utf8').trim().split('\n')).toHaveLength(3)
+  })
 })

@@ -21,7 +21,10 @@ import {
   missingStarters,
   withFallback,
 } from '../src/utils/categories.js'
-import { budgetToBackup } from '../src/utils/backup.js'
+import { backupKind, budgetToBackup } from '../src/utils/backup.js'
+import { describeChanges, kindList } from '../src/utils/changelog.js'
+import { formatARS } from '../src/utils/format.js'
+import { createChangelog } from './changelog.js'
 import { findLedgerError, usedSymbols } from '../src/utils/portfolio.js'
 import { localDay } from '../src/utils/validation.js'
 import {
@@ -237,6 +240,23 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null,
 
   const startedAt = Date.now()
   const dataFile = (name) => path.join(dataDir, name)
+  // What every save changed, in words, for the settings (see server/changelog.js).
+  const changelog = createChangelog(dataDir)
+  const note = (text, area = 'app') => changelog.record([{ action: 'other', area, text }])
+  // The lists that name what an item points to: its category, its card, its account.
+  const namesContext = () => {
+    const read = (name) => {
+      try {
+        return readJson(dataFile(name))
+      } catch {
+        return []
+      }
+    }
+    return { categories: read('categories.json'), cards: read('cards.json'), accounts: read('accounts.json') }
+  }
+  // Writes what changed in `doc` between two versions of its items.
+  const logChanges = (doc, before, after, options) =>
+    changelog.record(describeChanges(doc, before, after, namesContext(), options))
   // Data from before the category had to be chosen: what has none goes to "Otros". A broken
   // document is left for the read that will report it.
   try {
@@ -281,7 +301,10 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null,
     if (!rules.length) return
     const expenses = readJson(dataFile('card-expenses.json'))
     const charges = recurringCharges(rules, expenses, readJson(dataFile('cards.json')), localDay())
-    if (charges.added.length) writeJson(dataFile('card-expenses.json'), [...expenses, ...charges.added])
+    if (charges.added.length) {
+      writeJson(dataFile('card-expenses.json'), [...expenses, ...charges.added])
+      logChanges('card-expenses', expenses, [...expenses, ...charges.added], { auto: true })
+    }
     if (charges.changed) writeJson(dataFile(RECURRING_FILE), charges.rules)
   }
 
@@ -291,7 +314,10 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null,
     if (!rules.length) return
     const movements = readJson(dataFile('movements.json'))
     const loaded = recurringMovements(rules, movements, localDay())
-    if (loaded.added.length) writeJson(dataFile('movements.json'), [...movements, ...loaded.added])
+    if (loaded.added.length) {
+      writeJson(dataFile('movements.json'), [...movements, ...loaded.added])
+      logChanges('movements', movements, [...movements, ...loaded.added], { auto: true })
+    }
     if (loaded.changed) writeJson(dataFile(MOVEMENT_RULES_FILE), loaded.rules)
   }
 
@@ -546,6 +572,9 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null,
       return proxyYahoo(target.slice('/api/yahoo'.length), res)
     }
 
+    // The history of changes of the last 30 days, the newest first.
+    if (route === '/api/changelog' && method === 'GET') return sendJson(res, 200, changelog.read())
+
     if (route === '/api/settings') {
       // `keyAsked`: the settings were saved at least once, with a key or without one. Until
       // then the app opens the key form by itself. It goes with the data, not with the
@@ -558,7 +587,11 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null,
       const settings = await readBody(req)
       if (!isValidSettings(settings)) return sendJson(res, 400, { error: 'Datos inválidos' })
       // The key goes next to the rest of the settings (the automatic backup), not over them.
+      const hadKey = Boolean(readSettings().finnhubKey)
       writeJson(settingsFile, { ...readSettings(), ...settings })
+      if (Object.hasOwn(settings, 'finnhubKey') && (hadKey || settings.finnhubKey)) {
+        note(settings.finnhubKey ? 'Se guardó la key de Finnhub' : 'Se quitó la key de Finnhub', 'settings')
+      }
       return sendJson(res, 200, settings)
     }
 
@@ -572,11 +605,13 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null,
       const { autoBackup: _old, ...rest } = readSettings()
       if (!String(dir).trim()) {
         writeJson(settingsFile, rest)
+        note('Se apagó el backup automático', 'settings')
         return sendJson(res, 200, autoBackupState())
       }
       const config = { dir: prepareFolder(dir), keep }
       if (!isValidAutoBackup(config)) return sendJson(res, 400, { error: 'Datos inválidos' })
       writeJson(settingsFile, { ...rest, autoBackup: config })
+      note(`Se prendió el backup automático en ${config.dir}`, 'settings')
       autoBackup.reset()
       autoBackup.run()
       return sendJson(res, 200, autoBackupState())
@@ -589,6 +624,7 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null,
       const targets = await readBody(req)
       if (!isValidTargets(targets)) return sendJson(res, 400, { error: 'Datos inválidos' })
       writeJson(dataFile(TARGETS_FILE), targets)
+      note(targets.length ? 'Se cambió la asignación objetivo del portfolio' : 'Se quitó la asignación objetivo del portfolio', 'portfolio')
       return sendJson(res, 200, targets)
     }
 
@@ -599,6 +635,10 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null,
       const spending = await readBody(req)
       if (!isValidSpending(spending)) return sendJson(res, 400, { error: 'Datos inválidos' })
       writeJson(dataFile(SPENDING_FILE), spending)
+      note(
+        spending.length ? `Se definió el límite de gasto mensual en ${formatARS(spending[0].monthly)}` : 'Se quitó el límite de gasto mensual',
+        'cards',
+      )
       return sendJson(res, 200, spending)
     }
 
@@ -608,7 +648,14 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null,
       if (method !== 'PUT') return next()
       const budget = await readBody(req)
       if (!isValidBudget(budget)) return sendJson(res, 400, { error: 'Datos inválidos' })
+      const previous = readJson(dataFile(BUDGET_FILE))
       writeJson(dataFile(BUDGET_FILE), budget)
+      note(
+        previous.income !== budget.income
+          ? `Se cambió el ingreso del presupuesto: ${formatARS(previous.income)} → ${formatARS(budget.income)}`
+          : 'Se cambiaron las partes del presupuesto',
+        'budget',
+      )
       return sendJson(res, 200, budget)
     }
 
@@ -624,6 +671,12 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null,
       // another app is saved as a restore).
       const { reason, ...backup } = await readBody(req)
       restoreData(backup, { dataDir, safetyDir, reason: reason === 'import' ? 'import' : 'restore' })
+      const kinds = backup.full ? Object.keys(backup.full) : [backupKind(backup)]
+      note(
+        reason === 'import'
+          ? 'Se importaron datos de otra app'
+          : `Se restauró el backup de ${backup.full ? 'toda la app' : kindList(kinds)}`,
+      )
       return sendJson(res, 200, { restored: true })
     }
 
@@ -635,12 +688,15 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null,
     if (route === '/api/copies' && method === 'GET') return sendJson(res, 200, listCopies(safetyDir))
     if (route === '/api/copies' && method === 'DELETE') {
       const { ids } = await readBody(req)
-      return sendJson(res, 200, deleteCopies(ids, safetyDir))
+      const left = deleteCopies(ids, safetyDir)
+      note(ids.length === 1 ? 'Se borró una copia anterior' : `Se borraron ${ids.length} copias anteriores`)
+      return sendJson(res, 200, left)
     }
     if (route === '/api/copies/restore' && method === 'POST') {
       const { id } = await readBody(req)
       const copy = readCopy(id, safetyDir)
       restoreData(copy, { dataDir, safetyDir, reason: 'return' })
+      note(`Se volvió a la copia ${id}`)
       return sendJson(res, 200, copy)
     }
 
@@ -653,6 +709,7 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null,
       if (!known || new Set(kinds).size !== kinds.length) return sendJson(res, 400, { error: 'Datos inválidos' })
       const full = Object.fromEntries(kinds.map((kind) => [kind, EMPTY_BACKUPS[kind]]))
       restoreData({ full }, { dataDir, safetyDir, reason: 'reset' })
+      note(`Se empezó de cero con ${kindList(kinds)}`)
       return sendJson(res, 200, { full })
     }
 
@@ -670,6 +727,8 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null,
       }
       const merged = mergeCategories(categories, fromId, toId)
       writeJson(dataFile('categories.json'), merged)
+      const named = (id) => categories.find((category) => category.id === id)?.name
+      note(`Se unió la categoría «${named(fromId)}» con «${named(toId)}», que quedó con sus gastos`, 'categories')
       return sendJson(res, 200, { categories: merged })
     }
 
@@ -677,7 +736,10 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null,
     if (route === '/api/categories/starter' && method === 'POST') {
       const categories = readJson(dataFile('categories.json'))
       const added = missingStarters(categories, STARTER_CATEGORIES)
-      if (added.length) writeJson(dataFile('categories.json'), [...categories, ...added])
+      if (added.length) {
+        writeJson(dataFile('categories.json'), [...categories, ...added])
+        logChanges('categories', categories, [...categories, ...added])
+      }
       return sendJson(res, 200, { categories: [...categories, ...added], added: added.length })
     }
 
@@ -693,8 +755,10 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null,
     // A transfer with a side in the portfolio is saved with it, or not at all.
     const side = route === '/api/transfers' ? portfolioSideOf(method, body) : null
     if (side?.error) return sendJson(res, 409, { error: side.error })
+    const before = readJson(store.file)
     write(store, body, res)
     if (side && res.statusCode < 300) writeJson(dataFile('transactions.json'), side.transactions)
+    if (res.statusCode < 300) logChanges(path.basename(store.file, '.json'), before, readJson(store.file))
   }
 
   return async function api(req, res, next) {

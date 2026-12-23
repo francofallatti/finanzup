@@ -22,7 +22,8 @@ export const formatAxisARS = (value) => arsCompact.format(value)
 // US$25.00'. Without dollars, only the pesos; without pesos, only the dollars.
 export const formatPesosAndDollars = (pesos, dollars) => {
   if (!dollars) return formatARS(pesos)
-  return pesos ? `${formatARS(pesos)} y US${formatUSD(dollars)}` : `US${formatUSD(dollars)}`
+  const shown = `${dollars < 0 ? '-' : ''}US${formatUSD(Math.abs(dollars))}`
+  return pesos ? `${formatARS(pesos)} y ${shown}` : shown
 }
 
 // An amount in its currency, the way the screens that hold both show it: '$ 150.000', or

@@ -28,7 +28,11 @@ import {
   seriesAverage,
   findKeywordError,
   isNameTaken,
+  kindMonth,
   monthByCategory,
+  monthTotals,
+  scopeSources,
+  statsScopes,
   normalizeText,
   parseKeywords,
   pendingByRules,
@@ -213,6 +217,22 @@ describe('what went through each category in a month', () => {
     expect(seriesAverage(series, 'pesos')).toBe(6000.15)
     expect(seriesAverage(series, 'usd')).toBe(12.5)
     expect(seriesAverage(categorySeries(pay, all, months.slice(0, 1)), 'pesos')).toBeNull()
+  })
+
+  it('adds up a whole list as its rows do', () => {
+    const expenses = [food, bakery]
+    expect(kindMonth(expenses, november, october)).toMatchObject({ pesos: 8000.3, usd: 12.5, previous: { pesos: 4000, usd: 0 } })
+    expect(kindMonth([pay], november, october).change).toBeNull()
+  })
+
+  it('says what came in, what went out, what was left and where the expenses came from', () => {
+    const totals = monthTotals(all, { cardSpending: new Map([['k1', 5000], ['', 700]]), movements, month: '2026-11', previous: october })
+    expect(totals.income).toMatchObject({ pesos: 900000, usd: 0, change: null })
+    expect(totals.expense).toMatchObject({ pesos: 8000.3, usd: 12.5, previous: { pesos: 4000, usd: 0 } })
+    expect(totals.saving).toMatchObject({ pesos: 891999.7, usd: -12.5 })
+    expect(totals.saving.share).toBeCloseTo(99.11, 2)
+    expect(totals.sources).toEqual({ cards: { pesos: 5000, usd: 0 }, manager: { pesos: 3000.3, usd: 12.5 } })
+    expect(monthTotals(all, { cardSpending: new Map(), movements: [], month: '2026-11', previous: new Map() }).saving.share).toBeNull()
   })
 })
 
@@ -494,5 +514,25 @@ describe('the fallback category', () => {
     expect(result).toEqual({ categories, lists: { expenses }, moved: 0 })
     expect(result.categories).toBe(categories)
     expect(result.lists.expenses).toBe(expenses)
+  })
+})
+
+describe('cutting the statistics to one source', () => {
+  const cards = [{ id: 'c1', name: 'Visa', color: '#60a5fa' }, { id: 'c2', name: 'Master', color: '#f87171' }]
+  const accounts = [{ id: 'a1', name: 'Banco', color: '#34d399' }, { id: 'a2', name: 'Efectivo', color: '#fbbf24' }]
+  const expenses = [{ id: 'e1', cardId: 'c1' }, { id: 'e2', cardId: 'c1' }]
+  const movements = [{ id: 'm1', accountId: 'a2' }, { id: 'm2' }]
+
+  it('keeps one card, or the movements of one account, or everything', () => {
+    expect(scopeSources(expenses, movements, 'all')).toEqual({ cardExpenses: expenses, movements })
+    expect(scopeSources(expenses, movements, 'card:c1')).toEqual({ cardExpenses: expenses, movements: [] })
+    expect(scopeSources(expenses, movements, 'account:a2')).toEqual({ cardExpenses: [], movements: [movements[0]] })
+  })
+
+  it('offers the cards and the accounts that have something, cards first', () => {
+    expect(statsScopes(cards, accounts, expenses, movements)).toEqual([
+      { scope: 'card:c1', name: 'Visa', color: '#60a5fa' },
+      { scope: 'account:a2', name: 'Efectivo', color: '#fbbf24' },
+    ])
   })
 })

@@ -4,9 +4,10 @@ import AppMenu, { MenuButton, useAppMenu } from './components/AppMenu.jsx'
 import CategoryIcon from './components/categories/CategoryIcon.jsx'
 import CategoryDetail from './components/stats/CategoryDetail.jsx'
 import { useCardDollars } from './hooks/useCardDollars.js'
+import { readPreference, savePreference } from './services/preferences.js'
 import { monthInstallments, monthSpending } from './utils/budget.js'
 import { addMonths, monthOf } from './utils/cards.js'
-import { formatChange, formatMonth, formatPesosAndDollars } from './utils/format.js'
+import { formatARS, formatChange, formatMonth, formatPesosAndDollars, formatUSD } from './utils/format.js'
 import { localDay } from './utils/validation.js'
 import {
   CATEGORY_KINDS,
@@ -19,22 +20,28 @@ import {
   categoryTree,
   isArchived,
   monthByCategory,
+  monthTotals,
+  scopeSources,
+  statsScopes,
   subcategoriesOf,
 } from './utils/categories.js'
 
 const monthLabel = (month) => formatMonth(new Date(`${month}-15T12:00`))
 // How many months the chart in the side panel of a category goes back, the one on screen included.
 const TREND_MONTHS = 12
+const HIDE_EMPTY_KEY = 'stats-hide-empty'
 const hasAmounts = ({ pesos, usd }) => pesos > 0 || usd > 0
 
-// What a category (or a whole list) took in the month, with how it moved against the one
+// The tone of a change: more is good news for an income and bad news for an expense.
+const toneOf = (change, kind) => (change === null || change === 0 ? 'muted' : change > 0 === (kind === 'income') ? 'up' : 'down')
+
+// What a category took in the month, with how it moved against the one
 // before. `spent` is `{ pesos, usd, previous, change }`. More is bad news for an expense and
 // good news for an income, and the color says so.
 function MonthAmount({ spent, kind, previousLabel }) {
   if (!hasAmounts(spent) && !hasAmounts(spent.previous)) return null
   const before = `${previousLabel}: ${formatPesosAndDollars(spent.previous.pesos, spent.previous.usd)}`
-  const rose = spent.change > 0
-  const tone = spent.change === null || spent.change === 0 ? 'muted' : rose === (kind === 'income') ? 'up' : 'down'
+  const tone = toneOf(spent.change, kind)
   return (
     <span className="categories__spent" title={before}>
       {formatPesosAndDollars(spent.pesos, spent.usd)}
@@ -44,16 +51,90 @@ function MonthAmount({ spent, kind, previousLabel }) {
   )
 }
 
+// The top of the screen: what came in, what went out and what was left in the month of the
+// whole app (`totals`, from monthTotals), each against the month before.
+// With `onlyExpenses` (a card: it has nothing but expenses) only the expenses are shown.
+function MonthTotals({ totals, previousLabel, onlyExpenses = false }) {
+  const { income, expense, saving, sources } = totals
+  const versus = (spent, kind) =>
+    spent.change !== null ? (
+      <span className={toneOf(spent.change, kind)} title={`${previousLabel}: ${formatPesosAndDollars(spent.previous.pesos, spent.previous.usd)}`}>
+        {formatChange(spent.change)} vs. el mes anterior
+      </span>
+    ) : (
+      hasAmounts(spent) && <span className="muted">Nada el mes anterior</span>
+    )
+  // More went out than came in, in every currency: said without the minus, the label says it.
+  // When pesos and dollars go opposite ways, each carries its sign.
+  const short = saving.pesos <= 0 && saving.usd <= 0 && (saving.pesos < 0 || saving.usd < 0)
+  const mixed = saving.pesos * saving.usd < 0
+  const signed = (value, text) => `${value > 0 ? '+' : value < 0 ? '-' : ''}${text}`
+  const savingText = short
+    ? formatPesosAndDollars(-saving.pesos, -saving.usd)
+    : mixed
+      ? `${signed(saving.pesos, formatARS(Math.abs(saving.pesos)))} y ${signed(saving.usd, `US${formatUSD(Math.abs(saving.usd))}`)}`
+      : formatPesosAndDollars(saving.pesos, saving.usd)
+  const savingTone = short || (mixed && saving.pesos < 0) ? 'down' : 'up'
+  return (
+    <section className="stats-totals" aria-label="Totales del mes">
+      {!onlyExpenses && (
+        <div className="stats-totals__card">
+          <span className="label">Ingresos</span>
+          <strong>{formatPesosAndDollars(income.pesos, income.usd)}</strong>
+          {versus(income, 'income')}
+        </div>
+      )}
+      <div className="stats-totals__card">
+        <span className="label">Gastos</span>
+        <strong>{formatPesosAndDollars(expense.pesos, expense.usd)}</strong>
+        {versus(expense, 'expense')}
+        {hasAmounts(sources.cards) && hasAmounts(sources.manager) && (
+          <span className="stats-totals__sources muted">
+            Tarjetas {formatPesosAndDollars(sources.cards.pesos, sources.cards.usd)} · Gestor{' '}
+            {formatPesosAndDollars(sources.manager.pesos, sources.manager.usd)}
+          </span>
+        )}
+      </div>
+      {!onlyExpenses && (
+        <div className="stats-totals__card">
+          <span className="label">{short ? 'Gastaste de más' : 'Ahorro'}</span>
+          <strong className={savingTone}>{savingText}</strong>
+          {saving.share !== null && saving.share >= 0 && <span className="muted">{Math.round(saving.share)}% de lo que entró</span>}
+          {short && <span className="muted">Salió más de lo que entró</span>}
+        </div>
+      )}
+    </section>
+  )
+}
+
 // The statistics screen (/stats): the numbers that would crowd the other screens. It has no
 // document of its own and edits nothing: it reads the categories, the expenses of the cards
 // and the movements of the expense manager. For now it is the categories with what went
 // through each one in the month on screen (what the categories screen used to show).
 export default function StatsApp({ initial }) {
-  const { categories, cards, cardExpenses, movements } = initial
+  const { categories, cards, accounts = [] } = initial
+  // The sources the screen can be cut to (a card, or an account of the expense manager), and
+  // the one on screen: 'all', 'card:<id>' or 'account:<id>'. Everything below counts only it.
+  const scopes = useMemo(
+    () => statsScopes(cards, accounts, initial.cardExpenses, initial.movements),
+    [cards, accounts, initial.cardExpenses, initial.movements],
+  )
+  const [scope, setScope] = useState('all')
+  const onCard = scope.startsWith('card:')
+  const { cardExpenses, movements } = useMemo(
+    () => scopeSources(initial.cardExpenses, initial.movements, scope),
+    [initial.cardExpenses, initial.movements, scope],
+  )
+  // Whether the categories with nothing in the month leave the lists; remembered.
+  const [hideEmpty, setHideEmpty] = useState(() => readPreference(HIDE_EMPTY_KEY, 'false') === 'true')
+  const toggleHideEmpty = () => {
+    savePreference(HIDE_EMPTY_KEY, String(!hideEmpty))
+    setHideEmpty(!hideEmpty)
+  }
   const today = localDay()
   // The month whose totals are shown, as 'YYYY-MM'.
   const [month, setMonth] = useState(() => monthOf(today))
-  const { withDollars, dollarKinds, dollars } = useCardDollars(cards, cardExpenses)
+  const { withDollars, dollarKinds, dollars } = useCardDollars(cards, initial.cardExpenses)
   // What went through each category in the month on screen and in the one before.
   const [current, previous] = useMemo(
     () =>
@@ -61,6 +142,17 @@ export default function StatsApp({ initial }) {
         monthByCategory(monthSpending(cardExpenses, cards, each, today, dollars), movements, each),
       ),
     [month, cardExpenses, cards, movements, today, dollars],
+  )
+  // The month of the whole app: what came in, what went out and what was left.
+  const totals = useMemo(
+    () =>
+      monthTotals(categories, {
+        cardSpending: monthSpending(cardExpenses, cards, month, today, dollars),
+        movements,
+        month,
+        previous,
+      }),
+    [categories, cardExpenses, cards, month, today, dollars, movements, previous],
   )
   const missingRate = withDollars && dollarKinds.some((kind) => !dollars[kind])
   // The card installments that fall due in the month on screen, as they count in its amounts.
@@ -144,39 +236,77 @@ export default function StatsApp({ initial }) {
         </div>
       </header>
 
+      {scopes.length > 0 && (
+        <div className="stats-filters">
+          <div className="stats-filters__scopes" role="group" aria-label="Qué contar">
+            {[{ scope: 'all', name: 'Todo' }, ...scopes].map((each) => (
+              <button
+                key={each.scope}
+                type="button"
+                className="stats-filters__scope"
+                aria-pressed={scope === each.scope}
+                onClick={() => setScope(each.scope)}
+              >
+                {each.color && <span className="stats-filters__dot" style={{ background: each.color }} aria-hidden="true" />}
+                {each.name}
+              </button>
+            ))}
+          </div>
+          <label className="stats-filters__empty">
+            <input type="checkbox" checked={hideEmpty} onChange={toggleHideEmpty} />
+            Ocultar las que están en 0
+          </label>
+        </div>
+      )}
+      {scope !== 'all' && (
+        <p className="stats-filters__note muted">
+          {onCard
+            ? 'Solo las cuotas de esta tarjeta que vencen en el mes.'
+            : 'Solo los gastos e ingresos del gestor que pasaron por esta cuenta. Los resúmenes de tarjeta pagados desde ella no se cuentan: sus gastos están en cada tarjeta.'}
+        </p>
+      )}
+
+      <MonthTotals totals={totals} previousLabel={previousLabel} onlyExpenses={onCard} />
+
       <section className="categories">
-        {CATEGORY_KINDS.map((kind) => {
+        {CATEGORY_KINDS.filter((kind) => !onCard || kind === 'expense').map((kind) => {
           const ofKind = categoriesOfKind(categories, kind)
+          // With "Ocultar las que están en 0", a category with nothing in the month (nor in its
+          // subcategories) leaves the list.
+          const shown = (category) => {
+            if (!hideEmpty) return true
+            const { pesos, usd } = categoryMonth(category, ofKind, current, previous)
+            const ids = [category.id, ...subcategoriesOf(ofKind, category.id).map((sub) => sub.id)]
+            return pesos !== 0 || usd !== 0 || ids.some((id) => usage.has(id))
+          }
           // The archived ones go apart, below the list, with the subcategories of an archived one.
-          const active = ofKind.filter((category) => !isArchived(category, ofKind))
-          const archived = categoryTree(ofKind.filter((category) => isArchived(category, ofKind)))
+          const active = ofKind.filter((category) => !isArchived(category, ofKind) && shown(category))
+          const archived = categoryTree(ofKind.filter((category) => isArchived(category, ofKind) && shown(category)))
+          const hidden = ofKind.filter((category) => !category.parentId && !shown(category)).length
           const showsArchived = archivedOpen.has(kind)
           const countLabel = (count) =>
             `${count} ${kind === 'income' ? (count === 1 ? 'ingreso' : 'ingresos') : count === 1 ? 'gasto' : 'gastos'}`
           const list = categoryTree(active).filter(
             (category) => !ofKind.some((parent) => parent.id === category.parentId) || expanded.has(category.parentId),
           )
-          // The whole list in the month: every main category with its subcategories.
-          const months = ofKind.filter((category) => !category.parentId).map((category) => categoryMonth(category, ofKind, current, previous))
-          const sum = (pick) => Math.round(months.reduce((all, each) => all + pick(each) * 100, 0)) / 100
-          const before = { pesos: sum((each) => each.previous.pesos), usd: sum((each) => each.previous.usd) }
-          const whole = {
-            pesos: sum((each) => each.pesos),
-            usd: sum((each) => each.usd),
-            previous: before,
-            change: before.pesos > 0 ? ((sum((each) => each.pesos) - before.pesos) / before.pesos) * 100 : null,
-          }
           return (
             <div key={kind} className="categories__group">
               <div className="assets__toolbar">
                 <h3>
-                  {KIND_LABELS[kind]} <MonthAmount spent={whole} kind={kind} previousLabel={previousLabel} />
+                  {KIND_LABELS[kind]}
                 </h3>
+                {hidden > 0 && (
+                  <span className="muted">{hidden === 1 ? '1 sin nada este mes' : `${hidden} sin nada este mes`}</span>
+                )}
               </div>
 
               {list.length === 0 ? (
                 archived.length === 0 && (
-                  <p className="categories__empty">Todavía no hay categorías de {KIND_LABELS[kind].toLowerCase()}.</p>
+                  <p className="categories__empty">
+                    {hidden > 0
+                      ? `Ninguna tuvo ${kind === 'income' ? 'ingresos' : 'gastos'} este mes.`
+                      : `Todavía no hay categorías de ${KIND_LABELS[kind].toLowerCase()}.`}
+                  </p>
                 )
               ) : (
                 <ul className="categories__list">

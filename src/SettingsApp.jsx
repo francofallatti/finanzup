@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ChartSpline, ChevronDown, ChevronRight, CreditCard, DollarSign, Download, Eraser, ExternalLink, FileSpreadsheet, FolderSync, History, FlaskConical, KeyRound, Pencil, Plus, RefreshCw, Shapes, Store, Trash2, Upload } from 'lucide-react'
+import { ChartSpline, ChevronDown, ChevronRight, CreditCard, DollarSign, Download, Eraser, ExternalLink, FileSpreadsheet, FolderSync, History, ListChecks, FlaskConical, KeyRound, Pencil, Plus, RefreshCw, Shapes, Store, Trash2, Upload } from 'lucide-react'
 import AppMenu, { MenuButton, SCREEN_ICONS, STATUS_COLORS, STATUS_LABELS, useAppMenu } from './components/AppMenu.jsx'
 import AutoBackupModal from './components/AutoBackupModal.jsx'
 import BackupModal from './components/BackupModal.jsx'
@@ -8,11 +8,12 @@ import ExternalImportModal from './components/ExternalImportModal.jsx'
 import FinnhubKeyModal from './components/FinnhubKeyModal.jsx'
 import FullBackupModal from './components/FullBackupModal.jsx'
 import CopiesModal from './components/CopiesModal.jsx'
+import ChangelogModal from './components/ChangelogModal.jsx'
 import ResetModal from './components/ResetModal.jsx'
 import { BACKUP_TEXTS, backupCounts } from './components/backupTexts.js'
 import { downloadBackup, downloadFullBackup, lastBackups } from './services/backupLog.js'
 import { CONNECTION_CHECKS, runConnectionChecks } from './services/connectionChecks.js'
-import { deleteCopies, loadAutoBackup, loadCopies, saveAutoBackup, loadSettingsData, resetData, restoreBackup, restoreCopy, restoreStarterCategories, saveSettings } from './services/dataStore.js'
+import { deleteCopies, loadAutoBackup, loadChangelog, loadCopies, saveAutoBackup, loadSettingsData, resetData, restoreBackup, restoreCopy, restoreStarterCategories, saveSettings } from './services/dataStore.js'
 import { LATEST_RELEASE_URL, fetchLatestVersion } from './services/releases.js'
 import { getFinnhubKey, isFinnhubKeyAccepted, setFinnhubKey } from './services/finnhubQuotes.js'
 import { APP_NAME, SCREENS } from './screens.js'
@@ -33,6 +34,7 @@ const FULL = 'full'
 const KEY = 'key'
 const RESET = 'reset'
 const COPIES = 'copies'
+const CHANGELOG = 'changelog'
 const AUTO = 'auto'
 const IMPORT = 'import'
 
@@ -517,6 +519,20 @@ export default function SettingsApp({ initial }) {
               </div>
             </li>
             <li className="settings__row">
+              <ListChecks size={20} className="settings__icon" aria-hidden="true" />
+              <div className="settings__main">
+                <strong>Historial de cambios</strong>
+                <span className="muted">
+                  Lo que se agregó, editó o borró en los últimos 30 días, con cómo estaba lo que se borró.
+                </span>
+              </div>
+              <div className="settings__actions">
+                <button type="button" className="ghost-button" onClick={() => setOpen(CHANGELOG)}>
+                  <ListChecks size={14} /> Ver el historial
+                </button>
+              </div>
+            </li>
+            <li className="settings__row">
               <History size={20} className="settings__icon" aria-hidden="true" />
               <div className="settings__main">
                 <strong>Copias anteriores</strong>
@@ -600,6 +616,7 @@ export default function SettingsApp({ initial }) {
         />
       )}
       {open === AUTO && auto && <AutoBackupModal state={auto} onSave={saveAuto} onClose={close} />}
+      {open === CHANGELOG && <ChangelogModal load={loadChangelog} onClose={close} />}
       {open === COPIES && <CopiesModal load={loadCopies} onRestore={returnToCopy} onDelete={deleteCopies} onClose={close} />}
       {open === FULL && <FullBackupModal current={data} onRestore={restore} onClose={close} />}
       {merchantEditor.modals}
