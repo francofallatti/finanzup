@@ -494,6 +494,10 @@ export function monthTotals(categories, { cardSpending, movements, month, previo
     income,
     expense,
     saving: { pesos, usd, share: income.pesos > 0 ? (pesos / income.pesos) * 100 : null },
+    previousSaving: {
+      pesos: Math.round((income.previous.pesos - expense.previous.pesos) * 100) / 100,
+      usd: Math.round((income.previous.usd - expense.previous.usd) * 100) / 100,
+    },
     sources: {
       cards: part(monthByCategory(cardSpending, [], month)),
       manager: part(monthByCategory(new Map(), movements, month)),

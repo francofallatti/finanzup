@@ -116,6 +116,27 @@ describe('StatsApp: the totals of the month', () => {
   })
 })
 
+describe('StatsApp: comparing two months', () => {
+  it('puts each amount next to the one of the other month, and lets that month be any', () => {
+    setup()
+    fireEvent.click(screen.getByRole('button', { name: /Comparar/ }))
+    // Against the month before, side by side.
+    expect(spentOf('Comida').textContent).toMatch(/^\$\s24\.000\$\s36\.000\+50%$/)
+    expect(totalOf('Ingresos').textContent).toMatch(/\+20% vs\. el mes anterior.*En nov 26: \$\s750\.000/)
+    expect(totalOf('Ahorro').textContent).toMatch(/En nov 26: \$\s676\.000/)
+    // Against October, which had nothing.
+    fireEvent.change(screen.getByLabelText('Mes con el que se compara'), { target: { value: '2026-10' } })
+    expect(spentOf('Comida').textContent).toMatch(/36\.000nuevo/)
+    expect(totalOf('Ingresos').textContent).toMatch(/Nada en oct 26/)
+    // The other month stays put while the arrows move this one.
+    fireEvent.click(screen.getByRole('button', { name: 'Mes anterior' }))
+    expect(spentOf('Comida').title).toMatch(/En oct 26/)
+    fireEvent.click(screen.getByRole('button', { name: /Comparar/ }))
+    expect(spentOf('Comida').title).toMatch(/En oct 26/)
+    expect(screen.queryByLabelText('Mes con el que se compara')).toBeNull()
+  })
+})
+
 describe('StatsApp: the filters', () => {
   const accounts = [{ id: 'a1', name: 'Banco', color: '#34d399', currency: 'ARS', balance: 0 }]
   // The bus and the salary went through the bank; the bread, through no account.

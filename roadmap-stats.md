@@ -20,7 +20,6 @@ Cada uno se decide por separado: se mueve acá, o se deja allá y acá va la ver
 ### 3. De toda la app
 
 - [ ] **El panel con todo junto** de `ROADMAP.md` (patrimonio, lo que entró y salió en el mes, lo que vence): definir si vive acá.
-- [ ] **Comparar dos meses** lado a lado.
 - [ ] **Descargar** lo que se ve, en CSV.
 
 ## Hecho
@@ -28,6 +27,7 @@ Cada uno se decide por separado: se mueve acá, o se deja allá y acá va la ver
 ### 1. Primera versión
 
 - [x] **La pantalla y su dirección** (`/stats`), en el menú lateral, debajo de Categorías.
+- [x] **Comparar dos meses** lado a lado: "Comparar", al lado del mes, elige el otro (de arranque, el anterior; cualquiera de los últimos 3 años) y cada fila muestra los dos montos con la variación; las tarjetas de totales dicen lo de ese mes. El otro mes queda fijo mientras las flechas mueven el de pantalla.
 - [x] **Filtrar por tarjeta o por cuenta**, y ocultar las categorías sin nada en el mes: arriba, "Todo" y una pastilla por cada tarjeta con gastos y cada cuenta con movimientos; todo lo de abajo (las tarjetas de totales, las listas y el panel de una categoría) cuenta solo eso. "Ocultar las que están en 0" se recuerda en el navegador. Filtrar por tipo no hizo falta: las listas ya van separadas en gastos e ingresos.
 - [x] **Ingresos, gastos y ahorro del mes**, de toda la app, en tres tarjetas arriba de las listas: cada uno con su variación contra el mes anterior, los gastos con cuánto vino de las tarjetas y cuánto del gestor, y el ahorro con qué % de lo que entró es ("Gastaste de más" si salió más de lo que entró). Los totales que iban en el título de cada lista pasaron ahí.
 - [x] **Lo que pasó por cada categoría en el mes**, que estaba en la pantalla de categorías: las dos listas (gastos e ingresos) con su total, cada categoría con sus subcategorías desplegables, lo del mes con su variación contra el anterior, cuántos gastos tiene y las flechas para cambiar de mes. Suma las cuotas de las tarjetas que vencen ese mes y los movimientos del gestor de gastos. Solo lectura.

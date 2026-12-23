@@ -4080,3 +4080,53 @@ h3 .categories__spent {
   margin: 0 0 12px;
   font-size: 12px;
 }
+
+/* Comparing two months: the button by the month, the other month and the amounts side by side. */
+.stats-compare__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 8px;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.stats-compare__toggle[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.stats-compare {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.stats-compare select {
+  font-size: 13px;
+}
+
+.stats-compare__columns {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  font-size: 12px;
+}
+
+.categories__spent .categories__other {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* Two amounts per row don't fit in two columns: the lists go one under the other. */
+.categories--compare {
+  grid-template-columns: 1fr;
+}

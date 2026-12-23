@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
+import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Columns2 } from 'lucide-react'
 import AppMenu, { MenuButton, useAppMenu } from './components/AppMenu.jsx'
 import CategoryIcon from './components/categories/CategoryIcon.jsx'
 import CategoryDetail from './components/stats/CategoryDetail.jsx'
@@ -30,20 +30,29 @@ const monthLabel = (month) => formatMonth(new Date(`${month}-15T12:00`))
 // How many months the chart in the side panel of a category goes back, the one on screen included.
 const TREND_MONTHS = 12
 const HIDE_EMPTY_KEY = 'stats-hide-empty'
+// How many months back the month to compare with can go.
+const COMPARE_MONTHS = 36
 const hasAmounts = ({ pesos, usd }) => pesos > 0 || usd > 0
 
 // The tone of a change: more is good news for an income and bad news for an expense.
 const toneOf = (change, kind) => (change === null || change === 0 ? 'muted' : change > 0 === (kind === 'income') ? 'up' : 'down')
 
-// What a category took in the month, with how it moved against the one
-// before. `spent` is `{ pesos, usd, previous, change }`. More is bad news for an expense and
-// good news for an income, and the color says so.
-function MonthAmount({ spent, kind, previousLabel }) {
+// What a category took in the month, with how it moved against the month it is compared
+// with. `spent` is `{ pesos, usd, previous, change }`. More is bad news for an expense and
+// good news for an income, and the color says so. With `side` (comparing two months) the
+// other month's amount goes first, in plain sight.
+function MonthAmount({ spent, kind, previousLabel, side = false }) {
   if (!hasAmounts(spent) && !hasAmounts(spent.previous)) return null
   const before = `${previousLabel}: ${formatPesosAndDollars(spent.previous.pesos, spent.previous.usd)}`
   const tone = toneOf(spent.change, kind)
   return (
     <span className="categories__spent" title={before}>
+      {side && (
+        <>
+          <span className="categories__other">{formatPesosAndDollars(spent.previous.pesos, spent.previous.usd)}</span>
+          <ArrowRight size={12} className="muted" aria-hidden="true" />
+        </>
+      )}
       {formatPesosAndDollars(spent.pesos, spent.usd)}
       {spent.change !== null && <span className={tone}>{formatChange(spent.change)}</span>}
       {spent.change === null && hasAmounts(spent) && <span className="muted">nuevo</span>}
@@ -52,18 +61,28 @@ function MonthAmount({ spent, kind, previousLabel }) {
 }
 
 // The top of the screen: what came in, what went out and what was left in the month of the
-// whole app (`totals`, from monthTotals), each against the month before.
+// whole app (`totals`, from monthTotals), each against the month it is compared with
+// (`against`: "el mes anterior", or its name). With `side` (comparing two months) each card
+// also says what that month had.
 // With `onlyExpenses` (a card: it has nothing but expenses) only the expenses are shown.
-function MonthTotals({ totals, previousLabel, onlyExpenses = false }) {
+function MonthTotals({ totals, previousLabel, against, side = false, onlyExpenses = false }) {
   const { income, expense, saving, sources } = totals
-  const versus = (spent, kind) =>
-    spent.change !== null ? (
-      <span className={toneOf(spent.change, kind)} title={`${previousLabel}: ${formatPesosAndDollars(spent.previous.pesos, spent.previous.usd)}`}>
-        {formatChange(spent.change)} vs. el mes anterior
-      </span>
-    ) : (
-      hasAmounts(spent) && <span className="muted">Nada el mes anterior</span>
-    )
+  const versus = (spent, kind) => (
+    <>
+      {spent.change !== null ? (
+        <span className={toneOf(spent.change, kind)} title={`${previousLabel}: ${formatPesosAndDollars(spent.previous.pesos, spent.previous.usd)}`}>
+          {formatChange(spent.change)} vs. {against}
+        </span>
+      ) : (
+        hasAmounts(spent) && <span className="muted">Nada en {against}</span>
+      )}
+      {side && (
+        <span className="muted">
+          {previousLabel}: {formatPesosAndDollars(spent.previous.pesos, spent.previous.usd)}
+        </span>
+      )}
+    </>
+  )
   // More went out than came in, in every currency: said without the minus, the label says it.
   // When pesos and dollars go opposite ways, each carries its sign.
   const short = saving.pesos <= 0 && saving.usd <= 0 && (saving.pesos < 0 || saving.usd < 0)
@@ -99,6 +118,11 @@ function MonthTotals({ totals, previousLabel, onlyExpenses = false }) {
         <div className="stats-totals__card">
           <span className="label">{short ? 'Gastaste de más' : 'Ahorro'}</span>
           <strong className={savingTone}>{savingText}</strong>
+          {side && (
+            <span className="muted">
+              {previousLabel}: {formatPesosAndDollars(totals.previousSaving.pesos, totals.previousSaving.usd)}
+            </span>
+          )}
           {saving.share !== null && saving.share >= 0 && <span className="muted">{Math.round(saving.share)}% de lo que entró</span>}
           {short && <span className="muted">Salió más de lo que entró</span>}
         </div>
@@ -134,14 +158,20 @@ export default function StatsApp({ initial }) {
   const today = localDay()
   // The month whose totals are shown, as 'YYYY-MM'.
   const [month, setMonth] = useState(() => monthOf(today))
+  // Comparing two months side by side: the other month ('YYYY-MM'), or null to compare with
+  // the month before, as always. It stays put while the arrows move the month on screen.
+  const [compareWith, setCompareWith] = useState(null)
+  const other = compareWith && compareWith !== month ? compareWith : addMonths(month, -1)
+  const side = compareWith !== null
+  const compareOptions = Array.from({ length: COMPARE_MONTHS + 1 }, (_, index) => addMonths(monthOf(today), -index)).filter(
+    (each) => each !== month,
+  )
   const { withDollars, dollarKinds, dollars } = useCardDollars(cards, initial.cardExpenses)
   // What went through each category in the month on screen and in the one before.
   const [current, previous] = useMemo(
     () =>
-      [month, addMonths(month, -1)].map((each) =>
-        monthByCategory(monthSpending(cardExpenses, cards, each, today, dollars), movements, each),
-      ),
-    [month, cardExpenses, cards, movements, today, dollars],
+      [month, other].map((each) => monthByCategory(monthSpending(cardExpenses, cards, each, today, dollars), movements, each)),
+    [month, other, cardExpenses, cards, movements, today, dollars],
   )
   // The month of the whole app: what came in, what went out and what was left.
   const totals = useMemo(
@@ -212,7 +242,8 @@ export default function StatsApp({ initial }) {
       {label}
     </button>
   )
-  const previousLabel = `En ${monthLabel(addMonths(month, -1))}`
+  const previousLabel = `En ${monthLabel(other)}`
+  const against = other === addMonths(month, -1) ? 'el mes anterior' : monthLabel(other)
 
   return (
     <div className="app">
@@ -231,7 +262,29 @@ export default function StatsApp({ initial }) {
             <button type="button" className="icon-button" aria-label="Mes siguiente" onClick={() => setMonth(addMonths(month, 1))}>
               <ChevronRight size={18} />
             </button>
+            <button
+              type="button"
+              className="stats-compare__toggle"
+              aria-pressed={side}
+              title="Ver cada monto al lado del de otro mes"
+              onClick={() => setCompareWith(side ? null : addMonths(month, -1))}
+            >
+              <Columns2 size={14} />
+              Comparar
+            </button>
           </div>
+          {side && (
+            <label className="stats-compare">
+              <span className="label">con</span>
+              <select value={other} onChange={(event) => setCompareWith(event.target.value)} aria-label="Mes con el que se compara">
+                {compareOptions.map((each) => (
+                  <option key={each} value={each}>
+                    {monthLabel(each)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {missingRate && <span className="label down">Sin cotización del dólar: los gastos en US$ de las tarjetas no cuentan</span>}
         </div>
       </header>
@@ -266,9 +319,9 @@ export default function StatsApp({ initial }) {
         </p>
       )}
 
-      <MonthTotals totals={totals} previousLabel={previousLabel} onlyExpenses={onCard} />
+      <MonthTotals totals={totals} previousLabel={previousLabel} against={against} side={side} onlyExpenses={onCard} />
 
-      <section className="categories">
+      <section className={`categories${side ? ' categories--compare' : ''}`}>
         {CATEGORY_KINDS.filter((kind) => !onCard || kind === 'expense').map((kind) => {
           const ofKind = categoriesOfKind(categories, kind)
           // With "Ocultar las que están en 0", a category with nothing in the month (nor in its
@@ -295,6 +348,11 @@ export default function StatsApp({ initial }) {
                 <h3>
                   {KIND_LABELS[kind]}
                 </h3>
+                {side && (
+                  <span className="stats-compare__columns muted">
+                    {monthLabel(other)} <ArrowRight size={12} aria-hidden="true" /> {monthLabel(month)}
+                  </span>
+                )}
                 {hidden > 0 && (
                   <span className="muted">{hidden === 1 ? '1 sin nada este mes' : `${hidden} sin nada este mes`}</span>
                 )}
@@ -334,7 +392,7 @@ export default function StatsApp({ initial }) {
                             {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                           </button>
                         )}
-                        <MonthAmount spent={categoryMonth(category, ofKind, current, previous)} kind={kind} previousLabel={previousLabel} />
+                        <MonthAmount spent={categoryMonth(category, ofKind, current, previous)} kind={kind} previousLabel={previousLabel} side={side} />
                         {count > 0 && (
                           <span
                             className="categories__count"
@@ -373,7 +431,7 @@ export default function StatsApp({ initial }) {
                           <li key={category.id} className="categories__item categories__item--archived">
                             <CategoryIcon icon={category.icon} color={category.color} />
                             {nameButton(category, categoryLabel(category, ofKind))}
-                            <MonthAmount spent={categoryMonth(category, ofKind, current, previous)} kind={kind} previousLabel={previousLabel} />
+                            <MonthAmount spent={categoryMonth(category, ofKind, current, previous)} kind={kind} previousLabel={previousLabel} side={side} />
                             {count > 0 && <span className="categories__count">{countLabel(count)}</span>}
                           </li>
                         )
