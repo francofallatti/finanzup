@@ -37,11 +37,11 @@ FinanzUp junta en un solo lugar las finanzas de una persona: los gastos de todos
 
 ### 5. Calidad técnica
 
-- [ ] **Tests de los componentes.** Los cálculos, los validadores y la API tienen tests. De las pantallas, los tienen todos los componentes de tarjetas (ver `roadmap-creditcard.md`) parte de categorías (la pantalla, su formulario y el buscador de íconos), estadísticas (la pantalla), parte del gestor de gastos (el gráfico por mes y la lista con su búsqueda) y de cuentas (la historia del total), además del selector de moneda (`CurrencyToggle`) y, en la configuración, las copias anteriores (`CopiesModal`) e importar de otra app (`ExternalImportModal`); faltan portfolio, presupuesto, el resto de la configuración y el resto de cuentas y del gestor de gastos. La forma de escribirlos ya está armada (Testing Library sobre jsdom).
+- [ ] **Tests de los componentes.** Los cálculos, los validadores y la API tienen tests. De las pantallas, los tienen todos los componentes de tarjetas (ver `roadmap-creditcard.md`), parte de categorías (la pantalla, su formulario, borrar una en uso y el buscador de íconos), estadísticas (la pantalla), parte del gestor de gastos (el gráfico por mes, la lista con su búsqueda y el formulario) de cuentas (la historia del total) y del presupuesto (su backup y las conexiones), además del selector de moneda (`CurrencyToggle`) y, en la configuración, las copias anteriores (`CopiesModal`), importar de otra app (`ExternalImportModal`), el backup automático (`AutoBackupModal`), el historial de cambios (`ChangelogModal`) y los nombres de comercios (`MerchantModal` y `MerchantTrialModal`); faltan portfolio, el resto de la configuración y el resto de cuentas, del presupuesto y del gestor de gastos. La forma de escribirlos ya está armada (Testing Library sobre jsdom).
 
 ### 6. Conexiones y configuración
 
-- [ ] **Conexiones nuevas**: otras APIs de precios o una conexión con IA, cada una con su key. Hoy la única key que se carga es la de Finnhub. El panel con el estado de todas las conexiones va en la pantalla de configuración (ver `roadmap-settings.md`).
+- [ ] **Conexiones nuevas**: otras APIs de precios o una conexión con IA, cada una con su key. Hoy la única key que se carga es la de Finnhub. El estado de cada una se suma a "Conexiones", en la configuración.
 
 ## Hecho
 
@@ -60,7 +60,7 @@ FinanzUp junta en un solo lugar las finanzas de una persona: los gastos de todos
 ### 2. Datos compartidos entre pantallas
 
 - [x] **Categorías compartidas.** Las categorías son un solo documento (`categories.json`) que usan los movimientos del gestor de gastos y los gastos de las tarjetas (ver `roadmap-categories.md`).
-- [x] **Las tarjetas dentro del gestor de gastos.** Al pagar un resumen se elige cómo va: no va, va como un solo gasto o va cada gasto del resumen con su categoría. No se guardan como movimientos, así nada se cuenta dos veces (ver `roadmap-expenses.md`).
+- [x] **Las tarjetas dentro del gestor de gastos.** Al pagar un resumen se elige cómo va: como un solo gasto o cada gasto del resumen con su categoría. No se guardan como movimientos, así nada se cuenta dos veces (ver `roadmap-expenses.md`).
 - [x] **Un backup de toda la app**, además del de cada pantalla: un solo archivo con todo, que se descarga y se restaura desde la configuración. El presupuesto (`budget.json`), que no entraba en ninguno, tiene el suyo y va en el completo.
 
 ### 4. Usarla fuera de esta compu

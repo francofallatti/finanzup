@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { budgetSummary, groupAmount, groupsByCategory, mergeInBudget, monthInstallments, monthSpending } from './budget.js'
+import { budgetSummary, groupAmount, groupsByCategory, mergeInBudget, monthInstallments, monthSpending, removeFromBudget } from './budget.js'
 
 const TODAY = '2026-11-12'
 // Closes on the 25th and is paid on the 5th of the next month.
@@ -122,6 +122,19 @@ describe('mergeInBudget', () => {
     expect(mergeInBudget(budget, 'gas', 'fun').groups.map((group) => group.categoryIds)).toEqual([['services'], ['fun']])
     expect(mergeInBudget(budget, 'gas', 'services').groups.map((group) => group.categoryIds)).toEqual([['services'], ['fun']])
     expect(mergeInBudget(budget, 'food', 'fun')).toEqual(budget)
+  })
+})
+
+describe('removeFromBudget', () => {
+  it('takes the deleted categories out of their parts, and changes nothing else', () => {
+    const fixed = { id: 'g1', name: 'Fijos', color: '#60a5fa', percent: 50, categoryIds: ['services', 'gas'] }
+    const fun = { id: 'g2', name: 'Ocio', color: '#f87171', amount: 200, categoryIds: ['fun'] }
+    const budget = { income: 1000, groups: [fixed, fun] }
+    expect(removeFromBudget(budget, ['gas', 'fun'])).toEqual({
+      income: 1000,
+      groups: [{ ...fixed, categoryIds: ['services'] }, { ...fun, categoryIds: [] }],
+    })
+    expect(removeFromBudget(budget, ['food'])).toEqual(budget)
   })
 })
 

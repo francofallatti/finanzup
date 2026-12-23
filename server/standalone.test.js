@@ -513,6 +513,28 @@ describe('standalone server', () => {
     expect((await get('/api/budget')).groups[0].categoryIds).toEqual([second.id, third.id])
   })
 
+  it('takes a deleted category out of its part of the budget, and leaves the budget alone when it can not be deleted', async () => {
+    const [first, second, third] = STARTER_CATEGORIES.filter((category) => category.kind === 'expense')
+    const movement = { id: 'm1', date: '2026-01-06', type: 'expense', amount: 300, description: 'Feria', categoryId: first.id }
+    const part = { id: 'g1', name: 'Fijos', color: '#60a5fa', percent: 50, categoryIds: [first.id, second.id] }
+    const other = { id: 'g2', name: 'Ocio', color: '#f87171', amount: 200, categoryIds: [third.id] }
+    const budget = { income: 1000, groups: [part, other] }
+    await send('/api/movements', 'POST', movement)
+    await send('/api/budget', 'PUT', budget)
+
+    // It has a movement and nobody said where it goes.
+    expect((await send('/api/categories', 'DELETE', { ids: [first.id] })).status).toBe(409)
+    expect(await get('/api/budget')).toEqual(budget)
+
+    // Its movement goes to the category of another part, which stays where it was.
+    expect((await send('/api/categories', 'DELETE', { ids: [first.id], moveTo: third.id })).status).toBe(200)
+    expect(await get('/api/budget')).toEqual({ income: 1000, groups: [{ ...part, categoryIds: [second.id] }, other] })
+
+    // One with nothing filed under it leaves its part too, which stays without categories.
+    expect((await send('/api/categories', 'DELETE', { ids: [second.id] })).status).toBe(200)
+    expect(await get('/api/budget')).toEqual({ income: 1000, groups: [{ ...part, categoryIds: [] }, other] })
+  })
+
   it('keeps subcategories under a main category of their kind, which then can not be deleted', async () => {
     const [parent, other] = STARTER_CATEGORIES.filter((category) => category.kind === 'expense')
     const income = STARTER_CATEGORIES.find((category) => category.kind === 'income')

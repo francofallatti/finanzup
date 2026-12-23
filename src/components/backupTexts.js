@@ -98,7 +98,7 @@ export const BACKUP_TEXTS = {
     lost: 'groups',
     holds: 'el ingreso del mes y cómo se reparte',
     replaces: 'el ingreso del mes y las partes del presupuesto',
-    foreign: 'Es un backup del presupuesto: se restaura desde el backup del presupuesto, en Configuración.',
+    foreign: 'Es un backup del presupuesto: se restaura desde el backup del presupuesto, en su pantalla o en Configuración.',
   },
 }
 

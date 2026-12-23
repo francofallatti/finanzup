@@ -87,6 +87,12 @@ export function budgetSummary(budget, categories, spending) {
 export const groupsByCategory = (budget) =>
   new Map(budget.groups.flatMap((group) => group.categoryIds.map((id) => [id, group])))
 
+// The budget without the categories `ids`, which are being deleted: each one leaves its part.
+export const removeFromBudget = (budget, ids) => ({
+  ...budget,
+  groups: budget.groups.map((group) => ({ ...group, categoryIds: group.categoryIds.filter((id) => !ids.includes(id)) })),
+})
+
 // The budget after the category `fromId` was merged into `toId`: the first one is gone from
 // its part. The second one stays where it was; if no part listed it, it takes the place the
 // first one had.

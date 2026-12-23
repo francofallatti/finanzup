@@ -18,8 +18,8 @@ Lo que es de toda la app está en `ROADMAP.md`.
 
 ### Primera versión
 
-- [x] **Pantalla en `/credit-card`**, con el estilo del portfolio. El home sigue siendo el portfolio.
-- [x] **Tarjetas.** Agregar, editar y quitar, con nombre, límite, color y los últimos 4 dígitos (opcionales). Se ven apiladas, con el marco vacío para sumar otra, y un botón las despliega todas.
+- [x] **Pantalla en `/credit-card`**, con el estilo del portfolio. En ese momento el inicio era el portfolio; hoy es el gestor de gastos.
+- [x] **Tarjetas.** Agregar, editar y quitar, con nombre, límite, color y los últimos 4 dígitos (empezaron opcionales; hoy el formulario los pide). Se ven apiladas, con el marco vacío para sumar otra, y un botón las despliega todas.
 - [x] **Límite en uso.** Una barra que se va llenando: del total, o de la tarjeta elegida. Desplegadas, cada tarjeta tiene la suya. Se pone roja desde el 90%.
 - [x] **Gráfico de gastos** por día, por mes o por año. Por mes y por año muestra las cuotas que caen en cada período, y las que todavía no vencieron van en línea punteada.
 - [x] **Tabla de gastos**, con fecha, descripción, tarjeta, cuotas, monto y lo que resta pagar. Se agregan, editan y borran, y se filtran por tarjeta.

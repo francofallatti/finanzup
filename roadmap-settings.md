@@ -1,12 +1,10 @@
 # Roadmap: configuración
 
-Qué va a tener la pantalla de configuración (`/settings`) y en qué orden. La idea: un solo lugar para lo que hoy está repartido por la app (la key de Finnhub en el menú, un botón "Backup" en cada pantalla, las preferencias que cada pantalla recuerda por su lado) y para lo que vale para toda la app. Por ahora tiene los backups (el de cada pantalla y el de toda la app), las conexiones y la key de Finnhub, el dólar del total de las cuentas, los nombres de comercios, empezar de cero, las categorías de arranque y la versión; lo demás sigue repartido. Arriba va lo pendiente y al final lo hecho.
+Qué va a tener la pantalla de configuración (`/settings`) y en qué orden. La idea: un solo lugar para lo que hoy está repartido por la app (la key de Finnhub en el menú, un botón "Backup" en cada pantalla, las preferencias que cada pantalla recuerda por su lado) y para lo que vale para toda la app. Por ahora tiene los backups (el de cada pantalla, el de toda la app y el automático), las conexiones y la key de Finnhub, el dólar del total de las cuentas y el de una tarjeta nueva, los nombres de comercios, empezar de cero, el historial de cambios, las copias anteriores, importar de otra app, las categorías de arranque y la versión; lo demás sigue repartido. Arriba va lo pendiente y al final lo hecho.
 
 Lo de abajo son sugerencias para ir eligiendo: nada está decidido.
 
 ## Pendiente
-
-### 1. Lo que ya existe, en un solo lugar
 
 ### 2. Monedas y dólar
 
@@ -61,5 +59,5 @@ Lo de abajo son sugerencias para ir eligiendo: nada está decidido.
 
 ### 6. Importación
 
-- [x] **Gestionar descripción** (los nombres de comercios), en la sección "Tarjetas de crédito": una lista donde cada comercio tiene el nombre con el que se guarda y los textos con los que lo trae el resumen ("UBER", "UBR PENDING" → "Uber"). Un texto coincide si contiene alguno, sin mirar mayúsculas ni acentos, y gana el más largo. Con "Probar" se pega un texto del resumen y se ve cómo quedaría. Van en el backup de las categorías. Es el primer paso de la importación de resúmenes (`roadmap-creditcard.md`): todavía nada los usa.
+- [x] **Gestionar descripción** (los nombres de comercios), en la sección "Tarjetas de crédito": una lista donde cada comercio tiene el nombre con el que se guarda y los textos con los que lo trae el resumen ("UBER", "UBR PENDING" → "Uber"). Un texto coincide si contiene alguno, sin mirar mayúsculas ni acentos, y gana el más largo. Con "Probar" se pega un texto del resumen y se ve cómo quedaría. Van en el backup de las categorías. Los usa la importación de resúmenes (`roadmap-creditcard.md`).
 - [x] **Guardar una descripción desde la vista previa de una importación**: la que se escribe sobre un texto del resumen queda como comercio nuevo, o como un texto más del que ya tiene ese nombre ("Recordar las descripciones que cambié").

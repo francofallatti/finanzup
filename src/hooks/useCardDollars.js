@@ -52,3 +52,27 @@ export function useCardDollars(cards, expenses) {
   )
   return { withDollars, rates, rateFailed, history, historyFailed, dollarKinds, dollars }
 }
+
+// What the menu lists under "Conexiones" on a screen that only asks for these dollars:
+// today's and the one of the days the statements were paid. It takes what useCardDollars gives.
+export function cardDollarConnections({ withDollars, rates, rateFailed, history, historyFailed }) {
+  const paused = { status: 'idle', label: 'En pausa', hint: 'Se pide solo si hay gastos en dólares' }
+  return [
+    {
+      name: 'Dólar de hoy',
+      source: 'dolarapi',
+      ...(withDollars ? { status: rateFailed ? 'error' : rates ? 'live' : 'connecting' } : paused),
+    },
+    {
+      name: 'Dólar histórico',
+      source: 'argentinadatos',
+      ...(withDollars
+        ? {
+            status: historyFailed ? 'error' : history ? 'live' : 'connecting',
+            label: history && !historyFailed ? 'Cargado' : undefined,
+            hint: 'El dólar del día en que se pagó cada resumen. Si falla, cuentan al de hoy.',
+          }
+        : paused),
+    },
+  ]
+}

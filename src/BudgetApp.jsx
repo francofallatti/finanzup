@@ -1,16 +1,21 @@
 import { useCallback, useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react'
 import AppMenu, { MenuButton, useAppMenu } from './components/AppMenu.jsx'
+import BackupModal from './components/BackupModal.jsx'
 import ConfirmButton from './components/ConfirmButton.jsx'
 import BudgetGroupModal from './components/budget/BudgetGroupModal.jsx'
 import CategoryIcon from './components/categories/CategoryIcon.jsx'
-import { useCardDollars } from './hooks/useCardDollars.js'
-import { saveBudget } from './services/dataStore.js'
+import { cardDollarConnections, useCardDollars } from './hooks/useCardDollars.js'
+import { restoreBackup, saveBudget } from './services/dataStore.js'
+import { backupToBudget, budgetToBackup } from './utils/backup.js'
 import { budgetSummary, monthSpending } from './utils/budget.js'
 import { addMonths, monthOf, usedShare } from './utils/cards.js'
 import { categoriesOfKind, categoryLabel } from './utils/categories.js'
 import { formatARS, formatMonth } from './utils/format.js'
 import { localDay } from './utils/validation.js'
+
+// What the field of the income shows: nothing while there is none.
+const incomeField = (income) => (income ? String(income) : '')
 
 // 'dic 26', from '2026-12'.
 const monthLabel = (month) => formatMonth(new Date(`${month}-15T12:00`))
@@ -90,12 +95,16 @@ export default function BudgetApp({ initial }) {
   const [month, setMonth] = useState(() => monthOf(today))
   // null when closed; `group` is the part being edited.
   const [modal, setModal] = useState(null)
-  const [incomeText, setIncomeText] = useState(() => (initial.budget.income ? String(initial.budget.income) : ''))
+  const [incomeText, setIncomeText] = useState(() => incomeField(initial.budget.income))
   const [error, setError] = useState('')
   const menu = useAppMenu()
   const closeModal = useCallback(() => setModal(null), [])
+  const [backupOpen, setBackupOpen] = useState(false)
+  const closeBackup = useCallback(() => setBackupOpen(false), [])
 
-  const { withDollars, dollarKinds, dollars } = useCardDollars(cards, expenses)
+  const cardDollars = useCardDollars(cards, expenses)
+  const { withDollars, dollarKinds, dollars } = cardDollars
+  const connections = cardDollarConnections(cardDollars)
   const summary = useMemo(
     () => budgetSummary(budget, categories, monthSpending(expenses, cards, month, today, dollars)),
     [budget, categories, expenses, cards, month, today, dollars],
@@ -137,14 +146,23 @@ export default function BudgetApp({ initial }) {
     }
   }
 
+  // Replaces the income and the parts with the ones in a backup.
+  const restore = async (backup) => {
+    await restoreBackup(backup)
+    const restored = backupToBudget(backup)
+    setBudget(restored)
+    setIncomeText(incomeField(restored.income))
+    setError('')
+  }
+
   const missingRate = withDollars && dollarKinds.some((kind) => !dollars[kind])
 
   return (
     <div className="app">
-      <AppMenu menu={menu} current="/budget" />
+      <AppMenu menu={menu} current="/budget" connections={connections} />
       <header className="header">
         <div className="header__aside">
-          <MenuButton menu={menu} />
+          <MenuButton menu={menu} connections={connections} />
         </div>
         <div className="header__total">
           <div className="budget-month">
@@ -197,9 +215,14 @@ export default function BudgetApp({ initial }) {
       <section className="budget">
         <div className="assets__toolbar">
           <h3>Partes del presupuesto</h3>
-          <button type="button" className="add-button add-button--small" onClick={() => setModal({ group: null })}>
-            <Plus size={14} /> Agregar parte
-          </button>
+          <div className="assets__actions">
+            <button type="button" className="ghost-button" onClick={() => setBackupOpen(true)}>
+              Backup
+            </button>
+            <button type="button" className="add-button" onClick={() => setModal({ group: null })}>
+              <Plus size={16} /> Agregar parte
+            </button>
+          </div>
         </div>
 
         {budget.groups.length === 0 && (
@@ -233,6 +256,8 @@ export default function BudgetApp({ initial }) {
           </p>
         )}
       </section>
+
+      {backupOpen && <BackupModal {...budgetToBackup(budget)} onRestore={restore} onClose={closeBackup} />}
 
       {modal && (
         <BudgetGroupModal

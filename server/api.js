@@ -12,7 +12,7 @@ import {
 } from '../src/utils/accounts.js'
 import { recurringCharges } from '../src/utils/cards.js'
 import { recurringMovements } from '../src/utils/movements.js'
-import { mergeInBudget } from '../src/utils/budget.js'
+import { mergeInBudget, removeFromBudget } from '../src/utils/budget.js'
 import {
   findKeywordError,
   findMergeError,
@@ -557,7 +557,14 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null,
           categories.every((category) => !ids.includes(category.id) || category.kind === target.kind)
         return fits ? null : 'Los gastos solo pueden pasar a otra categoría del mismo tipo'
       },
-      beforeDelete: (ids, { moveTo }) => (moveTo ? moveCategorized(ids, moveTo) : moveToFallback(ids)),
+      beforeDelete: (ids, { moveTo }) => {
+        if (moveTo) moveCategorized(ids, moveTo)
+        else moveToFallback(ids)
+        const budget = readJson(dataFile(BUDGET_FILE))
+        if (budget.groups.some((group) => group.categoryIds.some((id) => ids.includes(id)))) {
+          writeJson(dataFile(BUDGET_FILE), removeFromBudget(budget, ids))
+        }
+      },
       // The kind stays fixed: an expense category can't turn into an income one.
       editable: { key: 'id', fields: ['name', 'color', 'icon', 'parentId', 'keywords', 'archived'] },
     },

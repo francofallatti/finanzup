@@ -25,7 +25,7 @@ import {
 } from './services/dataStore.js'
 import { readPdfText } from './services/pdfText.js'
 import { readPreference, savePreference } from './services/preferences.js'
-import { useCardDollars } from './hooks/useCardDollars.js'
+import { cardDollarConnections, useCardDollars } from './hooks/useCardDollars.js'
 import {
   DOLLAR_NAMES,
   cardUsage,
@@ -121,10 +121,8 @@ export default function CreditCardsApp({ initial }) {
   // dollars count in pesos. Each card says at which dollar (the card one or the official
   // one); a statement already paid keeps the rate it was paid at. Asked for only when
   // there are expenses in dollars (useCardDollars).
-  const { withDollars, rates, rateFailed, history, historyFailed, dollarKinds, dollars } = useCardDollars(
-    cards,
-    expenses,
-  )
+  const cardDollars = useCardDollars(cards, expenses)
+  const { withDollars, dollarKinds, dollars } = cardDollars
   const knownKinds = dollarKinds.filter((kind) => dollars[kind])
 
   const today = localDay()
@@ -345,28 +343,8 @@ export default function CreditCardsApp({ initial }) {
     setCardFilter('all')
   }
 
-  // What the menu lists under "Conexiones": this screen only asks for the dollar, today's
-  // and the one of the days the statements were paid.
   const menu = useAppMenu()
-  const paused = { status: 'idle', label: 'En pausa', hint: 'Se pide solo si hay gastos en dólares' }
-  const connections = [
-    {
-      name: 'Dólar de hoy',
-      source: 'dolarapi',
-      ...(withDollars ? { status: rateFailed ? 'error' : rates ? 'live' : 'connecting' } : paused),
-    },
-    {
-      name: 'Dólar histórico',
-      source: 'argentinadatos',
-      ...(withDollars
-        ? {
-            status: historyFailed ? 'error' : history ? 'live' : 'connecting',
-            label: history && !historyFailed ? 'Cargado' : undefined,
-            hint: 'El dólar del día en que se pagó cada resumen. Si falla, cuentan al de hoy.',
-          }
-        : paused),
-    },
-  ]
+  const connections = cardDollarConnections(cardDollars)
 
   return (
     <div className="app">
