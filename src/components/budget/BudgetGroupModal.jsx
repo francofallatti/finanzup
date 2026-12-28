@@ -3,16 +3,17 @@ import { X } from 'lucide-react'
 import ColorPicker from '../ColorPicker.jsx'
 import CategoryIcon from '../categories/CategoryIcon.jsx'
 import { useCloseOnEscape } from '../../hooks/useCloseOnEscape.js'
-import { groupAmount, groupsByCategory } from '../../utils/budget.js'
+import { groupAmount, groupsByCategory, leftFor, takesTooMuch } from '../../utils/budget.js'
 import { categoryTree, isArchived } from '../../utils/categories.js'
 import { pickColor } from '../../utils/colors.js'
 import { formatARS } from '../../utils/format.js'
 
 // Adds a part of the budget, or edits `editing`: its name, what it is worth (a fixed amount
 // or a share of the income) and the categories that count against it. `budget` is the whole
-// budget (a category already in another part can't be picked) and `categories` the ones for
-// expenses. `onSubmit` gets the whole part and throws with the reason when it can't be saved.
-export default function BudgetGroupModal({ editing = null, budget, categories, onSubmit, onClose }) {
+// budget with the income to split (a part can't take more than what the others leave, and a
+// category already in another one can't be picked) and `categories` the ones for
+// expenses. A new part starts with `initialCategoryIds` picked. `onSubmit` gets the whole part and throws with the reason when it can't be saved.
+export default function BudgetGroupModal({ editing = null, initialCategoryIds = [], budget, categories, onSubmit, onClose }) {
   const [form, setForm] = useState(() => ({
     name: editing?.name ?? '',
     color: editing?.color ?? pickColor(`budget-${budget.groups.length}`, budget.groups.map((group) => group.color)),
@@ -20,7 +21,7 @@ export default function BudgetGroupModal({ editing = null, budget, categories, o
     mode: editing?.amount !== undefined ? 'amount' : 'percent',
     value: editing ? String(editing.amount ?? editing.percent) : '',
     // The ones that no longer exist are dropped on saving.
-    categoryIds: (editing?.categoryIds ?? []).filter((id) => categories.some((category) => category.id === id)),
+    categoryIds: (editing?.categoryIds ?? initialCategoryIds).filter((id) => categories.some((category) => category.id === id)),
   }))
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -38,6 +39,15 @@ export default function BudgetGroupModal({ editing = null, budget, categories, o
   const taken = groupsByCategory({ groups: budget.groups.filter((group) => group.id !== editing?.id) })
   const worth = form.mode === 'percent' && value > 0 ? groupAmount({ percent: value }, budget.income) : null
 
+  const left = leftFor(budget, editing?.id)
+  const leftText =
+    form.mode === 'percent'
+      ? `${left.percent.toLocaleString('es-AR')}%${left.amount === null ? '' : ` (${formatARS(left.amount)})`}`
+      : left.amount !== null && formatARS(left.amount)
+  // Over what is left: always said, though one that already was over can be saved while it doesn't grow.
+  const over = form.mode === 'percent' ? value > left.percent : left.amount !== null && value > left.amount
+  const tooMuch = value > 0 && takesTooMuch(budget, { id: editing?.id, [form.mode]: value })
+
   const submit = async (event) => {
     event.preventDefault()
     const name = form.name.trim()
@@ -47,6 +57,14 @@ export default function BudgetGroupModal({ editing = null, budget, categories, o
     }
     if (!(value > 0)) return setError('Decí cuánto vale: tiene que ser más que 0.')
     if (form.mode === 'percent' && value > 100) return setError('No puede ser más del 100% del ingreso.')
+
+    if (tooMuch) {
+      return setError(
+        left.percent > 0
+          ? `Es más de lo que te queda del ingreso: como mucho, ${leftText}.`
+          : 'Ya repartiste todo el ingreso: bajá otra parte para hacerle lugar.',
+      )
+    }
 
     setError('')
     setSaving(true)
@@ -106,6 +124,25 @@ export default function BudgetGroupModal({ editing = null, budget, categories, o
               />
             </label>
           </div>
+          {leftText && (
+            <p className={`modal__hint${over ? ' down' : ''}`}>
+              {left.percent > 0 ? (
+                <>
+                  {over ? 'Te pasás: te queda ' : 'Te queda '}
+                  {leftText} sin repartir.{' '}
+                  <button
+                    type="button"
+                    className="link-button"
+                    onClick={() => setForm((prev) => ({ ...prev, value: String(prev.mode === 'percent' ? left.percent : left.amount) }))}
+                  >
+                    Usar todo
+                  </button>
+                </>
+              ) : (
+                'Ya repartiste todo el ingreso en las otras partes.'
+              )}
+            </p>
+          )}
           {worth !== null && (
             <p className="modal__hint">
               {budget.income > 0

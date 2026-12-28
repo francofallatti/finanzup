@@ -2,13 +2,9 @@
 
 Qué va a tener la pantalla de cuentas (`/accounts`) y en qué orden. La idea: una cuenta por cada lugar donde hay plata (el banco, los dólares, las inversiones, la cripto, un fondo de emergencia), cada una con su saldo, y arriba el total de todas, en pesos o en dólares, al dólar que se elija en la configuración. Hoy tiene la primera versión, las transferencias, los movimientos de cada cuenta, las cuentas atadas al portfolio, el objetivo por cuenta y la historia del total. Arriba va lo pendiente y al final lo hecho.
 
-Es la base del gestor de gastos (`roadmap-expenses.md`) y del presupuesto (`roadmap-budget.md`): cada movimiento del gestor de gastos ya sale de una cuenta o entra a una; el presupuesto todavía no las mira.
+Es la base del gestor de gastos (`roadmap-expenses.md`) y del presupuesto (`roadmap-budget.md`): cada movimiento del gestor de gastos ya sale de una cuenta o entra a una; el presupuesto las mira para no contar la plata reservada.
 
 ## Pendiente
-
-### 3. Con el resto de la app
-
-- [ ] **El presupuesto sobre lo disponible**: que el presupuesto no cuente la plata reservada.
 
 ### 4. Más adelante
 
@@ -37,6 +33,7 @@ Es la base del gestor de gastos (`roadmap-expenses.md`) y del presupuesto (`road
 
 ### 3. Con el resto de la app
 
+- [x] **El presupuesto sobre lo disponible**: el presupuesto no cuenta la plata reservada. Lo que cada mes se pasa a una cuenta reservada se descuenta del ingreso que se reparte, y lo que entra o se gasta directo en una de esas cuentas no cuenta.
 - [x] **Cuentas atadas al portfolio**: una cuenta puede tomar su saldo de una parte del portfolio (`portfolio` en `accounts.json`: acciones y efectivo, o cripto) en vez de cargarlo a mano. Se elige en el formulario ("De dónde sale el saldo"), cada parte va en una sola cuenta y el saldo sigue las cotizaciones en vivo. En pesos, se elige a qué dólar de hoy se pasa (`dollar`: CCL, MEP, oficial o blue; arranca en el CCL, el del portfolio). Sus transferencias se listan pero no lo cambian, y ni el gestor de gastos ni el pago de un resumen la ofrecen.
 - [x] **El total en el inicio**: arriba del saldo del mes, el gestor de gastos muestra lo disponible en las cuentas de las que se gasta (sin las reservadas ni las atadas al portfolio), pesos y dólares por separado, con un desplegable: "Total" o una cuenta. Elegir una muestra lo que tiene y deja los totales, los gráficos y la lista en lo que pasó por ella. El total completo, con todo convertido, sigue en Cuentas.
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { budgetIncome, budgetSummary, groupAmount, groupsByCategory, mergeInBudget, monthExpenses, monthIncome, monthInstallments, monthSpending, removeFromBudget } from './budget.js'
+import { assignToGroup, availableIncome, budgetIncome, budgetSummary, groupAmount, groupsByCategory, leftFor, mergeInBudget, monthExpenses, monthIncome, monthInstallments, monthProjection, monthSpending, removeFromBudget, reservedMoves, takesTooMuch, withoutReserved } from './budget.js'
 
 const TODAY = '2026-11-12'
 // Closes on the 25th and is paid on the 5th of the next month.
@@ -21,6 +21,40 @@ describe('groupAmount', () => {
     expect(groupAmount({ percent: 30 }, 1000000)).toBe(300000)
     expect(groupAmount({ percent: 33.3 }, 1000.55)).toBe(333.18)
     expect(groupAmount({ percent: 30 }, 0)).toBe(0)
+  })
+})
+
+describe('what is left to split', () => {
+  const part = (id, fields) => ({ id, name: id, color: '#60a5fa', categoryIds: [], ...fields })
+  const budget = { income: 10000000, groups: [part('fun', { percent: 10 })] }
+
+  it('is the income the other parts do not take, in % and in pesos', () => {
+    expect(leftFor(budget)).toEqual({ percent: 90, amount: 9000000 })
+    expect(leftFor(budget, 'fun')).toEqual({ percent: 100, amount: 10000000 })
+    expect(leftFor({ ...budget, groups: [...budget.groups, part('fixed', { amount: 2500000 })] })).toEqual({ percent: 65, amount: 6500000 })
+    // Shares that don't add up exactly in floating point.
+    expect(leftFor({ income: 1000, groups: [part('a', { percent: 33.3 }), part('b', { percent: 56.7 })] }).percent).toBe(10)
+    expect(leftFor({ ...budget, groups: [part('a', { percent: 90 }), part('b', { percent: 99 })] })).toEqual({ percent: 0, amount: 0 })
+    expect(leftFor({ income: 0, groups: [part('a', { percent: 40 }), part('b', { amount: 500 })] })).toEqual({ percent: 60, amount: null })
+  })
+
+  it('stops a part that takes more than that', () => {
+    expect(takesTooMuch(budget, { percent: 90 })).toBe(false)
+    expect(takesTooMuch(budget, { percent: 95 })).toBe(true)
+    expect(takesTooMuch(budget, { amount: 9000000 })).toBe(false)
+    expect(takesTooMuch(budget, { amount: 9500000 })).toBe(true)
+    expect(takesTooMuch(budget, { id: 'fun', percent: 100 })).toBe(false)
+    expect(takesTooMuch({ ...budget, income: 0 }, { amount: 9500000 })).toBe(false)
+    expect(takesTooMuch({ ...budget, income: 0 }, { percent: 95 })).toBe(true)
+  })
+
+  it('lets a budget that is already over be lowered, not raised', () => {
+    const over = { income: 1000, groups: [part('a', { percent: 90 }), part('b', { percent: 99 })] }
+    expect(takesTooMuch(over, { id: 'b', percent: 99 })).toBe(false)
+    expect(takesTooMuch(over, { id: 'b', percent: 50 })).toBe(false)
+    expect(takesTooMuch(over, { id: 'b', percent: 99.5 })).toBe(true)
+    expect(takesTooMuch(over, { id: 'b', amount: 991 })).toBe(true)
+    expect(takesTooMuch(over, { id: 'b', amount: 500 })).toBe(false)
   })
 })
 
@@ -98,6 +132,109 @@ describe('the movements of the expense manager', () => {
   })
 })
 
+describe('the money of the reserved accounts', () => {
+  const accounts = [
+    { id: 'bank', currency: 'ARS' },
+    { id: 'usd', currency: 'USD' },
+    { id: 'fund', currency: 'USD', reserved: true },
+    { id: 'stocks', currency: 'ARS', reserved: true },
+  ]
+  const move = (date, fromId, toId, amount, received) => ({ id: date, date, fromId, toId, amount, ...(received && { received }) })
+  const dollars = { official: 1000 }
+
+  it('leaves out what goes through them', () => {
+    const list = [{ id: 'a', accountId: 'bank' }, { id: 'b', accountId: 'fund' }, { id: 'c' }]
+    expect(withoutReserved(list, accounts).map(({ id }) => id)).toEqual(['a', 'c'])
+  })
+
+  it('counts a transfer by what the other account gave or got', () => {
+    const transfers = [
+      move('2026-10-01', 'usd', 'stocks', 100, 120000),
+      move('2026-10-02', 'fund', 'bank', 50, 60000),
+      move('2026-10-03', 'bank', 'usd', 1000, 1),
+      move('2026-10-04', 'fund', 'stocks', 1, 1000),
+    ]
+    expect(reservedMoves(transfers, accounts)).toEqual([
+      { date: '2026-10-01', amount: 100, currency: 'USD' },
+      { date: '2026-10-02', amount: -60000, currency: 'ARS' },
+    ])
+  })
+
+  it('takes what was set aside out of the income, less what came back', () => {
+    const source = { income: 500000, received: 500000, month: '2026-10' }
+    const of = (transfers, from = source, month = '2026-10') => availableIncome(from, reservedMoves(transfers, accounts), month, dollars)
+    const saved = move('2026-10-01', 'usd', 'fund', 100)
+
+    expect(of([saved, move('2026-10-20', 'fund', 'bank', 30, 30000), move('2026-09-20', 'bank', 'stocks', 9)])).toMatchObject({
+      income: 430000, entered: 500000, reserved: 70000, reservedMonth: '2026-10',
+    })
+    // Taking money out doesn't make the income bigger, and it never goes below 0.
+    expect(of([move('2026-10-20', 'fund', 'usd', 30)])).toMatchObject({ income: 500000, reserved: 0 })
+    expect(of([move('2026-10-20', 'usd', 'fund', 900)])).toMatchObject({ income: 0, reserved: 900000 })
+
+    // The last whole month stands for the one going on, unless more was already set aside.
+    expect(of([saved, move('2026-11-02', 'usd', 'fund', 40)], source, '2026-11')).toMatchObject({ income: 400000, reservedMonth: '2026-10' })
+    expect(of([saved, move('2026-11-02', 'usd', 'fund', 150)], source, '2026-11')).toMatchObject({ income: 350000, reservedMonth: '2026-11' })
+    // The one typed by hand is what there is to split.
+    expect(of([saved], { income: 500000, received: 0, month: null })).toMatchObject({ income: 500000, reserved: 0 })
+  })
+})
+
+describe('monthProjection', () => {
+  const move = (date, amount, categoryId = 'food', fields = {}) => ({ id: `${date}-${amount}`, date, type: 'expense', amount, description: 'x', categoryId, ...fields })
+  const project = (movements, fields = {}) => {
+    const today = fields.today ?? TODAY
+    const spending = fields.spending ?? monthExpenses(new Map(), movements, today.slice(0, 7), {})
+    const result = monthProjection(spending, { movements, rules: [], charges: new Map(), today, dollars: {}, ...fields })
+    return result && { ...result, spending: Object.fromEntries(result.spending) }
+  }
+
+  it('adds what each category usually takes in the days left, not the pace of the month', () => {
+    const movements = [
+      move('2026-08-05', 100), move('2026-08-20', 300),
+      move('2026-09-05', 100), move('2026-09-20', 600),
+      move('2026-10-05', 100), move('2026-10-13', 300, 'fun'),
+      // Too old to count.
+      move('2026-07-20', 9000),
+      move('2026-11-12', 200),
+    ]
+    expect(project(movements)).toEqual({ spending: { food: 400, fun: 100 }, from: '2026-11-12', months: 3 })
+    // Income is not spending.
+    expect(project([...movements, move('2026-10-25', 5000, 'salary', { type: 'income' })]).spending).toEqual({ food: 400, fun: 100 })
+  })
+
+  it('does not add again what was paid earlier than usual', () => {
+    const rent = ['2026-08-20', '2026-09-20', '2026-10-20'].map((date) => move(date, 900, 'services'))
+    expect(project([...rent, move('2026-11-12', 1000, 'services')]).spending).toEqual({ services: 1000 })
+    expect(project([...rent, move('2026-11-12', 600, 'services')]).spending).toEqual({ services: 900 })
+  })
+
+  it('counts the days left from the last movement typed', () => {
+    const movements = [move('2026-10-08', 50), move('2026-10-01', 10), move('2026-11-05', 20)]
+    expect(project(movements)).toEqual({ spending: { food: 60 }, from: '2026-11-05', months: 1 })
+    expect(project(movements.slice(0, 2))).toEqual({ spending: { food: 60 }, from: null, months: 1 })
+  })
+
+  it('adds what repeats and is still to come, once', () => {
+    const rule = { id: 'r1', type: 'expense', description: 'Gimnasio', amount: 80, categoryId: 'fun', day: 20, last: '2026-10' }
+    const done = { ...rule, id: 'r2', day: 3, last: '2026-11' }
+    const movements = [move('2026-10-05', 10), move('2026-10-20', 80, 'fun', { recurringId: 'r1' }), move('2026-11-12', 10)]
+    const result = project(movements, { rules: [rule, done, { ...rule, id: 'r3', type: 'income' }], charges: new Map([['services', 30]]) })
+    expect(result.spending).toEqual({ food: 10, fun: 80, services: 30 })
+  })
+
+  it('leaves nothing for after the last day, even of a short month', () => {
+    const movements = [move('2027-01-05', 10), move('2027-01-30', 500), move('2027-02-28', 10)]
+    expect(project(movements, { today: '2027-02-28' }).spending).toEqual({ food: 10 })
+  })
+
+  it('is null without a past to go by', () => {
+    expect(project([move('2026-11-02', 100)])).toBeNull()
+    // Started on the 25th: on the 12th of the next month that says nothing.
+    expect(project([move('2026-10-25', 100), move('2026-11-12', 100)])).toBeNull()
+  })
+})
+
 describe('budgetSummary', () => {
   const budget = {
     income: 1000000,
@@ -168,6 +305,18 @@ describe('mergeInBudget', () => {
     expect(mergeInBudget(budget, 'gas', 'fun').groups.map((group) => group.categoryIds)).toEqual([['services'], ['fun']])
     expect(mergeInBudget(budget, 'gas', 'services').groups.map((group) => group.categoryIds)).toEqual([['services'], ['fun']])
     expect(mergeInBudget(budget, 'food', 'fun')).toEqual(budget)
+  })
+})
+
+describe('assignToGroup', () => {
+  it('puts a category in a part, taking it out of the one that had it', () => {
+    const fixed = { id: 'g1', name: 'Fijos', color: '#60a5fa', percent: 50, categoryIds: ['services'] }
+    const fun = { id: 'g2', name: 'Ocio', color: '#f87171', amount: 200, categoryIds: ['fun'] }
+    const lists = (budget) => budget.groups.map((group) => group.categoryIds)
+    const budget = { income: 1000, groups: [fixed, fun] }
+    expect(assignToGroup(budget, 'food', 'g2')).toEqual({ income: 1000, groups: [fixed, { ...fun, categoryIds: ['fun', 'food'] }] })
+    expect(lists(assignToGroup(budget, 'services', 'g2'))).toEqual([[], ['fun', 'services']])
+    expect(lists(assignToGroup(budget, 'fun', 'g2'))).toEqual([['services'], ['fun']])
   })
 })
 

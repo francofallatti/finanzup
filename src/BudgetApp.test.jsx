@@ -40,7 +40,7 @@ const budget = {
   groups: [{ id: 'g1', name: 'Ocio', color: '#f87171', percent: 10, categoryIds: ['k1'] }],
 }
 const setup = (initial = {}) =>
-  render(<BudgetApp initial={{ budget, categories, cards, expenses: [expense], movements: [], ...initial }} />)
+  render(<BudgetApp initial={{ budget, categories, cards, expenses: [expense], movements: [], recurring: [], repeating: [], accounts: [], transfers: [], ...initial }} />)
 
 describe('BudgetApp: its backup', () => {
   const choose = (container, csv) =>
@@ -142,6 +142,148 @@ describe('BudgetApp: the expenses of a category', () => {
     setup({ budget: { income: 0, groups: [] } })
     fireEvent.click(row(/^Salidas\s*\$/))
     expect(within(screen.getByRole('dialog', { name: 'Salidas' })).getByText('Cena')).toBeTruthy()
+  })
+})
+
+describe('BudgetApp: how the month will end', () => {
+  const text = (element) => element.textContent.replace(/\s/g, ' ')
+  const move = (id, date, amount, fields = {}) => ({ id, date, type: 'expense', amount, description: 'Cine', categoryId: 'k1', ...fields })
+  const movements = [
+    move('m0', '2026-11-01', 1000),
+    move('m1', '2026-11-20', 90000),
+    move('m2', '2026-11-02', 1000000, { type: 'income', categoryId: 'k9' }),
+    move('m3', '2026-12-08', 40000),
+  ]
+
+  it('says it for the month and for each part, and from which day it counts', () => {
+    setup({ movements })
+    // 30.000 of the card, 40.000 spent, and 51.000 up to what November took.
+    expect(text(screen.getByText(/te quedarían/).parentElement)).toBe('A fin de mes, unos $ 121.000: te quedarían $ 879.000')
+    expect(screen.getByText('Contando desde el 08/12/2026, tu último movimiento cargado')).toBeTruthy()
+    const part = within(screen.getByRole('heading', { name: 'Ocio' }).closest('article'))
+    expect(text(part.getByText(/te pasarías/))).toBe('A fin de mes, unos $ 121.000: te pasarías por $ 21.000')
+  })
+
+  it('is only for the month going on, and only with a past to go by', () => {
+    setup({ movements })
+    fireEvent.click(screen.getByRole('button', { name: 'Mes anterior' }))
+    expect(screen.queryByText(/A fin de mes/)).toBeNull()
+    cleanup()
+    setup()
+    expect(screen.queryByText(/A fin de mes/)).toBeNull()
+  })
+})
+
+describe('BudgetApp: the money of the reserved accounts', () => {
+  const clean = (element) => element.textContent.replace(/\s/g, ' ')
+  const accounts = [
+    { id: 'a1', name: 'Banco', color: '#60a5fa', currency: 'ARS', balance: 0 },
+    { id: 'a2', name: 'Fondo', color: '#f87171', currency: 'ARS', balance: 0, reserved: true },
+  ]
+  const move = (id, type, amount, accountId, categoryId) => ({ id, date: '2026-11-20', type, amount, description: 'x', categoryId, accountId })
+
+  it('splits only what is left after setting money aside', () => {
+    setup({
+      accounts,
+      transfers: [{ id: 't1', date: '2026-11-21', fromId: 'a1', toId: 'a2', amount: 500000 }],
+      movements: [
+        move('m1', 'income', 2000000, 'a1', 'k9'),
+        // Through the reserved one: neither income nor spent.
+        move('m2', 'income', 700000, 'a2', 'k9'),
+        move('m3', 'expense', 90000, 'a2', 'k1'),
+      ],
+    })
+    expect(clean(screen.getByText('Disponible de nov 26').parentElement)).toContain('$ 1.500.000')
+    expect(clean(screen.getByText('Entró en nov 26').parentElement)).toContain('$ 2.000.000')
+    expect(clean(screen.getByText('Apartado en nov 26').parentElement)).toContain('-$ 500.000')
+    expect(screen.queryByText(/A fin de mes/)).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Editar Ocio' }))
+    expect(clean(screen.getByText(/con el ingreso de/))).toContain('$ 1.500.000')
+  })
+})
+
+describe('BudgetApp: the limit of a part', () => {
+  const clean = (element) => element.textContent.replace(/\s/g, ' ')
+  const open = (value) => {
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar parte' }))
+    const form = within(screen.getByRole('dialog'))
+    fireEvent.change(form.getByLabelText('Nombre'), { target: { value: 'Fijos' } })
+    fireEvent.change(form.getByLabelText('Porcentaje'), { target: { value } })
+    return form
+  }
+
+  it('does not save more than what is left, and says how much that is', async () => {
+    setup()
+    const form = open('95')
+    expect(clean(form.getByText(/Te pasás/))).toBe('Te pasás: te queda 90% ($ 900.000) sin repartir. Usar todo')
+    fireEvent.click(form.getByRole('button', { name: 'Guardar' }))
+    expect(clean(form.getByText(/Es más de lo que te queda/))).toContain('como mucho, 90% ($ 900.000)')
+    expect(saveBudget).not.toHaveBeenCalled()
+
+    fireEvent.click(form.getByRole('button', { name: 'Usar todo' }))
+    fireEvent.click(form.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(saveBudget).toHaveBeenCalled())
+    expect(saveBudget.mock.calls[0][0].groups[1]).toMatchObject({ name: 'Fijos', percent: 90 })
+  })
+
+  it('says it too for one that is already over, which can still be lowered', async () => {
+    const over = { ...budget, groups: [...budget.groups, { id: 'g2', name: 'Fijos', color: '#60a5fa', percent: 99, categoryIds: [] }] }
+    setup({ budget: over })
+    fireEvent.click(screen.getByRole('button', { name: 'Editar Fijos' }))
+    const form = within(screen.getByRole('dialog'))
+    expect(form.getByText(/Te pasás: te queda/)).toBeTruthy()
+    fireEvent.change(form.getByLabelText('Porcentaje'), { target: { value: '95' } })
+    fireEvent.click(form.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(saveBudget).toHaveBeenCalled())
+  })
+
+  it('goes by the income of the month going on, whatever month is on screen', () => {
+    const income = (date, amount) => ({ id: date, date, type: 'income', amount, description: 'Sueldo', categoryId: 'k9' })
+    setup({ movements: [income('2026-10-20', 500), income('2026-11-20', 2000000)] })
+    fireEvent.click(screen.getByRole('button', { name: 'Mes anterior' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Mes anterior' }))
+    expect(clean(open('5').getByText(/Te queda/))).toContain('90% ($ 1.800.000)')
+  })
+})
+
+describe('BudgetApp: assigning a category from "Sin asignar"', () => {
+  const loose = { ...budget, groups: [{ ...budget.groups[0], categoryIds: [] }] }
+  const picker = () => screen.getByLabelText('Asignar Salidas a una parte')
+
+  it('sends it to the part picked, and undoes it', async () => {
+    setup({ budget: loose })
+    fireEvent.change(picker(), { target: { value: 'g1' } })
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Salidas quedó en Ocio.'))
+    expect(saveBudget).toHaveBeenLastCalledWith(budget)
+    expect(screen.queryByRole('heading', { name: 'Sin asignar' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Deshacer' }))
+    await waitFor(() => expect(picker()).toBeTruthy())
+    expect(saveBudget).toHaveBeenLastCalledWith(loose)
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('leaves it where it was when it can not be saved', async () => {
+    saveBudget.mockRejectedValueOnce(new Error('No se pudo guardar.'))
+    setup({ budget: loose })
+    fireEvent.change(picker(), { target: { value: 'g1' } })
+    expect(await screen.findByText('No se pudo guardar.')).toBeTruthy()
+    expect(picker().disabled).toBe(false)
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('makes a new part with it already picked', () => {
+    setup({ budget: { income: 0, groups: [] } })
+    fireEvent.change(picker(), { target: { value: 'new' } })
+    const form = within(screen.getByRole('dialog', { name: 'Agregar parte' }))
+    expect(form.getByRole('checkbox', { name: /Salidas/ }).checked).toBe(true)
+    expect(saveBudget).not.toHaveBeenCalled()
+  })
+
+  it('is not offered in the rows of a part', () => {
+    setup()
+    expect(screen.queryByLabelText(/^Asignar/)).toBeNull()
   })
 })
 

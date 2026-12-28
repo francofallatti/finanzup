@@ -60,7 +60,7 @@ Con el ejecutable están en la carpeta `data`, al lado de `FinanzUp.exe`; desde 
 - Para volver a un backup, "Restaurar" y elegí el archivo. Si la app no abre, arrastrá el CSV sobre `FinanzUp.exe` (o, desde el código, `npm run restore -- <backup.csv>`).
 - Antes de cada restauración, importación o "Empezar de cero", la app guarda una copia de cómo estaba todo en la carpeta `backups`. Desde Configuración → "Copias anteriores" volvés a una o borrás las viejas.
 
-Si subís tu copia del código a un repo público, **no commitees `src/data` con tus datos**.
+`src/data` está en `.gitignore`: tus datos no se suben con el código. Si falta, la app la crea vacía al arrancar.
 
 ## Comandos
 

@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, FolderInput, Pencil, Plus, Trash2 } from 'lucide-react'
 import AppMenu, { MenuButton, useAppMenu } from './components/AppMenu.jsx'
 import BackupModal from './components/BackupModal.jsx'
 import ConfirmButton from './components/ConfirmButton.jsx'
@@ -9,10 +9,10 @@ import CategoryDetail from './components/stats/CategoryDetail.jsx'
 import { cardDollarConnections, useCardDollars } from './hooks/useCardDollars.js'
 import { restoreBackup, saveBudget } from './services/dataStore.js'
 import { backupToBudget, budgetToBackup } from './utils/backup.js'
-import { budgetIncome, budgetSummary, monthExpenses, monthInstallments, monthSpending, movementsInPesos } from './utils/budget.js'
-import { addMonths, monthOf, usedShare } from './utils/cards.js'
+import { assignToGroup, availableIncome, budgetIncome, budgetSummary, monthExpenses, monthInstallments, monthProjection, monthSpending, movementsInPesos, removeFromBudget, reservedMoves, withoutReserved } from './utils/budget.js'
+import { addMonths, monthOf, upcomingCharges, usedShare } from './utils/cards.js'
 import { categoriesOfKind, categoryItems, categoryLabel, categoryMonth, categorySeries, monthByCategory } from './utils/categories.js'
-import { formatARS, formatMonth } from './utils/format.js'
+import { formatARS, formatIsoDate, formatMonth } from './utils/format.js'
 import { localDay } from './utils/validation.js'
 
 // What the field of the income shows: nothing while there is none.
@@ -21,12 +21,40 @@ const incomeField = (income) => (income ? String(income) : '')
 // How many months the chart of a category shows, up to the one on screen.
 const TREND_MONTHS = 12
 
+// A projection is an estimate: to the nearest thousand, so it doesn't look exact.
+const formatAbout = (amount) => formatARS(Math.round(amount / 1000) * 1000)
+
+// The option of AssignPicker that makes a part for the category (a part's id is never this).
+const NEW_GROUP = 'new'
+
 // 'dic 26', from '2026-12'.
 const monthLabel = (month) => formatMonth(new Date(`${month}-15T12:00`))
 
+// The button of a category no part takes: a native list with the parts, under an icon.
+function AssignPicker({ label, groups, disabled, onPick }) {
+  return (
+    <span className="budget-group__assign" title="Asignar a una parte">
+      <FolderInput size={16} aria-hidden="true" />
+      <select aria-label={`Asignar ${label} a una parte`} value="" disabled={disabled} onChange={(event) => onPick(event.target.value)}>
+        <option value="" disabled>
+          Asignar a…
+        </option>
+        {groups.map((group) => (
+          <option key={group.id} value={group.id}>
+            {group.name}
+          </option>
+        ))}
+        <option value={NEW_GROUP}>Nueva parte…</option>
+      </select>
+    </span>
+  )
+}
+
 // One part of the budget (or what no part takes, without `onEdit`): how full it is and the
-// categories that fill it. `onOpen` gets the category clicked.
-function BudgetGroup({ group, categories, onEdit, onDelete, onOpen }) {
+// categories that fill it. `onOpen` gets the category clicked and `assign` gives
+// what goes at the end of its row, if anything. `projected` is what it will have taken by the
+// end of the month, null when it is not known.
+function BudgetGroup({ group, projected = null, categories, onEdit, onDelete, onOpen, assign }) {
   const over = group.remaining < 0
   return (
     <article className="budget-group">
@@ -63,6 +91,12 @@ function BudgetGroup({ group, categories, onEdit, onDelete, onOpen }) {
           <p className={`budget-group__left${over ? ' down' : ''}`}>
             {over ? `Te pasaste por ${formatARS(-group.remaining)}` : `Quedan ${formatARS(group.remaining)}`}
           </p>
+          {projected !== null && (
+            <p className={`budget-group__left${!over && projected > group.budgeted ? ' down' : ''}`}>
+              A fin de mes, unos {formatAbout(projected)}
+              {!over && projected > group.budgeted && `: te pasarías por ${formatAbout(projected - group.budgeted)}`}
+            </p>
+          )}
         </>
       )}
 
@@ -83,6 +117,7 @@ function BudgetGroup({ group, categories, onEdit, onDelete, onOpen }) {
                   <span>{formatARS(spent)}</span>
                 </>
               )}
+              {category && assign?.(category)}
             </li>
           ))}
         </ul>
@@ -98,12 +133,17 @@ function BudgetGroup({ group, categories, onEdit, onDelete, onOpen }) {
 // (budget.json); the rest is only read, the income too (it comes from the manager).
 export default function BudgetApp({ initial }) {
   const [budget, setBudget] = useState(initial.budget)
-  const { cards, expenses, movements } = initial
+  const { cards, expenses, recurring, accounts, transfers } = initial
+  // The money of the reserved accounts is out of the budget: neither what goes through them
+  // nor what was moved to them counts.
+  const movements = useMemo(() => withoutReserved(initial.movements, accounts), [initial.movements, accounts])
+  const repeating = useMemo(() => withoutReserved(initial.repeating, accounts), [initial.repeating, accounts])
+  const moves = useMemo(() => reservedMoves(transfers, accounts), [transfers, accounts])
   const categories = useMemo(() => categoriesOfKind(initial.categories, 'expense'), [initial.categories])
   const today = localDay()
   // The month on screen, as 'YYYY-MM'. The budget is the same for every month.
   const [month, setMonth] = useState(() => monthOf(today))
-  // null when closed; `group` is the part being edited.
+  // null when closed; `group` is the part being edited, and `categoryIds` the ones a new one starts with.
   const [modal, setModal] = useState(null)
   const [incomeText, setIncomeText] = useState(() => incomeField(initial.budget.income))
   const [error, setError] = useState('')
@@ -112,33 +152,65 @@ export default function BudgetApp({ initial }) {
   const [backupOpen, setBackupOpen] = useState(false)
   const closeBackup = useCallback(() => setBackupOpen(false), [])
 
-  const cardDollars = useCardDollars(cards, expenses, movements)
+  const inOfficial = useMemo(() => [...movements, ...moves], [movements, moves])
+  const cardDollars = useCardDollars(cards, expenses, inOfficial)
   const { withDollars, dollarKinds, dollars } = cardDollars
   const connections = cardDollarConnections(cardDollars)
-  const source = useMemo(
-    () => budgetIncome(movements, month, today, dollars, budget.income),
-    [movements, month, today, dollars, budget.income],
+  const incomeOf = useCallback(
+    (each) => availableIncome(budgetIncome(movements, each, today, dollars, budget.income), moves, each, dollars),
+    [movements, moves, today, dollars, budget.income],
   )
+  const source = useMemo(() => incomeOf(month), [incomeOf, month])
   // Typed by hand only while the manager has no income at all.
   const typed = source.month === null
   // Of the last whole month: the one on screen is not all in yet.
   const borrowed = !typed && source.month !== month
   // The budget as it counts on the month on screen: what is saved is `budget`.
   const counted = useMemo(() => ({ ...budget, income: source.income }), [budget, source.income])
-  const summary = useMemo(
-    () =>
-      budgetSummary(
-        counted,
-        categories,
-        monthExpenses(monthSpending(expenses, cards, month, today, dollars), movements, month, dollars),
-      ),
-    [counted, categories, expenses, cards, movements, month, today, dollars],
+  // What the form of a part splits: the income of the month going on, whatever month is on
+  // screen, because the budget is one for all of them.
+  const splitting = useMemo(() => ({ ...budget, income: incomeOf(monthOf(today)).income }), [budget, incomeOf, today])
+  const spending = useMemo(
+    () => monthExpenses(monthSpending(expenses, cards, month, today, dollars), movements, month, dollars),
+    [expenses, cards, movements, month, today, dollars],
   )
+  const summary = useMemo(() => budgetSummary(counted, categories, spending), [counted, categories, spending])
+  // How the month going on will end: the same summary, with what is still to be spent.
+  const projection = useMemo(() => {
+    if (month !== monthOf(today)) return null
+    const charges = monthSpending(upcomingCharges(recurring, cards, today), cards, month, today, dollars)
+    const projected = monthProjection(spending, { movements, rules: repeating, charges, today, dollars })
+    return projected && { ...projected, ...budgetSummary(counted, categories, projected.spending) }
+  }, [month, today, recurring, repeating, cards, movements, dollars, spending, counted, categories])
 
   // The whole document is saved at once.
   const save = async (next) => {
     await saveBudget(next)
     setBudget(next)
+    setAssigned(null)
+  }
+
+  // The last category sent to a part from its row (`{ category, group }`), to undo it.
+  const [assigned, setAssigned] = useState(null)
+  const [assigning, setAssigning] = useState(false)
+  // Saves `next` with every row locked: each save sends the whole budget, so two at once
+  // would lose the first.
+  const saveAssignment = async (next, done) => {
+    setError('')
+    setAssigning(true)
+    try {
+      await save(next)
+      setAssigned(done)
+    } catch (assignError) {
+      setError(assignError.message)
+    } finally {
+      setAssigning(false)
+    }
+  }
+  const assign = (category, groupId) => {
+    if (groupId === NEW_GROUP) return setModal({ group: null, categoryIds: [category.id] })
+    const group = budget.groups.find((other) => other.id === groupId)
+    return saveAssignment(assignToGroup(budget, category.id, groupId), { category, group })
   }
 
   const saveIncome = async () => {
@@ -176,6 +248,7 @@ export default function BudgetApp({ initial }) {
     await restoreBackup(backup)
     const restored = backupToBudget(backup)
     setBudget(restored)
+    setAssigned(null)
     setIncomeText(incomeField(restored.income))
     setError('')
   }
@@ -226,11 +299,37 @@ export default function BudgetApp({ initial }) {
           </div>
           <span className="label">
             {source.income > 0
-              ? `de ${formatARS(source.income)} de ingreso${borrowed ? ` (el de ${monthLabel(source.month)})` : ''}`
+              ? `de ${formatARS(source.income)} ${source.reserved ? 'disponibles' : 'de ingreso'}${borrowed ? ` (el de ${monthLabel(source.month)})` : ''}`
               : typed
                 ? 'Cargá un ingreso en el gestor de gastos para empezar'
-                : `Sin ingresos en ${monthLabel(month)}`}
+                : source.reserved
+                  ? 'Apartaste todo lo que entró'
+                  : `Sin ingresos en ${monthLabel(month)}`}
           </span>
+          {projection && (
+            <span
+              className="label budget-projection"
+              title={`Lo que ya gastaste, las cuotas y lo que se repite, más lo que solés gastar ${
+                projection.from ? `después del día ${Number(projection.from.slice(8))}` : 'en el mes'
+              }, según ${projection.months === 1 ? 'el último mes' : `los últimos ${projection.months} meses`}.`}
+            >
+              A fin de mes, unos <strong>{formatAbout(projection.spent)}</strong>
+              {source.income > 0 && (
+                <span className={projection.spent > source.income ? 'down' : 'up'}>
+                  {projection.spent > source.income
+                    ? `: ${formatAbout(projection.spent - source.income)} más que ${source.reserved ? 'lo disponible' : 'el ingreso'}`
+                    : `: te quedarían ${formatAbout(source.income - projection.spent)}`}
+                </span>
+              )}
+            </span>
+          )}
+          {projection && projection.from !== today && (
+            <span className="label">
+              {projection.from
+                ? `Contando desde el ${formatIsoDate(projection.from)}, tu último movimiento cargado`
+                : 'Todavía no cargaste movimientos este mes'}
+            </span>
+          )}
           {missingRate && <span className="label down">Sin cotización del dólar: los montos en US$ no cuentan</span>}
         </div>
 
@@ -254,23 +353,42 @@ export default function BudgetApp({ initial }) {
             </div>
           ) : (
             <div className="budget-income">
-              <span className="label">Ingreso de {monthLabel(source.month)}</span>
+              <span className="label">
+                {source.reserved ? 'Disponible' : 'Ingreso'} de {monthLabel(source.month)}
+              </span>
               <strong>{formatARS(source.income)}</strong>
               <span className="modal__hint">
                 {borrowed
                   ? `En ${monthLabel(month)} entraron ${formatARS(source.received)}: hasta que lo pase, cuenta el de ${monthLabel(source.month)}.`
-                  : 'Lo que entró en el gestor de gastos.'}
+                  : source.reserved
+                    ? 'Lo que entró, sin lo que pasaste a cuentas reservadas.'
+                    : 'Lo que entró en el gestor de gastos.'}
               </span>
             </div>
           )}
           <dl className="gain-card__breakdown">
+            {source.reserved > 0 && (
+              <>
+                <div>
+                  <dt>Entró en {monthLabel(source.month)}</dt>
+                  <dd>{formatARS(source.entered)}</dd>
+                </div>
+                <div title="Lo que pasaste a tus cuentas reservadas, menos lo que volvió de ellas">
+                  <dt>Apartado en {monthLabel(source.reservedMonth)}</dt>
+                  <dd>-{formatARS(source.reserved)}</dd>
+                </div>
+              </>
+            )}
             <div>
               <dt>Repartido en partes</dt>
               <dd>{formatARS(summary.budgeted)}</dd>
             </div>
             <div>
               <dt>{summary.free < 0 ? 'Repartiste de más' : 'Sin repartir'}</dt>
-              <dd className={summary.free < 0 ? 'down' : undefined}>{formatARS(Math.abs(summary.free))}</dd>
+              <dd className={summary.free < 0 ? 'down' : undefined}>
+                {formatARS(Math.abs(summary.free))}
+                {source.income > 0 && ` (${Math.round((Math.abs(summary.free) / source.income) * 100)}%)`}
+              </dd>
             </div>
           </dl>
         </div>
@@ -298,11 +416,29 @@ export default function BudgetApp({ initial }) {
           </p>
         )}
 
+        {assigned && (
+          <p className="budget__assigned" role="status">
+            {categoryLabel(assigned.category, categories)} quedó en {assigned.group.name}
+            {categories.some((category) => category.parentId === assigned.category.id) &&
+              ', con sus subcategorías que no están en otra parte'}
+            .
+            <button
+              type="button"
+              className="link-button"
+              disabled={assigning}
+              onClick={() => saveAssignment(removeFromBudget(budget, [assigned.category.id]), null)}
+            >
+              Deshacer
+            </button>
+          </p>
+        )}
+
         <div className="budget__groups">
           {summary.groups.map((group) => (
             <BudgetGroup
               key={group.id}
               group={group}
+              projected={projection?.groups.find((other) => other.id === group.id).spent ?? null}
               categories={categories}
               onEdit={() => setModal({ group: budget.groups.find((other) => other.id === group.id) })}
               onDelete={() => deleteGroup(group.id)}
@@ -314,13 +450,21 @@ export default function BudgetApp({ initial }) {
               group={{ name: 'Sin asignar', color: 'var(--muted)', ...summary.unassigned }}
               categories={categories}
               onOpen={setDetailId}
+              assign={(category) => (
+                <AssignPicker
+                  label={categoryLabel(category, categories)}
+                  groups={budget.groups}
+                  disabled={assigning}
+                  onPick={(groupId) => assign(category, groupId)}
+                />
+              )}
             />
           )}
         </div>
         {summary.unassigned.spent > 0 && (
           <p className="modal__hint">
-            "Sin asignar" son gastos de categorías que no están en ninguna parte: para sumarlas, editá una parte y
-            marcalas.
+            "Sin asignar" son gastos de categorías que no están en ninguna parte: mandalas a una con el botón de cada
+            fila.
           </p>
         )}
       </section>
@@ -341,7 +485,9 @@ export default function BudgetApp({ initial }) {
       {modal && (
         <BudgetGroupModal
           editing={modal.group}
-          budget={counted}
+          initialCategoryIds={modal.categoryIds}
+          // Without a rate the income in dollars is missing: no limit in pesos to go by.
+          budget={missingRate ? { ...splitting, income: 0 } : splitting}
           categories={categories}
           onSubmit={saveGroup}
           onClose={closeModal}

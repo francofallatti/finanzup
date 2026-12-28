@@ -2,12 +2,41 @@
 // each with the categories that count against it. Nothing derived is saved: what was spent
 // comes from the expenses of the cards and the movements of the expense manager, and the
 // income from those movements.
-import { addMonths, installmentPlan, monthOf, rateOn, ratesOf } from './cards.js'
+import { addMonths, installmentPlan, monthOf, rateOn, ratesOf, recurringDate } from './cards.js'
+import { recurringMovements } from './movements.js'
 
 const round = (value) => Math.round(value * 100) / 100
 
 // What a part is worth in a month: its fixed amount, or its share of the income.
 export const groupAmount = (group, income) => group.amount ?? round((income * group.percent) / 100)
+
+// What the other parts leave for the part `id` (none for a new one): `{ percent, amount }`,
+// never below 0. Without an income a fixed amount can't be weighed: only the shares count,
+// and `amount` is null.
+export function leftFor(budget, id) {
+  const others = budget.groups.filter((group) => group.id !== id)
+  const shares = others.reduce((sum, group) => sum + (group.percent ?? 0), 0)
+  const fixed = others.reduce((sum, group) => sum + (group.amount ?? 0), 0)
+  const percent = Math.max(0, 100 - shares - (budget.income > 0 ? (fixed / budget.income) * 100 : 0))
+  return {
+    // Rounded down, so what it says always fits (the 1e-9 is for sums like 33.3 + 56.7).
+    percent: Math.floor(percent * 100 + 1e-9 * 100) / 100,
+    amount: budget.income > 0 ? Math.floor((budget.income * percent) / 100 + 1e-6) : null,
+  }
+}
+
+// Whether `group` (a new part, or one as it would be saved) takes more than what is left of
+// the income. One that already did can still be saved while it doesn't grow: its name can be
+// changed, and it can be lowered little by little.
+export function takesTooMuch(budget, group) {
+  const left = leftFor(budget, group.id)
+  const fits = group.percent !== undefined ? group.percent <= left.percent : left.amount === null || group.amount <= left.amount
+  if (fits) return false
+  const before = budget.groups.find((other) => other.id === group.id)
+  if (!before) return true
+  if (group.percent !== undefined && before.percent !== undefined) return group.percent > before.percent
+  return groupAmount(group, budget.income) > groupAmount(before, budget.income)
+}
 
 // The pesos paid in `month` ('YYYY-MM') under each category, by its id ('' for the expenses
 // without one): the installments of the card expenses that are due in it, which is the money
@@ -64,6 +93,62 @@ export function monthExpenses(cardSpending, movements, month, dollars) {
   return new Map([...cents].map(([key, value]) => [key, value / 100]))
 }
 
+// How many months back monthProjection looks at.
+const PROJECTION_MONTHS = 3
+
+// What the month of `today` will have taken by its end, by category: `{ spending, from, months }`,
+// or null while there is no past to go by. `spending` starts from what it took so far (from
+// monthExpenses) and adds:
+// - `charges`, what the cards will still charge that is due this month (monthSpending of
+//   upcomingCharges); the installments due in it are already in `spending`;
+// - what the `rules` of the movements that repeat will still load;
+// - for the rest, what each category usually takes in the days that are left: the average of
+//   those same days in the last months, up to what it usually takes in a whole month (the
+//   rent paid early is not paid twice). Not the pace of the month, which a big payment on
+//   the first days blows up.
+// The days left start after `from`, the day of the last movement typed this month (null when
+// there is none): what was not typed yet is not a day without expenses.
+export function monthProjection(spending, { movements, rules, charges, today, dollars }) {
+  const month = monthOf(today)
+  const typed = movements.filter((movement) => !movement.recurringId)
+  const from = typed.reduce((last, { date }) => (monthOf(date) === month && date > (last ?? '') ? date : last), null)
+  const end = recurringDate(month, 31)
+  const day = from ? Number(from.slice(8)) : 0
+  // The last day of a short month leaves nothing, whatever a longer one had after it.
+  const isLeft = (date) => from !== end && Number(date.slice(8)) > day
+
+  const past = typed.filter((movement) => movement.type === 'expense')
+  const months = Array.from({ length: PROJECTION_MONTHS }, (_, index) => addMonths(month, -index - 1)).filter((each) =>
+    // The month it was first used in counts only if it was already in use on this day.
+    past.some(({ date }) => date <= recurringDate(each, Math.max(day, 1))),
+  )
+  if (!months.length) return null
+
+  const usual = new Map()
+  const soFar = new Map()
+  const add = (map, key, value) => map.set(key, (map.get(key) ?? 0) + value)
+  for (const movement of past) {
+    const key = movement.categoryId ?? ''
+    const cents = centsOf(movement, dollars)
+    if (monthOf(movement.date) === month) add(soFar, key, cents)
+    else if (months.includes(monthOf(movement.date))) {
+      const entry = usual.get(key) ?? { whole: 0, left: 0 }
+      usual.set(key, { whole: entry.whole + cents, left: entry.left + (isLeft(movement.date) ? cents : 0) })
+    }
+  }
+
+  const total = new Map([...spending].map(([key, amount]) => [key, Math.round(amount * 100)]))
+  for (const [key, amount] of charges) add(total, key, Math.round(amount * 100))
+  for (const movement of recurringMovements(rules, movements, end).added) {
+    if (movement.type === 'expense' && movement.date > today) add(total, movement.categoryId ?? '', centsOf(movement, dollars))
+  }
+  for (const [key, { whole, left }] of usual) {
+    const rest = Math.min(left / months.length, whole / months.length - (soFar.get(key) ?? 0))
+    if (rest > 0) add(total, key, Math.round(rest))
+  }
+  return { spending: new Map([...total].map(([key, cents]) => [key, cents / 100])), from, months: months.length }
+}
+
 // What came in during `month`, in pesos.
 export const monthIncome = (movements, month, dollars) =>
   movements
@@ -86,6 +171,52 @@ export function budgetIncome(movements, month, today, dollars, typed) {
     if (reference > received) return { income: reference, received, month: last }
   }
   return { income: received, received, month }
+}
+
+const reservedIds = (accounts) => new Set(accounts.filter((account) => account.reserved).map((account) => account.id))
+
+// The movements (or the rules of the ones that repeat) that don't go through a reserved
+// account: what comes into one is not there to be split, and what one pays doesn't come out
+// of the income.
+export function withoutReserved(movements, accounts) {
+  const reserved = reservedIds(accounts)
+  return movements.filter((movement) => !reserved.has(movement.accountId))
+}
+
+// What the transfers put in the reserved accounts, as `{ date, amount, currency }`: positive
+// when it was set aside and negative when it came back. It is what the account that is not
+// reserved gave or got, in its currency. Between two reserved ones, or two that are not,
+// nothing changes.
+export function reservedMoves(transfers, accounts) {
+  const reserved = reservedIds(accounts)
+  const byId = new Map(accounts.map((account) => [account.id, account]))
+  return transfers
+    .filter(({ fromId, toId }) => reserved.has(fromId) !== reserved.has(toId))
+    .map(({ date, fromId, toId, amount, received }) =>
+      reserved.has(toId)
+        ? { date, amount, currency: byId.get(fromId)?.currency }
+        : { date, amount: -(received ?? amount), currency: byId.get(toId)?.currency },
+    )
+}
+
+// What was set aside in `month`, in pesos, less what came back. Never below 0: taking money
+// out of the reserve doesn't make the income bigger.
+const monthReserved = (moves, month, dollars) =>
+  Math.max(0, moves.filter(({ date }) => monthOf(date) === month).reduce((sum, move) => sum + centsOf(move, dollars), 0)) / 100
+
+// `source` (from budgetIncome) with the money set aside (`moves`, from reservedMoves) out of
+// its `income`: adds `entered`, the income before that, `reserved`, how much it was, and
+// `reservedMonth`, when. While the last whole month stands for `month`, so does what was set
+// aside in it, unless more was already set aside in `month`. An income typed by hand is
+// taken as what there is to split.
+export function availableIncome(source, moves, month, dollars) {
+  const none = { ...source, entered: source.income, reserved: 0, reservedMonth: null }
+  if (source.month === null) return none
+  const [reserved, reservedMonth] = [source.month, month]
+    .map((each) => [monthReserved(moves, each, dollars), each])
+    .reduce((most, each) => (each[0] > most[0] ? each : most))
+  if (!reserved) return none
+  return { ...source, income: Math.max(0, round(source.income - reserved)), entered: source.income, reserved, reservedMonth }
 }
 
 const bySpent = (a, b) => b.spent - a.spent
@@ -147,6 +278,15 @@ export const removeFromBudget = (budget, ids) => ({
   ...budget,
   groups: budget.groups.map((group) => ({ ...group, categoryIds: group.categoryIds.filter((id) => !ids.includes(id)) })),
 })
+
+// The budget with the category `id` in the part `groupId`, and out of any other.
+export const assignToGroup = (budget, id, groupId) => {
+  const without = removeFromBudget(budget, [id])
+  return {
+    ...without,
+    groups: without.groups.map((group) => (group.id === groupId ? { ...group, categoryIds: [...group.categoryIds, id] } : group)),
+  }
+}
 
 // The budget after the category `fromId` was merged into `toId`: the first one is gone from
 // its part. The second one stays where it was; if no part listed it, it takes the place the

@@ -1,10 +1,10 @@
 node_modules
 dist
 .env.local
-src/data/history.json
-# The Finnhub key entered in the app.
-src/data/settings.json
-src/data/changelog.txt
+
+# The data of the app, with the Finnhub key and the .bak and .tmp of each document. The server
+# creates what is missing (EMPTY_DOCUMENTS in server/api.js), so a fresh clone starts empty.
+src/data/
 
 # The executable (npm run build:exe) and the built app it carries inside.
 dist-exe/
@@ -12,10 +12,6 @@ server/dist-assets.generated.js
 
 # What a restore replaced (scripts/restoreData.js).
 backups/
-
-# What each document had before its last save, and a save in progress (server/jsonFile.js).
-src/data/*.bak
-src/data/*.tmp
 
 # Broker exports and personal spreadsheets used to load the real data.
 import_data/
