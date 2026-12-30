@@ -50,7 +50,9 @@ const LOADERS = {
     return <CategoriesApp initial={data} />
   },
   '/stats': async () => {
-    const [{ default: StatsApp }, data] = await Promise.all([import('./StatsApp.jsx'), loadStatsData()])
+    const [{ default: StatsApp }, { settings, ...data }] = await Promise.all([import('./StatsApp.jsx'), loadStatsData()])
+    // The net worth quotes the stocks of the portfolio.
+    setFinnhubKey(settings.finnhubKey)
     return <StatsApp initial={data} />
   },
   '/settings': async () => {

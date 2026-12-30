@@ -13,6 +13,9 @@ const SAVE_INTERVAL = 5000
 // they are collected and applied together, at most this often.
 const QUOTE_BATCH_INTERVAL = 2000
 
+// The same array every time, so whoever depends on `failedStocks` doesn't run again for nothing.
+const NO_STOCKS = []
+
 // Stablecoins are pegged, so they don't need a live feed.
 const isLiveCrypto = (asset) => asset.type === 'crypto' && asset.symbol !== 'USDT'
 const isStock = (asset) => asset.type === 'stock'
@@ -116,6 +119,6 @@ export function useLiveQuotes(assets, finnhubKey) {
     quotes: latestQuotes,
     cryptoStatus: hasLiveCrypto ? cryptoStatus : 'idle',
     stockStatus: finnhubKey ? stockStatus : 'disabled',
-    failedStocks: finnhubKey ? failedStocks : [],
+    failedStocks: finnhubKey ? failedStocks : NO_STOCKS,
   }
 }

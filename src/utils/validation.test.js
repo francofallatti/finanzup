@@ -401,6 +401,17 @@ describe('isValidBudget', () => {
     expect(withGroup({ categoryIds: ['k1', 5] })).toBe(false)
   })
 
+  it('takes limits for the categories of the part, one each', () => {
+    const withLimits = (limits) => isValidBudget({ income: 1000, groups: [{ ...group, limits }] })
+    expect(withLimits([{ categoryId: 'k1', amount: 5000 }, { categoryId: 'k2', amount: 10 }])).toBe(true)
+    expect(withLimits([])).toBe(false)
+    expect(withLimits([{ categoryId: 'k9', amount: 5000 }])).toBe(false)
+    expect(withLimits([{ categoryId: 'k1', amount: 0 }])).toBe(false)
+    expect(withLimits([{ categoryId: 'k1', amount: '5000' }])).toBe(false)
+    expect(withLimits([{ categoryId: 'k1', amount: 1 }, { categoryId: 'k1', amount: 2 }])).toBe(false)
+    expect(withLimits([null])).toBe(false)
+  })
+
   it('rejects a repeated part, a category in two parts and anything else in the document', () => {
     expect(isValidBudget({ income: 1000, groups: [group, group] })).toBe(false)
     expect(isValidBudget({ income: 1000, groups: [group, { ...group, id: 'g2', categoryIds: ['k2'] }] })).toBe(false)

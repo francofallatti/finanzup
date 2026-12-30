@@ -3,13 +3,14 @@ import { X } from 'lucide-react'
 import ColorPicker from '../ColorPicker.jsx'
 import CategoryIcon from '../categories/CategoryIcon.jsx'
 import { useCloseOnEscape } from '../../hooks/useCloseOnEscape.js'
-import { groupAmount, groupsByCategory, leftFor, takesTooMuch } from '../../utils/budget.js'
-import { categoryTree, isArchived } from '../../utils/categories.js'
+import { groupAmount, groupsByCategory, leftFor, takesTooMuch, withLimits } from '../../utils/budget.js'
+import { categoryLabel, categoryTree, isArchived } from '../../utils/categories.js'
 import { pickColor } from '../../utils/colors.js'
 import { formatARS } from '../../utils/format.js'
 
 // Adds a part of the budget, or edits `editing`: its name, what it is worth (a fixed amount
-// or a share of the income) and the categories that count against it. `budget` is the whole
+// or a share of the income) and the categories that count against it, each with an optional
+// limit of its own. `budget` is the whole
 // budget with the income to split (a part can't take more than what the others leave, and a
 // category already in another one can't be picked) and `categories` the ones for
 // expenses. A new part starts with `initialCategoryIds` picked. `onSubmit` gets the whole part and throws with the reason when it can't be saved.
@@ -22,6 +23,8 @@ export default function BudgetGroupModal({ editing = null, initialCategoryIds = 
     value: editing ? String(editing.amount ?? editing.percent) : '',
     // The ones that no longer exist are dropped on saving.
     categoryIds: (editing?.categoryIds ?? initialCategoryIds).filter((id) => categories.some((category) => category.id === id)),
+    // What each category can take, as typed; the ones of the categories not picked are not saved.
+    limits: Object.fromEntries((editing?.limits ?? []).map(({ categoryId, amount }) => [categoryId, String(amount)])),
   }))
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -66,16 +69,26 @@ export default function BudgetGroupModal({ editing = null, initialCategoryIds = 
       )
     }
 
+    const limits = form.categoryIds
+      .filter((id) => (form.limits[id] ?? '') !== '')
+      .map((id) => ({ categoryId: id, amount: Number(form.limits[id]) }))
+    const wrong = limits.find(({ amount }) => !(amount > 0))
+    if (wrong) {
+      const category = categories.find(({ id }) => id === wrong.categoryId)
+      return setError(`El tope de ${categoryLabel(category, categories)} tiene que ser más que 0, o quedar vacío.`)
+    }
+
     setError('')
     setSaving(true)
     try {
-      await onSubmit({
+      const group = {
         id: editing?.id ?? crypto.randomUUID(),
         name,
         color: form.color,
         [form.mode]: value,
         categoryIds: form.categoryIds,
-      })
+      }
+      await onSubmit(withLimits(group, limits))
     } catch (saveError) {
       setError(saveError.message)
       setSaving(false)
@@ -164,12 +177,13 @@ export default function BudgetGroupModal({ editing = null, initialCategoryIds = 
               <ul className="budget-categories">
                 {categoryTree(categories).map((category) => {
                   const other = taken.get(category.id)
+                  const picked = form.categoryIds.includes(category.id)
                   return (
                     <li key={category.id} className={category.parentId ? 'budget-categories__sub' : undefined}>
                       <label className={other ? 'is-taken' : undefined}>
                         <input
                           type="checkbox"
-                          checked={form.categoryIds.includes(category.id)}
+                          checked={picked}
                           disabled={Boolean(other)}
                           onChange={() => toggle(category.id)}
                         />
@@ -178,12 +192,28 @@ export default function BudgetGroupModal({ editing = null, initialCategoryIds = 
                         {isArchived(category, categories) && <span className="muted">archivada</span>}
                         {other && <span className="muted">en {other.name}</span>}
                       </label>
+                      {picked && (
+                        <input
+                          type="number"
+                          step="any"
+                          min="0"
+                          className="budget-categories__limit"
+                          aria-label={`Tope de ${categoryLabel(category, categories)} por mes (ARS)`}
+                          placeholder="Sin tope"
+                          value={form.limits[category.id] ?? ''}
+                          onChange={(event) => {
+                            const limit = event.target.value
+                            setForm((prev) => ({ ...prev, limits: { ...prev.limits, [category.id]: limit } }))
+                          }}
+                        />
+                      )}
                     </li>
                   )
                 })}
               </ul>
             )}
             <p className="modal__hint">Una subcategoría sin marcar va con su categoría. Marcala para ponerla en otra parte.</p>
+            <p className="modal__hint">El tope es opcional: lo máximo por mes, en pesos, para esa categoría y las subcategorías que van con ella.</p>
           </div>
 
           {error && <p className="modal__error">{error}</p>}

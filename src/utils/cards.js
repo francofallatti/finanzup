@@ -528,6 +528,34 @@ export function totalUsage(cards, expenses, today, dollars = null, upcoming = []
   return usageOf(limit, ofCards(expenses), cards, today, dollars, ofCards(upcoming))
 }
 
+// What the cards were owed at the end of `day`, a past one, in each currency: the installments
+// of what was bought by then that were still to be paid, and what was financed. To be set
+// against what the accounts had that day, so it leaves out the statements settled by `today`
+// without a payment from an account: no account shows that money leaving, as if it was
+// already gone, and counting them too would take it twice.
+export function pastDebt(cards, expenses, day, today) {
+  const settledApart = (card, month) => {
+    const payment = paymentOf(card, month, today)
+    return payment ? payment.accountId === undefined : dueDate(month, card) < today
+  }
+  const owed = { pesos: [], usd: [] }
+  for (const card of cards) {
+    const own = expenses.filter((expense) => expense.cardId === card.id && expense.date <= day)
+    for (const expense of own) {
+      for (const { month, due, amount } of installmentPlan(expense, card)) {
+        if (due < day || paidOn(card, month, day) || settledApart(card, month)) continue
+        owed[expense.currency === 'USD' ? 'usd' : 'pesos'].push(amount)
+      }
+    }
+    for (const { month, pesos, usd } of financedOf(card, own, day)) {
+      if (settledApart(card, month)) continue
+      owed.pesos.push(pesos)
+      owed.usd.push(usd)
+    }
+  }
+  return { pesos: sum(owed.pesos), usd: sum(owed.usd) }
+}
+
 const addTo = (totals, key, amount) => totals.set(key, (totals.get(key) ?? 0) + amount)
 
 // 'YYYY-MM-DD' moved `count` days, on the calendar (no time zone involved).

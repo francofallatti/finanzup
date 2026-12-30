@@ -1,15 +1,16 @@
 import { useCallback, useMemo, useState } from 'react'
-import { ChevronLeft, ChevronRight, FolderInput, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, FolderInput, Pencil, Plus, Trash2 } from 'lucide-react'
 import AppMenu, { MenuButton, useAppMenu } from './components/AppMenu.jsx'
 import BackupModal from './components/BackupModal.jsx'
 import ConfirmButton from './components/ConfirmButton.jsx'
 import BudgetGroupModal from './components/budget/BudgetGroupModal.jsx'
+import BudgetHistory from './components/budget/BudgetHistory.jsx'
 import CategoryIcon from './components/categories/CategoryIcon.jsx'
 import CategoryDetail from './components/stats/CategoryDetail.jsx'
 import { cardDollarConnections, useCardDollars } from './hooks/useCardDollars.js'
 import { restoreBackup, saveBudget } from './services/dataStore.js'
 import { backupToBudget, budgetToBackup } from './utils/backup.js'
-import { assignToGroup, availableIncome, budgetIncome, budgetSummary, monthExpenses, monthInstallments, monthProjection, monthSpending, movementsInPesos, removeFromBudget, reservedMoves, withoutReserved } from './utils/budget.js'
+import { assignToGroup, availableIncome, budgetHistory, budgetIncome, budgetSummary, monthExpenses, monthInstallments, monthProjection, monthSpending, movementsInPesos, removeFromBudget, reservedMoves, withoutReserved } from './utils/budget.js'
 import { addMonths, monthOf, upcomingCharges, usedShare } from './utils/cards.js'
 import { categoriesOfKind, categoryItems, categoryLabel, categoryMonth, categorySeries, monthByCategory } from './utils/categories.js'
 import { formatARS, formatIsoDate, formatMonth } from './utils/format.js'
@@ -20,6 +21,9 @@ const incomeField = (income) => (income ? String(income) : '')
 
 // How many months the chart of a category shows, up to the one on screen.
 const TREND_MONTHS = 12
+
+// How many months the history of the parts shows.
+const HISTORY_MONTHS = 6
 
 // A projection is an estimate: to the nearest thousand, so it doesn't look exact.
 const formatAbout = (amount) => formatARS(Math.round(amount / 1000) * 1000)
@@ -50,12 +54,84 @@ function AssignPicker({ label, groups, disabled, onPick }) {
   )
 }
 
+// A bar in its own color, yellow when it is near the limit and red over it.
+function LimitBar({ spent, worth, color, near, over }) {
+  return (
+    <div className={`budget-group__bar${over ? ' is-over' : near ? ' is-near' : ''}`}>
+      <span style={{ width: `${usedShare(spent, worth)}%`, background: over || near ? undefined : color }} />
+    </div>
+  )
+}
+
+const limitClass = ({ near, over }) => (over ? ' down' : near ? ' is-near' : '')
+
+// How a category stands against its own limit, under its row. What it takes counts the
+// subcategories without a place of their own, so it can be more than its row says.
+function CategoryLimit({ category, limit, spent }) {
+  const left = limit.over ? `te pasaste por ${formatARS(-limit.remaining)}` : `quedan ${formatARS(limit.remaining)}`
+  return (
+    <div className="budget-group__limit">
+      <LimitBar {...limit} worth={limit.amount} color={category.color} />
+      <span className={`budget-group__left${limitClass(limit)}`}>
+        {limit.spent !== spent && `Con sus subcategorías, ${formatARS(limit.spent)}. `}
+        Tope de {formatARS(limit.amount)}: {left}
+      </span>
+    </div>
+  )
+}
+
+// What each thing summed to a projection is (`source` in monthProjection).
+const SOURCE_LABELS = { card: 'falta que lo cobre la tarjeta', repeating: 'se repite este mes', usual: 'lo que solés gastar' }
+
+// What a part will have taken by the end of the month. Clicking it shows the sum: what it took
+// so far and what is `added` to it, category by category. `usualText` says how what is usually
+// spent is worked out.
+function PartProjection({ group, projected, categories, usualText }) {
+  const [open, setOpen] = useState(false)
+  const { spent, added } = projected
+  const passes = !group.over && spent > group.budgeted
+  const text = `A fin de mes, unos ${formatAbout(spent)}${passes ? `: te pasarías por ${formatAbout(spent - group.budgeted)}` : ''}`
+  const className = `budget-group__left${passes ? ' down' : ''}`
+  if (added.length === 0) return <p className={className}>{text}</p>
+  return (
+    <div>
+      <button type="button" className={`budget-group__projection ${className}`} aria-expanded={open} onClick={() => setOpen(!open)}>
+        {text}
+        {open ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
+      </button>
+      {open && (
+        <div className="budget-group__sum">
+          <dl>
+            <div>
+              <dt>Ya gastado</dt>
+              <dd>{formatARS(group.spent)}</dd>
+            </div>
+            {added.map(({ category, source, amount }) => (
+              <div key={`${source}:${category.id}`}>
+                <dt>
+                  {categoryLabel(category, categories)} <span className="muted">· {SOURCE_LABELS[source]}</span>
+                </dt>
+                <dd>{amount < 0 ? `-${formatARS(-amount)}` : `+${formatARS(amount)}`}</dd>
+              </div>
+            ))}
+            <div>
+              <dt>A fin de mes</dt>
+              <dd>{formatARS(spent)}</dd>
+            </div>
+          </dl>
+          {added.some(({ source }) => source === 'usual') && <p className="modal__hint">{usualText}</p>}
+        </div>
+      )}
+    </div>
+  )
+}
+
 // One part of the budget (or what no part takes, without `onEdit`): how full it is and the
 // categories that fill it. `onOpen` gets the category clicked and `assign` gives
 // what goes at the end of its row, if anything. `projected` is what it will have taken by the
-// end of the month, null when it is not known.
-function BudgetGroup({ group, projected = null, categories, onEdit, onDelete, onOpen, assign }) {
-  const over = group.remaining < 0
+// end of the month (`{ spent, added }`), null when it is not known.
+function BudgetGroup({ group, projected = null, usualText, categories, onEdit, onDelete, onOpen, assign }) {
+  const { over } = group
   return (
     <article className="budget-group">
       <div className="budget-group__header">
@@ -85,24 +161,21 @@ function BudgetGroup({ group, projected = null, categories, onEdit, onDelete, on
       </p>
       {group.budgeted !== undefined && (
         <>
-          <div className={`budget-group__bar${over ? ' is-over' : ''}`}>
-            <span style={{ width: `${usedShare(group.spent, group.budgeted)}%`, background: over ? undefined : group.color }} />
-          </div>
-          <p className={`budget-group__left${over ? ' down' : ''}`}>
-            {over ? `Te pasaste por ${formatARS(-group.remaining)}` : `Quedan ${formatARS(group.remaining)}`}
+          <LimitBar {...group} worth={group.budgeted} />
+          <p className={`budget-group__left${limitClass(group)}`}>
+            {over
+              ? `Te pasaste por ${formatARS(-group.remaining)}`
+              : `${group.near ? 'Cerca del tope: quedan' : 'Quedan'} ${formatARS(group.remaining)}`}
           </p>
           {projected !== null && (
-            <p className={`budget-group__left${!over && projected > group.budgeted ? ' down' : ''}`}>
-              A fin de mes, unos {formatAbout(projected)}
-              {!over && projected > group.budgeted && `: te pasarías por ${formatAbout(projected - group.budgeted)}`}
-            </p>
+            <PartProjection group={group} projected={projected} categories={categories} usualText={usualText} />
           )}
         </>
       )}
 
       {group.items.length > 0 ? (
         <ul className="budget-group__items">
-          {group.items.map(({ category, spent }) => (
+          {group.items.map(({ category, spent, limit }) => (
             <li key={category?.id ?? 'none'}>
               {category ? (
                 <button type="button" className="budget-group__open" title="Ver sus gastos del mes" onClick={() => onOpen(category.id)}>
@@ -118,6 +191,7 @@ function BudgetGroup({ group, projected = null, categories, onEdit, onDelete, on
                 </>
               )}
               {category && assign?.(category)}
+              {limit && <CategoryLimit category={category} limit={limit} spent={spent} />}
             </li>
           ))}
         </ul>
@@ -182,6 +256,34 @@ export default function BudgetApp({ initial }) {
     const projected = monthProjection(spending, { movements, rules: repeating, charges, today, dollars })
     return projected && { ...projected, ...budgetSummary(counted, categories, projected.spending) }
   }, [month, today, recurring, repeating, cards, movements, dollars, spending, counted, categories])
+
+  // What a part will have taken, with what that adds to what it took so far.
+  const projectedOf = (id) => {
+    if (!projection) return null
+    const { spent, items } = projection.groups.find((group) => group.id === id)
+    const byId = new Map(items.map(({ category }) => [category.id, category]))
+    const added = projection.added
+      .filter(({ categoryId }) => byId.has(categoryId))
+      .map((each) => ({ ...each, category: byId.get(each.categoryId) }))
+      .sort((a, b) => b.amount - a.amount)
+    return { spent, added }
+  }
+  const usualText =
+    projection &&
+    `Lo que solés gastar es el promedio por mes de ${
+      projection.from ? `lo que gastaste después del día ${Number(projection.from.slice(8))}` : 'lo que gastaste'
+    } en ${projection.months === 1 ? 'el último mes' : `los últimos ${projection.months} meses`}, sin pasar lo de un mes entero. Un día con muchos gastos juntos lo agranda.`
+
+  // How each part went in the last months, up to the one on screen (never one to come).
+  const history = useMemo(() => {
+    const last = month < monthOf(today) ? month : monthOf(today)
+    const months = Array.from({ length: HISTORY_MONTHS }, (_, index) => addMonths(last, index - HISTORY_MONTHS + 1)).map((each) => {
+      const { income, received } = incomeOf(each)
+      const spent = monthExpenses(monthSpending(expenses, cards, each, today, dollars), movements, each, dollars)
+      return { month: each, income, received, spending: spent }
+    })
+    return budgetHistory(budget, categories, months, monthOf(today))
+  }, [month, today, incomeOf, expenses, cards, movements, dollars, budget, categories])
 
   // The whole document is saved at once.
   const save = async (next) => {
@@ -438,7 +540,8 @@ export default function BudgetApp({ initial }) {
             <BudgetGroup
               key={group.id}
               group={group}
-              projected={projection?.groups.find((other) => other.id === group.id).spent ?? null}
+              projected={projectedOf(group.id)}
+              usualText={usualText}
               categories={categories}
               onEdit={() => setModal({ group: budget.groups.find((other) => other.id === group.id) })}
               onDelete={() => deleteGroup(group.id)}
@@ -468,6 +571,8 @@ export default function BudgetApp({ initial }) {
           </p>
         )}
       </section>
+
+      {history && <BudgetHistory history={history} month={month} onPick={setMonth} />}
 
       {detail && (
         <CategoryDetail

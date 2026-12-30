@@ -9,11 +9,10 @@ Qué va a tener la pantalla de estadísticas (`/stats`) y en qué orden. La idea
 Cada uno se decide por separado: se mueve acá, o se deja allá y acá va la versión completa.
 
 - [ ] **De las cuentas**: la historia del total.
-- [ ] **Del presupuesto**: cómo cerró cada parte en los meses anteriores.
+- [ ] **Del presupuesto**: cómo cerró cada parte en los meses anteriores. Ya está en su pantalla (`/budget`, "Historia de las partes"): falta decidir si acá va una versión más larga.
 
 ### 3. De toda la app
 
-- [ ] **El panel con todo junto** de `ROADMAP.md` (patrimonio, lo que entró y salió en el mes, lo que vence): definir si vive acá.
 - [ ] **Descargar** lo que se ve, en CSV.
 
 ## Hecho
@@ -37,3 +36,8 @@ Cada uno se decide por separado: se mueve acá, o se deja allá y acá va la ver
 
 - [x] **Del gestor de gastos**: la evolución por mes (ingresos, gastos y ahorro, al menos seis meses) y la torta de gastos por categoría, debajo de las tarjetas de totales. Salen de los mismos números de la pantalla (las cuotas de las tarjetas y los movimientos del gestor), no solo del gestor, y siguen el filtro y el período; con una tarjeta elegida queda solo la torta.
 - [x] **De las tarjetas**: el gráfico de gastos por día, mes y año (el mismo de su pantalla) y "Tarjetas por categoría", la torta con lo que tomaron solo las tarjetas en el período, contra el período con el que se compara. Siguen el filtro: con una tarjeta elegida son solo de ella y reemplazan a los gráficos de toda la app.
+
+### 4. De toda la app
+
+- [x] **El panel con todo junto**, arriba de todo: el patrimonio de hoy (cuentas y portfolio menos la deuda de las tarjetas) y lo que falta pagar de las tarjetas este mes y el que viene. Lo que entró y salió está justo debajo, en los totales del período.
+- [x] **La evolución del patrimonio** mes a mes, en el mismo panel: una barra por mes con las cuentas, el portfolio y la deuda, la línea del total y cuánto cambió. Todo al dólar de hoy.

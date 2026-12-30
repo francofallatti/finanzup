@@ -5,9 +5,23 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import StatsApp from "./StatsApp.jsx";
+
+// The dollar of the net worth: the same every time, without asking for it.
+vi.mock("./services/dolarApi.js", () => ({
+  fetchDollarRates: async () => ({
+    ccl: 1200,
+    card: 1500,
+    official: 1000,
+    mep: 1150,
+    blue: 1250,
+    updatedAt: new Date("2026-12-10T12:00:00"),
+  }),
+  fetchDollarHistory: async () => new Map(),
+}));
 
 // The screen shows the month of today: the tests stand on a fixed day.
 beforeEach(() => {
@@ -579,5 +593,109 @@ describe("StatsApp: the charts", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Banco" }));
     expect(screen.queryByRole("region", { name: "Tarjetas" })).toBeNull();
+  });
+});
+
+describe("the net worth", () => {
+  const bank = {
+    id: "a1",
+    name: "Banco",
+    color: "#60a5fa",
+    currency: "ARS",
+    balance: 200000,
+  };
+  const cash = {
+    id: "t1",
+    date: "2026-11-01",
+    type: "deposit",
+    amount: 100,
+  };
+  const panel = () => screen.getByRole("region", { name: "Tu plata hoy" });
+
+  it("adds the accounts and the portfolio, and takes what the cards are owed", async () => {
+    setup({ accounts: [bank], transactions: [cash] });
+    // 200.000 + US$100 at 1.000 - the 30.000 of December.
+    await waitFor(() =>
+      expect(panel().querySelector("strong").textContent).toMatch(/270\.000/),
+    );
+    expect(panel().textContent).toMatch(/Cuentas\$\s200\.000/);
+    expect(panel().textContent).toMatch(/Portfolio\$\s100\.000/);
+    expect(panel().textContent).toMatch(/Este mes\$\s30\.000/);
+  });
+
+  it("shows it in dollars, and remembers it", async () => {
+    setup({ accounts: [bank], transactions: [cash] });
+    fireEvent.click(within(panel()).getByRole("button", { name: "USD" }));
+    await waitFor(() =>
+      expect(panel().querySelector("strong").textContent).toBe("US$270.00"),
+    );
+    expect(localStorage.getItem("accounts-currency")).toBe("USD");
+  });
+
+  it("does not count twice a part of the portfolio that an account has", async () => {
+    const tied = {
+      id: "a2",
+      name: "Inversiones",
+      color: "#4ade80",
+      currency: "USD",
+      balance: 0,
+      portfolio: "stock",
+    };
+    setup({ accounts: [bank, tied], transactions: [cash] });
+    await waitFor(() =>
+      expect(panel().querySelector("strong").textContent).toMatch(/270\.000/),
+    );
+    expect(within(panel()).queryByRole("link", { name: "Portfolio" })).toBeNull();
+  });
+
+  it("stays the same when another month is on screen", async () => {
+    setup({ accounts: [bank] });
+    await waitFor(() =>
+      expect(panel().querySelector("strong").textContent).toMatch(/170\.000/),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Mes anterior" }));
+    expect(panel().querySelector("strong").textContent).toMatch(/170\.000/);
+  });
+
+  it("shows how it changed since the end of the months before", async () => {
+    const pay = {
+      id: "m9",
+      date: "2026-10-20",
+      type: "income",
+      amount: 10000,
+      description: "Venta",
+      accountId: "a1",
+    };
+    setup({
+      accounts: [bank],
+      transactions: [cash],
+      movements: [pay, { ...pay, id: "m10", date: "2026-12-04", amount: 5000 }],
+    });
+    const history = await screen.findByRole("group", {
+      name: "Evolución del patrimonio",
+    });
+    // October had 210.000 and November the US$100 too; now, 5.000 more and the 30.000 owed.
+    await waitFor(() =>
+      expect(history.textContent).toMatch(
+        /Desde fin de nov 26: -\$\s25\.000 · desde fin de oct 26: \+\$\s75\.000/,
+      ),
+    );
+    expect(history.textContent).toMatch(/todo al dólar oficial de hoy/);
+  });
+
+  it("has no history without a month that is over", async () => {
+    setup({ accounts: [bank] });
+    await waitFor(() =>
+      expect(panel().querySelector("strong").textContent).toMatch(/170\.000/),
+    );
+    expect(
+      screen.queryByRole("group", { name: "Evolución del patrimonio" }),
+    ).toBeNull();
+  });
+
+  it("only says what falls due without accounts nor portfolio", () => {
+    setup();
+    expect(within(panel()).queryByText("Patrimonio hoy")).toBeNull();
+    expect(panel().textContent).toMatch(/Falta pagar de las tarjetas/);
   });
 });

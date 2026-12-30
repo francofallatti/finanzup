@@ -2491,6 +2491,68 @@ tbody tr:hover {
   align-items: start;
 }
 
+/* How each part went in the last months (BudgetHistory.jsx). */
+.budget-history h3 {
+  margin: 0 0 12px;
+}
+
+.budget-history__scroll {
+  overflow-x: auto;
+  margin-bottom: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.budget-history table {
+  min-width: 860px;
+}
+
+.budget-history td > span,
+.budget-history tbody th > span {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.budget-history td .budget-group__bar {
+  max-width: 140px;
+  height: 6px;
+  margin: 6px 0 4px;
+}
+
+.budget-history td,
+.budget-history tbody th {
+  vertical-align: top;
+}
+
+.budget-history tbody .budget-history__name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.budget-history__month {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  background: none;
+  border: none;
+}
+
+.budget-history__month:hover,
+.budget-history__month[aria-pressed='true'] {
+  color: var(--text);
+}
+
+.budget-history__month[aria-pressed='true'] {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
 .budget-group {
   display: flex;
   flex-direction: column;
@@ -2556,10 +2618,84 @@ tbody tr:hover {
   background: var(--down);
 }
 
+.budget-group__bar.is-near span {
+  background: #facc15;
+}
+
+/* The limit of a category, in a line of its own under its row. */
+.budget-group__limit {
+  flex-basis: 100%;
+}
+
+.budget-group__limit .budget-group__bar {
+  height: 4px;
+  margin-bottom: 6px;
+}
+
+.budget-group__limit .budget-group__left {
+  font-size: 12px;
+}
+
 .budget-group__left {
   margin: 0;
   font-size: 13px;
   color: var(--muted);
+}
+
+.budget-group__projection {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  background: none;
+  border: none;
+}
+
+.budget-group__projection:hover {
+  text-decoration: underline;
+}
+
+.budget-group__sum {
+  margin-top: 8px;
+  padding: 10px 12px;
+  font-size: 13px;
+  background: var(--surface-2);
+  border-radius: 8px;
+}
+
+.budget-group__sum dl {
+  margin: 0;
+}
+
+.budget-group__sum dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 0;
+}
+
+.budget-group__sum dl > div:last-child {
+  margin-top: 4px;
+  padding-top: 7px;
+  font-weight: 600;
+  border-top: 1px solid var(--border);
+}
+
+.budget-group__sum dd {
+  flex-shrink: 0;
+  margin: 0;
+}
+
+.budget-group__sum .modal__hint {
+  margin: 8px 0 0;
+}
+
+.budget-group__left.is-near {
+  color: #facc15;
 }
 
 .budget-group__left.down {
@@ -2576,6 +2712,7 @@ tbody tr:hover {
 
 .budget-group__items li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   padding: 8px 0;
@@ -2687,8 +2824,16 @@ tbody tr:hover {
   border-radius: 8px;
 }
 
+.budget-categories li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .modal__form .budget-categories label {
+  flex: 1;
   flex-direction: row;
+  min-width: 0;
   align-items: center;
   gap: 10px;
   padding: 6px 0;
@@ -2705,6 +2850,13 @@ tbody tr:hover {
 .modal__form .budget-categories input {
   padding: 0;
   accent-color: var(--accent);
+}
+
+.modal__form .budget-categories .budget-categories__limit {
+  flex-shrink: 0;
+  width: 110px;
+  padding: 4px 8px;
+  font-size: 13px;
 }
 
 /* A short list, shown whole (the screens to start over). */
@@ -4094,6 +4246,51 @@ h3 .categories__spent {
   font-size: 22px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+/* The panel with everything together: the net worth takes most of the row. */
+@media (min-width: 900px) {
+  .stats-overview {
+    grid-template-columns: 2fr 1fr;
+  }
+
+  .stats-overview > :only-child {
+    grid-column: 1 / -1;
+  }
+}
+
+.stats-overview > .stats-overview__history {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.stats-overview__changes {
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+
+.stats-overview__changes strong {
+  font-size: inherit;
+}
+
+.stats-overview__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.stats-overview__worth strong {
+  font-size: 30px;
+}
+
+.stats-overview .gain-card__breakdown {
+  font-size: 14px;
+}
+
+.stats-overview .gain-card__breakdown dt a {
+  color: inherit;
 }
 
 .stats-totals__sources {

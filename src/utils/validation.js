@@ -68,6 +68,21 @@ export function isValidTransaction(transaction, today = localDay()) {
   }
 }
 
+// The limits of a part of the budget (optional, never empty): the most some of its categories
+// can take, `{ categoryId, amount }`, one per category.
+const areValidLimits = (limits, categoryIds) =>
+  Array.isArray(limits) &&
+  limits.length > 0 &&
+  limits.every(
+    (limit) =>
+      limit !== null &&
+      typeof limit === 'object' &&
+      Object.keys(limit).sort().join() === 'amount,categoryId' &&
+      categoryIds.includes(limit.categoryId) &&
+      isPositive(limit.amount),
+  ) &&
+  allDifferent(limits.map((limit) => limit.categoryId))
+
 // A part of the budget: its categories count against its fixed `amount` or its `percent`
 // of the income, exactly one of the two.
 const isValidBudgetGroup = (group) =>
@@ -80,7 +95,8 @@ const isValidBudgetGroup = (group) =>
   isOptional(group.amount, isPositive) &&
   isOptional(group.percent, (percent) => isPositive(percent) && percent <= 100) &&
   Array.isArray(group.categoryIds) &&
-  group.categoryIds.every(isText)
+  group.categoryIds.every(isText) &&
+  isOptional(group.limits, (limits) => areValidLimits(limits, group.categoryIds))
 
 const allDifferent = (values) => new Set(values).size === values.length
 

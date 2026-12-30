@@ -538,7 +538,7 @@ describe('the backup of the budget', () => {
   const budget = {
     income: 900000,
     groups: [
-      { id: 'g1', name: 'Gastos fijos', color: '#60a5fa', percent: 50, categoryIds: ['cat-a', 'cat-b'] },
+      { id: 'g1', name: 'Gastos fijos', color: '#60a5fa', percent: 50, categoryIds: ['cat-a', 'cat-b'], limits: [{ categoryId: 'cat-b', amount: 80000 }] },
       { id: 'g2', name: 'Ocio, salidas', color: '#f472b6', amount: 120000, categoryIds: [] },
     ],
   }
@@ -551,6 +551,14 @@ describe('the backup of the budget', () => {
     expect(restored).toEqual(backup)
     expect(backupToBudget(restored)).toEqual(budget)
     expect(findBackupError(restored)).toBeNull()
+  })
+
+  it('reads a file from before the limits by category', () => {
+    const old = 'record,id,name,color,amount,percent,categoryIds,income\r\nbudget,,,,,,,1000\r\ngroup,g1,Ocio,#f472b6,500,,[],\r\nend,2,,,,,,\r\n'
+    expect(backupToBudget(parseBackupCsv(old))).toEqual({
+      income: 1000,
+      groups: [{ id: 'g1', name: 'Ocio', color: '#f472b6', amount: 500, categoryIds: [] }],
+    })
   })
 
   it('is rejected without its income or with a part that is not valid', () => {

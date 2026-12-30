@@ -164,6 +164,22 @@ describe('BudgetApp: how the month will end', () => {
     expect(text(part.getByText(/te pasarías/))).toBe('A fin de mes, unos $ 121.000: te pasarías por $ 21.000')
   })
 
+  it('shows the sum behind it when it is clicked', () => {
+    const rent = { id: 'r1', type: 'expense', description: 'Abono', amount: 5000, categoryId: 'k1', day: 28, last: '2026-11' }
+    setup({ movements, repeating: [rent] })
+    const part = within(screen.getByRole('heading', { name: 'Ocio' }).closest('article'))
+    const button = part.getByRole('button', { name: /A fin de mes/ })
+    expect(part.queryByText('Ya gastado')).toBeNull()
+    fireEvent.click(button)
+    expect(button.getAttribute('aria-expanded')).toBe('true')
+    expect(text(part.getByText('Ya gastado').closest('dl'))).toBe(
+      'Ya gastado$ 70.000Salidas · lo que solés gastar+$ 51.000Salidas · se repite este mes+$ 5.000A fin de mes$ 126.000',
+    )
+    expect(part.getByText(/después del día 8 en el último mes/)).toBeTruthy()
+    fireEvent.click(button)
+    expect(part.queryByText('Ya gastado')).toBeNull()
+  })
+
   it('is only for the month going on, and only with a past to go by', () => {
     setup({ movements })
     fireEvent.click(screen.getByRole('button', { name: 'Mes anterior' }))
@@ -247,6 +263,63 @@ describe('BudgetApp: the limit of a part', () => {
   })
 })
 
+describe('BudgetApp: near the limit', () => {
+  const clean = (element) => element.textContent.replace(/\s/g, ' ')
+  const part = () => screen.getByRole('heading', { name: 'Ocio' }).closest('article')
+  const withGroup = (changes) => ({ ...budget, groups: [{ ...budget.groups[0], ...changes }] })
+
+  it('warns from 90% of what a part is worth, until it goes over', () => {
+    setup()
+    expect(clean(part())).toContain('Quedan $ 70.000')
+    cleanup()
+    setup({ budget: withGroup({ percent: 3.2 }) })
+    expect(clean(part())).toContain('Cerca del tope: quedan $ 2.000')
+    expect(part().querySelector('.budget-group__bar.is-near')).toBeTruthy()
+    cleanup()
+    setup({ budget: withGroup({ percent: 2 }) })
+    expect(clean(part())).toContain('Te pasaste por $ 10.000')
+    expect(part().querySelector('.is-near')).toBeNull()
+  })
+
+  it('shows the limit of a category under its row, with its subcategories', () => {
+    const bars = { id: 'k2', name: 'Bares', color: '#4ade80', icon: 'utensils', kind: 'expense', parentId: 'k1' }
+    const beer = { id: 'm2', date: '2026-12-06', type: 'expense', amount: 7000, description: 'Cerveza', categoryId: 'k2' }
+    setup({
+      categories: [...categories, bars],
+      movements: [beer],
+      budget: withGroup({ limits: [{ categoryId: 'k1', amount: 35000 }] }),
+    })
+    expect(clean(part())).toContain('Con sus subcategorías, $ 37.000. Tope de $ 35.000: te pasaste por $ 2.000')
+  })
+
+  it('sets the limit of a category in the form of its part, and takes it out', async () => {
+    setup()
+    const edit = () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Editar Ocio' }))
+      return within(screen.getByRole('dialog'))
+    }
+    let form = edit()
+    const field = () => form.getByLabelText('Tope de Salidas por mes (ARS)')
+    fireEvent.change(field(), { target: { value: '0' } })
+    fireEvent.click(form.getByRole('button', { name: 'Guardar' }))
+    expect(form.getByText(/El tope de Salidas tiene que ser más que 0/)).toBeTruthy()
+    expect(saveBudget).not.toHaveBeenCalled()
+
+    fireEvent.change(field(), { target: { value: '40000' } })
+    fireEvent.click(form.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(clean(part())).toContain('Tope de $ 40.000: quedan $ 10.000'))
+    expect(saveBudget).toHaveBeenLastCalledWith(withGroup({ limits: [{ categoryId: 'k1', amount: 40000 }] }))
+
+    form = edit()
+    expect(field().value).toBe('40000')
+    // Without the category there is no limit to set.
+    fireEvent.click(form.getByRole('checkbox', { name: /Salidas/ }))
+    expect(form.queryByLabelText(/^Tope de/)).toBeNull()
+    fireEvent.click(form.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(saveBudget).toHaveBeenLastCalledWith(withGroup({ categoryIds: [] })))
+  })
+})
+
 describe('BudgetApp: assigning a category from "Sin asignar"', () => {
   const loose = { ...budget, groups: [{ ...budget.groups[0], categoryIds: [] }] }
   const picker = () => screen.getByLabelText('Asignar Salidas a una parte')
@@ -284,6 +357,54 @@ describe('BudgetApp: assigning a category from "Sin asignar"', () => {
   it('is not offered in the rows of a part', () => {
     setup()
     expect(screen.queryByLabelText(/^Asignar/)).toBeNull()
+  })
+})
+
+describe('BudgetApp: the history of the parts', () => {
+  const movement = (id, date, type, amount, rest = {}) => ({ id, date, type, amount, description: id, ...rest })
+  const movements = [
+    movement('pay10', '2026-10-01', 'income', 100000),
+    movement('out10', '2026-10-05', 'expense', 15000, { categoryId: 'k1' }),
+    movement('pay11', '2026-11-01', 'income', 200000),
+    movement('out11', '2026-11-05', 'expense', 5000, { categoryId: 'k1' }),
+  ]
+  const history = () => screen.queryByRole('region', { name: 'Historia de las partes' })
+
+  it('says how much each part took every month and in which ones it went over', () => {
+    setup({ movements })
+    const row = within(history()).getByRole('row', { name: /Ocio/ })
+    expect(row.textContent).toMatch(/Se pasó en 1 de 2 meses/)
+    expect(row.textContent).toMatch(/Promedio \$\s10\.000/)
+    const [october, november, december] = within(row).getAllByRole('cell')
+    expect(october.textContent).toMatch(/\$\s15\.000de \$\s10\.000\+\$\s5\.000/)
+    expect(november.textContent).toMatch(/\$\s5\.000de \$\s20\.000$/)
+    expect(december.textContent).toMatch(/\$\s30\.000/)
+    expect(within(history()).getByRole('button', { name: /dic 26 \(en curso\)/ })).toBeTruthy()
+  })
+
+  it('counts what was left after setting money aside', () => {
+    setup({
+      movements,
+      accounts: [
+        { id: 'a1', name: 'Banco', currency: 'ARS', balance: 0, color: '#60a5fa' },
+        { id: 'a2', name: 'Fondo', currency: 'ARS', balance: 0, color: '#4ade80', reserved: true },
+      ],
+      transfers: [{ id: 't1', date: '2026-11-10', fromId: 'a1', toId: 'a2', amount: 160000 }],
+    })
+    // 10% of the 40.000 left in November: the 5.000 went over.
+    expect(within(history()).getByRole('row', { name: /Ocio/ }).textContent).toMatch(/Se pasó en 2 de 2 meses/)
+  })
+
+  it('shows the month clicked on the screen', () => {
+    setup({ movements })
+    fireEvent.click(within(history()).getByRole('button', { name: 'oct 26' }))
+    expect(screen.getByText('Gastado en oct 26')).toBeTruthy()
+    expect(within(history()).queryByText(/en curso/)).toBeNull()
+  })
+
+  it('is not there until a month is over', () => {
+    setup()
+    expect(history()).toBeNull()
   })
 })
 

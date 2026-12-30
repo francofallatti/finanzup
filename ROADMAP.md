@@ -26,11 +26,6 @@ FinanzUp junta en un solo lugar las finanzas de una persona: los gastos de todos
 
 - [ ] **Una sola moneda para ver todo.** El portfolio guarda en dólares y las tarjetas en pesos: definir cómo se elige la moneda en las pantallas que mezclan las dos.
 
-### 3. Resumen general
-
-- [ ] **Panel con todo junto**: patrimonio (portfolio y efectivo menos lo que se debe en las tarjetas), cuánto entró y cuánto salió en el mes, y lo que vence.
-- [ ] **Evolución del patrimonio** en el tiempo, con la historia del portfolio y los movimientos del gestor de gastos.
-
 ### 4. Usarla fuera de esta compu
 
 - [ ] **Abrirla desde el celular** en la red de casa (hoy el servidor solo escucha en `127.0.0.1`), con las pantallas pensadas para pantalla chica.
@@ -62,6 +57,11 @@ FinanzUp junta en un solo lugar las finanzas de una persona: los gastos de todos
 - [x] **Categorías compartidas.** Las categorías son un solo documento (`categories.json`) que usan los movimientos del gestor de gastos y los gastos de las tarjetas (ver `roadmap-categories.md`).
 - [x] **Las tarjetas dentro del gestor de gastos.** Al pagar un resumen se elige cómo va: como un solo gasto o cada gasto del resumen con su categoría. No se guardan como movimientos, así nada se cuenta dos veces (ver `roadmap-expenses.md`).
 - [x] **Un backup de toda la app**, además del de cada pantalla: un solo archivo con todo, que se descarga y se restaura desde la configuración. El presupuesto (`budget.json`), que no entraba en ninguno, tiene el suyo y va en el completo.
+
+### 3. Resumen general
+
+- [x] **Panel con todo junto**, arriba de Estadísticas: patrimonio (cuentas y portfolio menos la deuda de las tarjetas), lo que falta pagar este mes y el que viene y, justo debajo, lo que entró y salió en el mes.
+- [x] **Evolución del patrimonio** mes a mes, debajo de ese panel: lo que había al cerrar cada uno de los últimos 12 meses, con las cuentas, el portfolio y la deuda de las tarjetas.
 
 ### 4. Usarla fuera de esta compu
 

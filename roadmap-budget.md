@@ -8,10 +8,7 @@ Depende de las categorías (`roadmap-categories.md`) y lee los gastos de las tar
 
 ### 3. Más adelante
 
-- [ ] **Tope por categoría** dentro de una parte, con su barra.
 - [ ] **Un presupuesto distinto por mes**: hoy es uno solo y los meses anteriores se miran contra el de ahora.
-- [ ] **Aviso al acercarse** al tope de una parte. Pasarse ya se ve: la barra se pone roja y dice por cuánto.
-- [ ] **Historia**: cuánto se gastó de cada parte en los últimos meses.
 - [ ] **Una parte de ahorro** que se llene con lo que no se gastó, o con los aportes al portfolio.
 
 ## Hecho
@@ -35,5 +32,8 @@ Depende de las categorías (`roadmap-categories.md`) y lee los gastos de las tar
 
 ### 3. Más adelante
 
-- [x] **Cómo viene el mes**: con cuánto se va a terminar, en total y en cada parte. A lo gastado le suma las cuotas, lo que se repite y lo que cada categoría suele gastar en los días que faltan (el promedio de los últimos 3 meses). No extrapola el ritmo del mes: un pago grande en los primeros días lo dispararía.
+- [x] **Cómo viene el mes**: con cuánto se va a terminar, en total y en cada parte. A lo gastado le suma las cuotas, lo que se repite y lo que cada categoría suele gastar en los días que faltan (el promedio de los últimos 3 meses). No extrapola el ritmo del mes: un pago grande en los primeros días lo dispararía. Al tocarlo en una parte, muestra la cuenta por categoría.
 - [x] **Un tope al repartir**: una parte no puede llevarse más de lo que las otras dejan del ingreso. El formulario dice cuánto queda, en % y en pesos, con "Usar todo".
+- [x] **Historia**: debajo de las partes, cuánto se llevó cada una en los últimos 6 meses contra lo que valía ese mes, en cuáles se pasó y su promedio. Siempre contra las partes de hoy.
+- [x] **Aviso al acercarse** al tope de una parte: desde el 90% la barra se pone amarilla y dice cuánto queda. Es en la pantalla; no hay notificaciones.
+- [x] **Tope por categoría** dentro de una parte, opcional y en pesos por mes, con su barra debajo de la fila. Cuenta también las subcategorías que van con ella.

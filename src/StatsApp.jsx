@@ -3,6 +3,7 @@ import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Columns2 } from 'lu
 import AppMenu, { MenuButton, useAppMenu } from './components/AppMenu.jsx'
 import CategoryIcon from './components/categories/CategoryIcon.jsx'
 import CategoryDetail from './components/stats/CategoryDetail.jsx'
+import Overview from './components/stats/Overview.jsx'
 import SpendingChart from './components/cards/SpendingChart.jsx'
 import CategoryChart from './components/movements/CategoryChart.jsx'
 import MonthlyChart from './components/movements/MonthlyChart.jsx'
@@ -310,6 +311,12 @@ export default function StatsApp({ initial }) {
     )
   }, [detail, detailKind, month, byMonth])
   const menu = useAppMenu()
+  // What the menu lists: the quotes the net worth asks for.
+  const [connections, setConnections] = useState([])
+  const overviewData = useMemo(
+    () => ({ accounts: [], transfers: [], recurring: [], assets: [], transactions: [], ...initial }),
+    [initial],
+  )
   // The name of a row: it opens what makes up the month of that category.
   const nameButton = (category, label = category.name) => (
     <button
@@ -330,10 +337,10 @@ export default function StatsApp({ initial }) {
 
   return (
     <div className="app">
-      <AppMenu menu={menu} current="/stats" />
+      <AppMenu menu={menu} current="/stats" connections={connections} />
       <header className="header">
         <div className="header__aside">
-          <MenuButton menu={menu} />
+          <MenuButton menu={menu} connections={connections} />
         </div>
         <div className="header__total">
           <span className="label">Estadísticas</span>
@@ -396,6 +403,8 @@ export default function StatsApp({ initial }) {
           {missingRate && <span className="label down">Sin cotización del dólar: los gastos en US$ de las tarjetas no cuentan</span>}
         </div>
       </header>
+
+      <Overview data={overviewData} today={today} dollars={dollars} onConnections={setConnections} />
 
       {scopes.length > 0 && (
         <div className="stats-filters">

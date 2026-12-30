@@ -2,7 +2,7 @@
 // each with the categories that count against it. Nothing derived is saved: what was spent
 // comes from the expenses of the cards and the movements of the expense manager, and the
 // income from those movements.
-import { addMonths, installmentPlan, monthOf, rateOn, ratesOf, recurringDate } from './cards.js'
+import { NEARLY_FULL, addMonths, installmentPlan, monthOf, rateOn, ratesOf, recurringDate, usedShare } from './cards.js'
 import { recurringMovements } from './movements.js'
 
 const round = (value) => Math.round(value * 100) / 100
@@ -96,8 +96,9 @@ export function monthExpenses(cardSpending, movements, month, dollars) {
 // How many months back monthProjection looks at.
 const PROJECTION_MONTHS = 3
 
-// What the month of `today` will have taken by its end, by category: `{ spending, from, months }`,
-// or null while there is no past to go by. `spending` starts from what it took so far (from
+// What the month of `today` will have taken by its end, by category: `{ spending, added, from, months }`,
+// or null while there is no past to go by. `added` is what was summed to what it took so far, one
+// by one: `{ categoryId, source, amount }`, with `source` 'card', 'repeating' or 'usual'. `spending` starts from what it took so far (from
 // monthExpenses) and adds:
 // - `charges`, what the cards will still charge that is due this month (monthSpending of
 //   upcomingCharges); the installments due in it are already in `spending`;
@@ -138,15 +139,30 @@ export function monthProjection(spending, { movements, rules, charges, today, do
   }
 
   const total = new Map([...spending].map(([key, amount]) => [key, Math.round(amount * 100)]))
-  for (const [key, amount] of charges) add(total, key, Math.round(amount * 100))
+  const added = new Map()
+  const expect = (key, source, cents) => {
+    add(total, key, cents)
+    add(added, `${source}:${key}`, cents)
+  }
+  for (const [key, amount] of charges) expect(key, 'card', Math.round(amount * 100))
   for (const movement of recurringMovements(rules, movements, end).added) {
-    if (movement.type === 'expense' && movement.date > today) add(total, movement.categoryId ?? '', centsOf(movement, dollars))
+    if (movement.type === 'expense' && movement.date > today) expect(movement.categoryId ?? '', 'repeating', centsOf(movement, dollars))
   }
   for (const [key, { whole, left }] of usual) {
     const rest = Math.min(left / months.length, whole / months.length - (soFar.get(key) ?? 0))
-    if (rest > 0) add(total, key, Math.round(rest))
+    if (rest > 0) expect(key, 'usual', Math.round(rest))
   }
-  return { spending: new Map([...total].map(([key, cents]) => [key, cents / 100])), from, months: months.length }
+  return {
+    spending: new Map([...total].map(([key, cents]) => [key, cents / 100])),
+    added: [...added]
+      .filter(([, cents]) => cents !== 0)
+      .map(([key, cents]) => {
+        const [source] = key.split(':', 1)
+        return { categoryId: key.slice(source.length + 1), source, amount: cents / 100 }
+      }),
+    from,
+    months: months.length,
+  }
 }
 
 // What came in during `month`, in pesos.
@@ -221,13 +237,21 @@ export function availableIncome(source, moves, month, dollars) {
 
 const bySpent = (a, b) => b.spent - a.spent
 
+// How `spent` stands against what there is for it: `near` from 90% of it, until it goes `over`.
+const standing = (spent, worth) => {
+  const over = spent > worth
+  return { spent, remaining: round(worth - spent), over, near: !over && usedShare(spent, worth) >= NEARLY_FULL }
+}
+
 // How a month stands against the budget. `spending` is what monthExpenses gives and
 // `categories` all of them. A category counts in the part that lists it; a subcategory that
 // no part lists goes with its category. What no part takes (and the expenses without a
 // category, `category: null`) ends in `unassigned`.
 // Each part comes with what it is worth (`budgeted`), `spent`, `remaining` (negative when it
-// went over) and its `items`: `{ category, spent }`, the biggest first. `free` is the income
-// no part has taken.
+// went `over`), whether it is `near` that and its `items`: `{ category, spent, limit }`, the
+// biggest first. `limit` is null, or how the category stands against its own one: its
+// `amount` and the same fields as the part, counting also the subcategories that go with it.
+// `free` is the income no part has taken.
 export function budgetSummary(budget, categories, spending) {
   const categoryOf = new Map(categories.map((category) => [category.id, category]))
   const listedIn = new Map(budget.groups.flatMap((group) => group.categoryIds.map((id) => [id, group.id])))
@@ -235,6 +259,14 @@ export function budgetSummary(budget, categories, spending) {
 
   // The categories each part shows: the ones it lists, and whatever else was spent in it.
   const items = new Map(budget.groups.map((group) => [group.id, []]))
+  const amounts = new Map(budget.groups.flatMap((group) => (group.limits ?? []).map(({ categoryId, amount }) => [categoryId, amount])))
+  const limitOf = ({ id }) => {
+    const amount = amounts.get(id)
+    if (amount === undefined) return null
+    const along = categories.filter((category) => category.parentId === id && !listedIn.has(category.id))
+    const spent = [id, ...along.map((category) => category.id)].reduce((sum, each) => sum + (spending.get(each) ?? 0), 0)
+    return { amount, ...standing(round(spent), amount) }
+  }
   const unassigned = []
   let uncategorized = 0
   for (const category of categories) {
@@ -243,7 +275,7 @@ export function budgetSummary(budget, categories, spending) {
     if (groupId === null) {
       if (spent > 0) unassigned.push({ category, spent })
     } else if (spent > 0 || listedIn.has(category.id)) {
-      items.get(groupId).push({ category, spent })
+      items.get(groupId).push({ category, spent, limit: limitOf(category) })
     }
   }
   // Spent under a category that no longer exists: it counts as having none.
@@ -254,8 +286,7 @@ export function budgetSummary(budget, categories, spending) {
   const groups = budget.groups.map((group) => {
     const own = items.get(group.id).sort(bySpent)
     const budgeted = groupAmount(group, budget.income)
-    const spent = total(own)
-    return { ...group, budgeted, spent, remaining: round(budgeted - spent), items: own }
+    return { ...group, budgeted, ...standing(total(own), budgeted), items: own }
   })
   const budgeted = round(groups.reduce((sum, group) => sum + group.budgeted, 0))
   const loose = { spent: total(unassigned), items: unassigned.sort(bySpent) }
@@ -273,10 +304,22 @@ export function budgetSummary(budget, categories, spending) {
 export const groupsByCategory = (budget) =>
   new Map(budget.groups.flatMap((group) => group.categoryIds.map((id) => [id, group])))
 
-// The budget without the categories `ids`, which are being deleted: each one leaves its part.
+// `group` with `limits` as its limits by category, or without the field when there is none.
+export function withLimits(group, limits) {
+  const { limits: _, ...rest } = group
+  return limits.length ? { ...rest, limits } : rest
+}
+
+// The budget without the categories `ids`, which are being deleted: each one leaves its part,
+// with its limit.
 export const removeFromBudget = (budget, ids) => ({
   ...budget,
-  groups: budget.groups.map((group) => ({ ...group, categoryIds: group.categoryIds.filter((id) => !ids.includes(id)) })),
+  groups: budget.groups.map((group) =>
+    withLimits(
+      { ...group, categoryIds: group.categoryIds.filter((id) => !ids.includes(id)) },
+      (group.limits ?? []).filter(({ categoryId }) => !ids.includes(categoryId)),
+    ),
+  ),
 })
 
 // The budget with the category `id` in the part `groupId`, and out of any other.
@@ -289,16 +332,53 @@ export const assignToGroup = (budget, id, groupId) => {
 }
 
 // The budget after the category `fromId` was merged into `toId`: the first one is gone from
-// its part. The second one stays where it was; if no part listed it, it takes the place the
-// first one had.
+// its part. The second one stays where it was, with its own limit; if no part listed it, it
+// takes the place the first one had, and its limit.
 export function mergeInBudget(budget, fromId, toId) {
   const listed = budget.groups.some((group) => group.categoryIds.includes(toId))
+  if (listed) return removeFromBudget(budget, [fromId])
+  const swap = (id) => (id === fromId ? toId : id)
   return {
     ...budget,
     groups: budget.groups.map((group) =>
-      group.categoryIds.includes(fromId)
-        ? { ...group, categoryIds: group.categoryIds.flatMap((id) => (id !== fromId ? [id] : listed ? [] : [toId])) }
-        : group,
+      withLimits(
+        { ...group, categoryIds: group.categoryIds.map(swap) },
+        (group.limits ?? []).map((limit) => ({ ...limit, categoryId: swap(limit.categoryId) })),
+      ),
     ),
   }
+}
+
+// How each part went month by month, against the parts of today (there is one budget for
+// every month). `months`, the oldest first, is `{ month, income, received, spending }`: what
+// there was to split, what came in and what monthExpenses gives. The months before the first
+// one with something loaded are left out, and null means there is no month that is over yet.
+// Gives `{ months, groups }`: each month with its `open` (`current`, not over yet) and each
+// part with a point per month, `{ month, open, spent, budgeted, over }`. `budgeted` and `over`
+// are null in a month without an income to take the share of. `overCount` of `compared` months
+// went over and `average` is what it took per month; the open month is in none of the three.
+export function budgetHistory(budget, categories, months, current) {
+  const first = months.findIndex(({ received, spending }) => received > 0 || [...spending.values()].some((spent) => spent > 0))
+  const used = first < 0 ? [] : months.slice(first).map((each) => ({ ...each, open: each.month >= current }))
+  if (!budget.groups.length || !used.some(({ open }) => !open)) return null
+
+  const summaries = used.map(({ income, spending }) => budgetSummary({ ...budget, income }, categories, spending))
+  const groups = budget.groups.map(({ id, name, color, percent }, index) => {
+    const points = used.map(({ month, open, income }, at) => {
+      const { spent, budgeted } = summaries[at].groups[index]
+      const known = percent === undefined || income > 0
+      return { month, open, spent, budgeted: known ? budgeted : null, over: known ? spent > budgeted : null }
+    })
+    const closed = points.filter(({ open }) => !open)
+    return {
+      id,
+      name,
+      color,
+      points,
+      compared: closed.filter(({ over }) => over !== null).length,
+      overCount: closed.filter(({ over }) => over).length,
+      average: round(closed.reduce((sum, { spent }) => sum + spent, 0) / closed.length),
+    }
+  })
+  return { months: used.map(({ month, open, income }) => ({ month, open, income })), groups }
 }

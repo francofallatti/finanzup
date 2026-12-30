@@ -67,7 +67,7 @@ const MOVEMENT_RULE_FIELDS = ['id', 'type', 'description', 'amount', 'currency',
 // The budget is one object (`{ income, groups }`), and a backup holds lists: its income goes
 // as the one item of `budget` and its parts in `groups` (`budgetToBackup`).
 const BUDGET_FIELDS = ['income']
-const GROUP_FIELDS = ['id', 'name', 'color', 'amount', 'percent', 'categoryIds']
+const GROUP_FIELDS = ['id', 'name', 'color', 'amount', 'percent', 'categoryIds', 'limits']
 // Each kind of backup: its records (`key` is where their items go in the backup and `id` the
 // field that tells them apart) and the columns of its file. A file without one of the `optional` columns (one exported before
 // the field existed) is still read.
@@ -134,6 +134,8 @@ const KINDS = {
       group: { key: 'groups', id: 'id', fields: GROUP_FIELDS },
     },
     columns: ['record', ...GROUP_FIELDS, ...BUDGET_FIELDS],
+    // A file from before the limits by category.
+    optional: ['limits'],
     file: 'budget-backup',
   },
 }
@@ -181,7 +183,7 @@ const NUMERIC = new Set([
 // Fields that are either `true` or missing: they go as `true` in their cell.
 const FLAGS = new Set(['reserved', 'archived'])
 // Fields that hold a list: they go as JSON in their cell.
-const LISTS = new Set(['statements', 'payments', 'categoryIds', 'keywords', 'patterns'])
+const LISTS = new Set(['statements', 'payments', 'categoryIds', 'limits', 'keywords', 'patterns'])
 const NUMBER = /^-?\d+(\.\d+)?(e[+-]?\d+)?$/i
 // The mark some editors put at the start of a UTF-8 file.
 const BOM = 0xfeff

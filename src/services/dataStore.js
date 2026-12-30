@@ -206,12 +206,25 @@ export async function loadCategoryData() {
 }
 
 // What the statistics screen starts with. It edits nothing: the categories, and what went
-// through them (the expenses of the cards, with their cards, and the movements).
+// through them (the expenses of the cards, with their cards, and the movements). The rest
+// (transfers, the rules of the cards, the portfolio and its key) is for the net worth.
 export async function loadStatsData() {
-  const [categories, cardExpenses, movements, cards, accounts] = await Promise.all(
-    ['/api/categories', '/api/card-expenses', '/api/movements', '/api/cards', '/api/accounts'].map(read),
-  )
-  return { categories, cardExpenses, movements, cards, accounts }
+  const [categories, cardExpenses, movements, cards, accounts, transfers, recurring, assets, transactions, settings] =
+    await Promise.all(
+      [
+        '/api/categories',
+        '/api/card-expenses',
+        '/api/movements',
+        '/api/cards',
+        '/api/accounts',
+        '/api/transfers',
+        '/api/card-recurring',
+        '/api/assets',
+        '/api/transactions',
+        '/api/settings',
+      ].map(read),
+    )
+  return { categories, cardExpenses, movements, cards, accounts, transfers, recurring, assets, transactions, settings }
 }
 
 // What the settings screen starts with: everything that goes in a backup, by its kind, and

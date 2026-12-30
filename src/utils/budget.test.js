@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assignToGroup, availableIncome, budgetIncome, budgetSummary, groupAmount, groupsByCategory, leftFor, mergeInBudget, monthExpenses, monthIncome, monthInstallments, monthProjection, monthSpending, removeFromBudget, reservedMoves, takesTooMuch, withoutReserved } from './budget.js'
+import { assignToGroup, availableIncome, budgetHistory, budgetIncome, budgetSummary, groupAmount, groupsByCategory, leftFor, mergeInBudget, monthExpenses, monthIncome, monthInstallments, monthProjection, monthSpending, removeFromBudget, reservedMoves, takesTooMuch, withoutReserved } from './budget.js'
 
 const TODAY = '2026-11-12'
 // Closes on the 25th and is paid on the 5th of the next month.
@@ -198,7 +198,7 @@ describe('monthProjection', () => {
       move('2026-07-20', 9000),
       move('2026-11-12', 200),
     ]
-    expect(project(movements)).toEqual({ spending: { food: 400, fun: 100 }, from: '2026-11-12', months: 3 })
+    expect(project(movements)).toEqual({ spending: { food: 400, fun: 100 }, added: [{ categoryId: 'food', source: 'usual', amount: 200 }, { categoryId: 'fun', source: 'usual', amount: 100 }], from: '2026-11-12', months: 3 })
     // Income is not spending.
     expect(project([...movements, move('2026-10-25', 5000, 'salary', { type: 'income' })]).spending).toEqual({ food: 400, fun: 100 })
   })
@@ -211,8 +211,8 @@ describe('monthProjection', () => {
 
   it('counts the days left from the last movement typed', () => {
     const movements = [move('2026-10-08', 50), move('2026-10-01', 10), move('2026-11-05', 20)]
-    expect(project(movements)).toEqual({ spending: { food: 60 }, from: '2026-11-05', months: 1 })
-    expect(project(movements.slice(0, 2))).toEqual({ spending: { food: 60 }, from: null, months: 1 })
+    expect(project(movements)).toEqual({ spending: { food: 60 }, added: [{ categoryId: 'food', source: 'usual', amount: 40 }], from: '2026-11-05', months: 1 })
+    expect(project(movements.slice(0, 2))).toEqual({ spending: { food: 60 }, added: [{ categoryId: 'food', source: 'usual', amount: 60 }], from: null, months: 1 })
   })
 
   it('adds what repeats and is still to come, once', () => {
@@ -221,6 +221,7 @@ describe('monthProjection', () => {
     const movements = [move('2026-10-05', 10), move('2026-10-20', 80, 'fun', { recurringId: 'r1' }), move('2026-11-12', 10)]
     const result = project(movements, { rules: [rule, done, { ...rule, id: 'r3', type: 'income' }], charges: new Map([['services', 30]]) })
     expect(result.spending).toEqual({ food: 10, fun: 80, services: 30 })
+    expect(result.added).toEqual([{ categoryId: 'services', source: 'card', amount: 30 }, { categoryId: 'fun', source: 'repeating', amount: 80 }])
   })
 
   it('leaves nothing for after the last day, even of a short month', () => {
@@ -281,10 +282,79 @@ describe('budgetSummary', () => {
     expect(summary.spent).toBe(1060.25)
   })
 
+  it('says when a part is near what it is worth, from 90%, and when it goes over', () => {
+    const fun = (spent) => budgetSummary(budget, categories, new Map([['fun', spent]])).groups[1]
+    expect(fun(179999)).toMatchObject({ near: false, over: false })
+    expect(fun(180000)).toMatchObject({ near: true, over: false, remaining: 20000 })
+    expect(fun(200000)).toMatchObject({ near: true, over: false, remaining: 0 })
+    expect(fun(200001)).toMatchObject({ near: false, over: true, remaining: -1 })
+    // Without an income there is nothing to be near to.
+    expect(budgetSummary({ ...budget, income: 0 }, categories, new Map()).groups[1]).toMatchObject({ near: false, over: false })
+  })
+
+  it('weighs a category with a limit, with the subcategories that go with it', () => {
+    const limits = [{ categoryId: 'services', amount: 1000 }]
+    const limited = { ...budget, groups: [{ ...budget.groups[0], limits }, budget.groups[1]] }
+    const spending = new Map([['services', 600], ['power', 350], ['gas', 5000], ['food', 10]])
+    const { items } = budgetSummary(limited, categories, spending).groups[0]
+    // The gas is in the other part: it is not in this limit.
+    expect(items.map(({ category, spent, limit }) => [category.id, spent, limit])).toEqual([
+      ['services', 600, { amount: 1000, spent: 950, remaining: 50, near: true, over: false }],
+      ['power', 350, null],
+      ['food', 10, null],
+    ])
+  })
+
   it('says which part has each category', () => {
     const taken = groupsByCategory(budget)
     expect(taken.get('gas').name).toBe('Ocio')
     expect(taken.has('power')).toBe(false)
+  })
+})
+
+describe('budgetHistory', () => {
+  const budget = {
+    income: 0,
+    groups: [
+      { id: 'g1', name: 'Ocio', color: '#f87171', percent: 10, categoryIds: ['fun'] },
+      { id: 'g2', name: 'Fijos', color: '#60a5fa', amount: 500, categoryIds: ['services'] },
+    ],
+  }
+  const at = (month, income, spent = {}) => ({ month, income, received: income, spending: new Map(Object.entries(spent)) })
+
+  it('compares each month with what the part was worth in it, and leaves the open one out of the count', () => {
+    const { months, groups } = budgetHistory(
+      budget,
+      categories,
+      [at('2026-09', 1000, { fun: 150, power: 500 }), at('2026-10', 2000, { fun: 50 }), at('2026-11', 1000, { fun: 900 })],
+      '2026-11',
+    )
+    expect(months.map(({ month, open }) => [month, open])).toEqual([['2026-09', false], ['2026-10', false], ['2026-11', true]])
+    expect(groups[0]).toMatchObject({ name: 'Ocio', compared: 2, overCount: 1, average: 100 })
+    expect(groups[0].points.map(({ spent, budgeted, over }) => [spent, budgeted, over])).toEqual([
+      [150, 100, true],
+      [50, 200, false],
+      [900, 100, true],
+    ])
+    // Taking exactly what it is worth is not going over.
+    expect(groups[1]).toMatchObject({ compared: 2, overCount: 0, average: 250 })
+  })
+
+  it('starts on the first month with something loaded', () => {
+    const history = budgetHistory(budget, categories, [at('2026-08', 0), at('2026-09', 0, { fun: 30 }), at('2026-10', 0)], '2026-11')
+    expect(history.months.map(({ month }) => month)).toEqual(['2026-09', '2026-10'])
+    expect(history.groups[0].average).toBe(15)
+  })
+
+  it('does not say a share went over in a month without an income', () => {
+    const { groups } = budgetHistory(budget, categories, [at('2026-10', 0, { fun: 30, gas: 600 })], '2026-11')
+    expect(groups[0]).toMatchObject({ compared: 0, overCount: 0, points: [{ budgeted: null, over: null, spent: 30 }] })
+    expect(groups[1]).toMatchObject({ compared: 1, overCount: 1 })
+  })
+
+  it('is null without a month that is over, or without parts', () => {
+    expect(budgetHistory(budget, categories, [at('2026-10', 0), at('2026-11', 1000, { fun: 1 })], '2026-11')).toBeNull()
+    expect(budgetHistory({ income: 0, groups: [] }, categories, [at('2026-10', 1000)], '2026-11')).toBeNull()
   })
 })
 
@@ -305,6 +375,12 @@ describe('mergeInBudget', () => {
     expect(mergeInBudget(budget, 'gas', 'fun').groups.map((group) => group.categoryIds)).toEqual([['services'], ['fun']])
     expect(mergeInBudget(budget, 'gas', 'services').groups.map((group) => group.categoryIds)).toEqual([['services'], ['fun']])
     expect(mergeInBudget(budget, 'food', 'fun')).toEqual(budget)
+  })
+
+  it('hands the limit over with the place, and drops it when the other one had a place', () => {
+    const limited = { ...budget, groups: [{ ...budget.groups[0], limits: [{ categoryId: 'gas', amount: 50 }] }, budget.groups[1]] }
+    expect(mergeInBudget(limited, 'gas', 'food').groups[0].limits).toEqual([{ categoryId: 'food', amount: 50 }])
+    expect(mergeInBudget(limited, 'gas', 'fun').groups[0]).not.toHaveProperty('limits')
   })
 })
 
@@ -330,6 +406,14 @@ describe('removeFromBudget', () => {
       groups: [{ ...fixed, categoryIds: ['services'] }, { ...fun, categoryIds: [] }],
     })
     expect(removeFromBudget(budget, ['food'])).toEqual(budget)
+  })
+
+  it('takes their limits out too', () => {
+    const limits = [{ categoryId: 'services', amount: 100 }, { categoryId: 'gas', amount: 50 }]
+    const fixed = { id: 'g1', name: 'Fijos', color: '#60a5fa', percent: 50, categoryIds: ['services', 'gas'], limits }
+    const [group] = removeFromBudget({ income: 1000, groups: [fixed] }, ['gas']).groups
+    expect(group.limits).toEqual([limits[0]])
+    expect(removeFromBudget({ income: 1000, groups: [group] }, ['services']).groups[0]).not.toHaveProperty('limits')
   })
 })
 
