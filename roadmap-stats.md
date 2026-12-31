@@ -4,13 +4,6 @@ Qué va a tener la pantalla de estadísticas (`/stats`) y en qué orden. La idea
 
 ## Pendiente
 
-### 2. Traer lo que está en otras pantallas
-
-Cada uno se decide por separado: se mueve acá, o se deja allá y acá va la versión completa.
-
-- [ ] **De las cuentas**: la historia del total.
-- [ ] **Del presupuesto**: cómo cerró cada parte en los meses anteriores. Ya está en su pantalla (`/budget`, "Historia de las partes"): falta decidir si acá va una versión más larga.
-
 ### 3. De toda la app
 
 - [ ] **Descargar** lo que se ve, en CSV.
@@ -36,6 +29,8 @@ Cada uno se decide por separado: se mueve acá, o se deja allá y acá va la ver
 
 - [x] **Del gestor de gastos**: la evolución por mes (ingresos, gastos y ahorro, al menos seis meses) y la torta de gastos por categoría, debajo de las tarjetas de totales. Salen de los mismos números de la pantalla (las cuotas de las tarjetas y los movimientos del gestor), no solo del gestor, y siguen el filtro y el período; con una tarjeta elegida queda solo la torta.
 - [x] **De las tarjetas**: el gráfico de gastos por día, mes y año (el mismo de su pantalla) y "Tarjetas por categoría", la torta con lo que tomaron solo las tarjetas en el período, contra el período con el que se compara. Siguen el filtro: con una tarjeta elegida son solo de ella y reemplazan a los gráficos de toda la app.
+- [x] **De las cuentas**: la historia del total ("Historia de las cuentas"), en el panel de arriba. Acá va la versión completa: desde el primer movimiento, con el rango a elegir y cuánto cambió cada cuenta en ese tiempo. En Cuentas sigue la corta, del último año.
+- [x] **Del presupuesto**: cómo cerró cada parte en los meses anteriores ("Historia del presupuesto"). Acá va la versión larga: 12 meses, 24 o todos, con el total de cada parte. En Presupuesto sigue la de los últimos seis.
 
 ### 4. De toda la app
 

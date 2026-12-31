@@ -4,6 +4,7 @@ import AppMenu, { MenuButton, useAppMenu } from './components/AppMenu.jsx'
 import CategoryIcon from './components/categories/CategoryIcon.jsx'
 import CategoryDetail from './components/stats/CategoryDetail.jsx'
 import Overview from './components/stats/Overview.jsx'
+import PartsHistory from './components/stats/PartsHistory.jsx'
 import SpendingChart from './components/cards/SpendingChart.jsx'
 import CategoryChart from './components/movements/CategoryChart.jsx'
 import MonthlyChart from './components/movements/MonthlyChart.jsx'
@@ -472,6 +473,8 @@ export default function StatsApp({ initial }) {
           />
         </section>
       )}
+
+      {scope === 'all' && initial.budget && <PartsHistory data={overviewData} today={today} month={month} onPick={setMonth} />}
 
       <section className={`categories${side ? ' categories--compare' : ''}`}>
         {CATEGORY_KINDS.filter((kind) => !onCard || kind === 'expense').map((kind) => {

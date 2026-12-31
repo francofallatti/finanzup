@@ -12,7 +12,7 @@ import {
 } from '../src/utils/accounts.js'
 import { recurringCharges } from '../src/utils/cards.js'
 import { recurringMovements } from '../src/utils/movements.js'
-import { mergeInBudget, removeFromBudget } from '../src/utils/budget.js'
+import { budgetHas, mergeInBudget, removeFromBudget } from '../src/utils/budgetMonths.js'
 import {
   findKeywordError,
   findMergeError,
@@ -561,7 +561,7 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null,
         if (moveTo) moveCategorized(ids, moveTo)
         else moveToFallback(ids)
         const budget = readJson(dataFile(BUDGET_FILE))
-        if (budget.groups.some((group) => group.categoryIds.some((id) => ids.includes(id)))) {
+        if (budgetHas(budget, ids)) {
           writeJson(dataFile(BUDGET_FILE), removeFromBudget(budget, ids))
         }
       },
@@ -729,7 +729,7 @@ export function createApi({ dataDir, safetyDir, finnhubKey = '', version = null,
       if (mergeError) return sendJson(res, 409, { error: `No se pueden unir: ${mergeError}` })
       moveCategorized([fromId], toId)
       const budget = readJson(dataFile(BUDGET_FILE))
-      if (budget.groups.some((group) => group.categoryIds.includes(fromId))) {
+      if (budgetHas(budget, [fromId])) {
         writeJson(dataFile(BUDGET_FILE), mergeInBudget(budget, fromId, toId))
       }
       const merged = mergeCategories(categories, fromId, toId)

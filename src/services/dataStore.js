@@ -62,7 +62,7 @@ export async function loadCardExpenses() {
 
 // What the budget page starts with: its document, and what it is measured against.
 export async function loadBudgetData() {
-  const [budget, categories, cards, expenses, movements, recurring, repeating, accounts, transfers] = await Promise.all(
+  const [budget, categories, cards, expenses, movements, recurring, repeating, accounts, transfers, assets, transactions] = await Promise.all(
     [
       '/api/budget',
       '/api/categories',
@@ -73,9 +73,11 @@ export async function loadBudgetData() {
       '/api/movement-recurring',
       '/api/accounts',
       '/api/transfers',
+      '/api/assets',
+      '/api/transactions',
     ].map(read),
   )
-  return { budget, categories, cards, expenses, movements, recurring, repeating, accounts, transfers }
+  return { budget, categories, cards, expenses, movements, recurring, repeating, accounts, transfers, assets, transactions }
 }
 
 // What the accounts page starts with: the accounts and the transfers between them, and what
@@ -134,7 +136,7 @@ export const saveTargets = (targets) => request('/api/targets', 'PUT', targets)
 // Replaces the monthly spending limit of the cards: `[{ monthly }]`, or `[]` for none.
 export const saveSpending = (spending) => request('/api/card-spending', 'PUT', spending)
 
-// Replaces the whole budget: `{ income, groups }`.
+// Replaces the whole budget: `{ income, groups, past? }`.
 export const saveBudget = (budget) => request('/api/budget', 'PUT', budget)
 
 // Resolves with the item as it was saved.
@@ -207,9 +209,10 @@ export async function loadCategoryData() {
 
 // What the statistics screen starts with. It edits nothing: the categories, and what went
 // through them (the expenses of the cards, with their cards, and the movements). The rest
-// (transfers, the rules of the cards, the portfolio and its key) is for the net worth.
+// (transfers, the rules of the cards, the portfolio and its key) is for the net worth, and the
+// budget for the history of its parts.
 export async function loadStatsData() {
-  const [categories, cardExpenses, movements, cards, accounts, transfers, recurring, assets, transactions, settings] =
+  const [categories, cardExpenses, movements, cards, accounts, transfers, recurring, assets, transactions, settings, budget] =
     await Promise.all(
       [
         '/api/categories',
@@ -222,9 +225,10 @@ export async function loadStatsData() {
         '/api/assets',
         '/api/transactions',
         '/api/settings',
+        '/api/budget',
       ].map(read),
     )
-  return { categories, cardExpenses, movements, cards, accounts, transfers, recurring, assets, transactions, settings }
+  return { categories, cardExpenses, movements, cards, accounts, transfers, recurring, assets, transactions, settings, budget }
 }
 
 // What the settings screen starts with: everything that goes in a backup, by its kind, and

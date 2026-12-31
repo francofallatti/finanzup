@@ -6,15 +6,50 @@ import { useCloseOnEscape } from '../../hooks/useCloseOnEscape.js'
 import { groupAmount, groupsByCategory, leftFor, takesTooMuch, withLimits } from '../../utils/budget.js'
 import { categoryLabel, categoryTree, isArchived } from '../../utils/categories.js'
 import { pickColor } from '../../utils/colors.js'
-import { formatARS } from '../../utils/format.js'
+import { formatARS, formatIn, formatMonth } from '../../utils/format.js'
+import { addMonths } from '../../utils/cards.js'
+import { savingProgress } from '../../utils/savings.js'
+import { GoalPace } from './SavingGroup.jsx'
+
+// What fills a part for saving when it is not an account: what is left of the month.
+const REST = 'rest'
+// How far the month of a goal can be.
+const GOAL_MONTHS = 60
+const monthLabel = (month) => formatMonth(new Date(`${month}-15T12:00`))
+
+// What is worth knowing of what fills a part for saving.
+function SourceHint({ account, rest }) {
+  if (rest) {
+    return <p className="modal__hint">Lo que entra menos lo que gastás y lo que ya ahorrás en una cuenta. Un mes que te pasás, resta.</p>
+  }
+  if (!account) return null
+  if (account.portfolio) {
+    return <p className="modal__hint">Cuentan tus transferencias a la cuenta y lo que ponés directo en el portfolio. Su objetivo se carga en Cuentas.</p>
+  }
+  if (account.reserved) {
+    return <p className="modal__hint">Cuentan tus transferencias a la cuenta. Como es reservada, lo que pagues desde ahí no cuenta como gasto del mes.</p>
+  }
+  return (
+    <p className="modal__hint">
+      Cuentan tus transferencias a la cuenta. Marcala como reservada en Cuentas para que lo que pagues desde ahí (el viaje) no
+      cuente como gasto del mes.
+    </p>
+  )
+}
 
 // Adds a part of the budget, or edits `editing`: its name, what it is worth (a fixed amount
 // or a share of the income) and the categories that count against it, each with an optional
-// limit of its own. `budget` is the whole
-// budget with the income to split (a part can't take more than what the others leave, and a
+// limit of its own. Or it is for saving (utils/savings.js): what fills it and, if it has one,
+// its goal. `budget` is the one of
+// the month with the income to split (a part can't take more than what the others leave, and a
 // category already in another one can't be picked) and `categories` the ones for
-// expenses. A new part starts with `initialCategoryIds` picked. `onSubmit` gets the whole part and throws with the reason when it can't be saved.
-export default function BudgetGroupModal({ editing = null, initialCategoryIds = [], budget, categories, onSubmit, onClose }) {
+// expenses. A new part starts with `initialCategoryIds` picked. `scope` says which months it
+// counts in, `month` is the one going on and `since` the one a new part starts in. `fundOf` gives what there is of a
+// saving (`{ currency, saved, filled, rate }`, null when it can't have a goal).
+// `onSubmit` gets the whole part and throws with the reason when it can't be saved.
+export default function BudgetGroupModal({ editing = null, initialCategoryIds = [], budget, categories, accounts = [], scope, month, since, fundOf, onSubmit, onClose }) {
+  const otherRest = budget.groups.some((group) => group.id !== editing?.id && group.saving?.since)
+  const firstSource = accounts.find((account) => account.reserved && !account.portfolio)?.id ?? (otherRest ? accounts[0]?.id : REST) ?? ''
   const [form, setForm] = useState(() => ({
     name: editing?.name ?? '',
     color: editing?.color ?? pickColor(`budget-${budget.groups.length}`, budget.groups.map((group) => group.color)),
@@ -24,6 +59,10 @@ export default function BudgetGroupModal({ editing = null, initialCategoryIds = 
     // The ones that no longer exist are dropped on saving.
     categoryIds: (editing?.categoryIds ?? initialCategoryIds).filter((id) => categories.some((category) => category.id === id)),
     // What each category can take, as typed; the ones of the categories not picked are not saved.
+    saves: Boolean(editing?.saving),
+    source: editing?.saving ? (editing.saving.accountId ?? REST) : firstSource,
+    goal: editing?.saving?.goal ? String(editing.saving.goal) : '',
+    by: editing?.saving?.by ?? '',
     limits: Object.fromEntries((editing?.limits ?? []).map(({ categoryId, amount }) => [categoryId, String(amount)])),
   }))
   const [error, setError] = useState('')
@@ -41,6 +80,16 @@ export default function BudgetGroupModal({ editing = null, initialCategoryIds = 
   const value = Number(form.value)
   const taken = groupsByCategory({ groups: budget.groups.filter((group) => group.id !== editing?.id) })
   const worth = form.mode === 'percent' && value > 0 ? groupAmount({ percent: value }, budget.income) : null
+
+  // The saving as it would be saved, and how it would go.
+  const goal = Number(form.goal)
+  const source = form.source === REST ? { since: editing?.saving?.since ?? since } : { accountId: form.source }
+  const fund = form.saves && form.source ? fundOf(source) : null
+  const plan = { ...source, ...(fund && goal > 0 && { goal, ...(form.by && { by: form.by }) }) }
+  const monthly = value > 0 ? groupAmount({ [form.mode]: value }, budget.income) : 0
+  const progress = fund && savingProgress(plan, { ...fund, budgeted: monthly, month })
+  const byMonths = Array.from({ length: GOAL_MONTHS }, (_, index) => addMonths(month, index + 1))
+  if (form.by && !byMonths.includes(form.by)) byMonths.unshift(form.by)
 
   const left = leftFor(budget, editing?.id)
   const leftText =
@@ -69,7 +118,12 @@ export default function BudgetGroupModal({ editing = null, initialCategoryIds = 
       )
     }
 
-    const limits = form.categoryIds
+    if (form.saves && !accounts.some(({ id }) => id === form.source) && form.source !== REST) {
+      return setError('Elegí con qué se llena.')
+    }
+    if (form.saves && fund && form.goal !== '' && !(goal > 0)) return setError('El objetivo tiene que ser más que 0, o quedar vacío.')
+
+    const limits = (form.saves ? [] : form.categoryIds)
       .filter((id) => (form.limits[id] ?? '') !== '')
       .map((id) => ({ categoryId: id, amount: Number(form.limits[id]) }))
     const wrong = limits.find(({ amount }) => !(amount > 0))
@@ -86,7 +140,8 @@ export default function BudgetGroupModal({ editing = null, initialCategoryIds = 
         name,
         color: form.color,
         [form.mode]: value,
-        categoryIds: form.categoryIds,
+        categoryIds: form.saves ? [] : form.categoryIds,
+        ...(form.saves && { saving: plan }),
       }
       await onSubmit(withLimits(group, limits))
     } catch (saveError) {
@@ -116,6 +171,79 @@ export default function BudgetGroupModal({ editing = null, initialCategoryIds = 
             Nombre
             <input type="text" value={form.name} onChange={update('name')} placeholder="Gastos fijos, ocio, ahorro…" autoFocus />
           </label>
+
+          <div className="field">
+            Es para
+            <div className="segmented" role="group" aria-label="Para qué es">
+              {[false, true].map((saves) => (
+                <button key={String(saves)} type="button" aria-pressed={form.saves === saves} onClick={() => setForm((prev) => ({ ...prev, saves }))}>
+                  {saves ? 'Ahorrar' : 'Gastar'}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {form.saves && (
+            <>
+              <label>
+                Se llena con
+                <select value={form.source} onChange={update('source')}>
+                  {!form.source && <option value="">Elegí…</option>}
+                  {accounts.map((account) => (
+                    <option key={account.id} value={account.id}>
+                      Lo que paso a {account.name} ({account.currency})
+                    </option>
+                  ))}
+                  <option value={REST} disabled={otherRest}>
+                    Lo que no gasto en el mes
+                  </option>
+                </select>
+              </label>
+              <SourceHint account={accounts.find(({ id }) => id === form.source)} rest={form.source === REST} />
+              {fund && (
+                <div className="modal__row">
+                  <label>
+                    Objetivo ({fund.currency}), opcional
+                    <input type="number" step="any" min="0" value={form.goal} onChange={update('goal')} />
+                  </label>
+                  <label>
+                    Para cuándo
+                    <select value={form.by} onChange={update('by')} disabled={!(goal > 0)}>
+                      <option value="">Sin fecha</option>
+                      {byMonths.map((each) => (
+                        <option key={each} value={each}>
+                          {monthLabel(each)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              )}
+              {progress && (
+                <div className="budget-goal-hint" role="status">
+                  <p className="modal__hint">Ya tenés {formatIn(progress.saved, fund.currency)}.</p>
+                  {monthly > 0 || progress.reached || progress.late ? (
+                    <GoalPace progress={progress} budgeted={monthly} currency={fund.currency} />
+                  ) : (
+                    <p className="modal__hint">
+                      Faltan {formatIn(progress.left, fund.currency)}
+                      {progress.needed !== null && `: ${formatARS(progress.needed)} por mes para llegar a ${monthLabel(progress.by)}`}.
+                    </p>
+                  )}
+                  {progress.needed !== null && progress.needed !== monthly && (
+                    <button
+                      type="button"
+                      className="link-button"
+                      onClick={() => setForm((prev) => ({ ...prev, mode: 'amount', value: String(progress.needed) }))}
+                    >
+                      Usar {formatARS(progress.needed)} por mes
+                    </button>
+                  )}
+                  {!fund.rate && <p className="modal__hint">Sin la cotización del dólar no se puede decir cuánto es por mes.</p>}
+                </div>
+              )}
+            </>
+          )}
 
           <div className="modal__row">
             <label>
@@ -169,7 +297,7 @@ export default function BudgetGroupModal({ editing = null, initialCategoryIds = 
             <ColorPicker inline value={form.color} onChange={(color) => setForm((prev) => ({ ...prev, color }))} />
           </div>
 
-          <div className="field">
+          {!form.saves && <div className="field">
             Categorías que entran
             {categories.length === 0 ? (
               <p className="modal__hint">Todavía no hay categorías de gastos.</p>
@@ -214,7 +342,9 @@ export default function BudgetGroupModal({ editing = null, initialCategoryIds = 
             )}
             <p className="modal__hint">Una subcategoría sin marcar va con su categoría. Marcala para ponerla en otra parte.</p>
             <p className="modal__hint">El tope es opcional: lo máximo por mes, en pesos, para esa categoría y las subcategorías que van con ella.</p>
-          </div>
+          </div>}
+
+          {scope && <p className="modal__hint">{scope}</p>}
 
           {error && <p className="modal__error">{error}</p>}
 

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import AccountsHistory from '../accounts/AccountsHistory.jsx'
 import CurrencyToggle from '../CurrencyToggle.jsx'
 import WorthHistory from './WorthHistory.jsx'
 import { useLiveQuotes } from '../../hooks/useLiveQuotes.js'
@@ -37,7 +38,7 @@ function DueRow({ label, usage, field }) {
 
 // The panel with everything together, as of today whatever month the screen is on: the net
 // worth (the accounts and the portfolio minus what the cards are owed), what falls due and,
-// under them, how the net worth changed (WorthHistory).
+// under them, how the net worth changed (WorthHistory) and the accounts one by one (AccountsHistory).
 // What came in and went out in the month is right below it (MonthTotals).
 // It is on its own so that the live quotes draw only this again, not the charts of the
 // screen. `dollars` are the ones of the card expenses (useCardDollars) and `onConnections`
@@ -196,6 +197,18 @@ export default function Overview({ data, today, dollars, onConnections }) {
           rateName={dollarName(dollarKind)}
           currency={currency}
           today={today}
+        />
+      )}
+      {accounts.length > 0 && (
+        <AccountsHistory
+          accounts={accounts}
+          transfers={transfers}
+          entries={entries}
+          today={today}
+          currency={currency}
+          rate={rates?.[dollarKind] ?? null}
+          rateName={dollarName(dollarKind)}
+          whole
         />
       )}
     </section>

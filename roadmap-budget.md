@@ -1,15 +1,12 @@
 # Roadmap: presupuesto
 
-Qué va a tener la pantalla de presupuesto (`/budget`) y en qué orden. La idea: partir el ingreso del mes en partes (gastos fijos, ocio, ahorro…), decir qué categorías entran en cada una y ver cómo se va llenando cada parte con los gastos. Hoy tiene la primera versión. Arriba va lo pendiente y al final lo hecho.
+Qué va a tener la pantalla de presupuesto (`/budget`) y en qué orden. La idea: partir el ingreso del mes en partes (gastos fijos, ocio, ahorro…), decir qué categorías entran en cada una y ver cómo se va llenando cada parte con los gastos. Arriba va lo pendiente y al final lo hecho.
 
 Depende de las categorías (`roadmap-categories.md`) y lee los gastos de las tarjetas y los movimientos del gestor de gastos (`roadmap-expenses.md`), de donde sale también el ingreso.
 
 ## Pendiente
 
-### 3. Más adelante
-
-- [ ] **Un presupuesto distinto por mes**: hoy es uno solo y los meses anteriores se miran contra el de ahora.
-- [ ] **Una parte de ahorro** que se llene con lo que no se gastó, o con los aportes al portfolio.
+Nada por ahora.
 
 ## Hecho
 
@@ -34,6 +31,8 @@ Depende de las categorías (`roadmap-categories.md`) y lee los gastos de las tar
 
 - [x] **Cómo viene el mes**: con cuánto se va a terminar, en total y en cada parte. A lo gastado le suma las cuotas, lo que se repite y lo que cada categoría suele gastar en los días que faltan (el promedio de los últimos 3 meses). No extrapola el ritmo del mes: un pago grande en los primeros días lo dispararía. Al tocarlo en una parte, muestra la cuenta por categoría.
 - [x] **Un tope al repartir**: una parte no puede llevarse más de lo que las otras dejan del ingreso. El formulario dice cuánto queda, en % y en pesos, con "Usar todo".
-- [x] **Historia**: debajo de las partes, cuánto se llevó cada una en los últimos 6 meses contra lo que valía ese mes, en cuáles se pasó y su promedio. Siempre contra las partes de hoy.
+- [x] **Historia**: debajo de las partes, cuánto se llevó cada una en los últimos 6 meses contra lo que valía ese mes, en cuáles se pasó y su promedio. Cada mes, contra las partes que tenía.
 - [x] **Aviso al acercarse** al tope de una parte: desde el 90% la barra se pone amarilla y dice cuánto queda. Es en la pantalla; no hay notificaciones.
 - [x] **Tope por categoría** dentro de una parte, opcional y en pesos por mes, con su barra debajo de la fila. Cuenta también las subcategorías que van con ella.
+- [x] **Un presupuesto distinto por mes**: cada cambio vale desde el mes que se mira en adelante, o solo para ese. Los meses anteriores conservan el reparto que tenían.
+- [x] **Una parte de ahorro**: se llena con lo que se pasa a una cuenta (también una atada al portfolio, con sus aportes) o con lo que no se gasta en el mes. Puede tener un objetivo y una fecha (unas vacaciones), y dice cuánto por mes hace falta o para cuándo se llega.

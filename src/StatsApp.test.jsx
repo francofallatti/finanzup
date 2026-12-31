@@ -596,6 +596,58 @@ describe("StatsApp: the charts", () => {
   });
 });
 
+describe("StatsApp: the history of the budget", () => {
+  const budget = {
+    income: 0,
+    groups: [
+      { id: "g1", name: "Diario", color: "#f87171", percent: 10, categoryIds: ["k1"] },
+      { id: "g2", name: "Viajes", color: "#60a5fa", amount: 60000, categoryIds: ["k3"] },
+    ],
+    past: [
+      { until: "2026-10", groups: [{ id: "g1", name: "Diario", color: "#f87171", amount: 5000, categoryIds: ["k1"] }] },
+    ],
+  };
+  // Something of two years ago, so there is more than a range to look at.
+  const old = [
+    { ...movements[1], id: "o1", date: "2024-10-05", amount: 8000 },
+    { ...movements[1], id: "o2", date: "2026-10-05", amount: 9000 },
+    { ...movements[1], id: "o3", date: "2026-01-05", amount: 5000 },
+  ];
+  const table = () => screen.getByRole("region", { name: "Historia de las partes" });
+  const row = (name) =>
+    within(table()).getByText(name).closest("tr").textContent.replace(/\s/g, " ");
+  const months = () => within(table()).getAllByTitle("Ver este mes").map((each) => each.textContent);
+
+  it("adds up every month against the parts it had, as far back as asked", () => {
+    setup({ budget, movements: [...movements, ...old] });
+    expect(months()).toHaveLength(12);
+    expect(months().at(-1)).toBe("dic 26 (en curso)");
+    // Ten months of 5.000, with October over, and November at 75.000: 24.000 + 9.000 + 5.000.
+    expect(row("Diario")).toContain("Se pasó en 1 de 11 meses");
+    expect(row("Diario")).toMatch(/\$ 38\.000de \$ 125\.000\$ 87\.000 sin usar$/);
+    // This one was not there until November.
+    expect(row("Viajes")).toMatch(/\$ 50\.000de \$ 60\.000\$ 10\.000 sin usar$/);
+
+    fireEvent.click(within(table()).getByRole("button", { name: "Todo" }));
+    expect(months()[0]).toBe("oct 24");
+    expect(row("Diario")).toContain("Se pasó en 2 de 26 meses");
+  });
+
+  it("shows the month that is picked, and leaves with a filter: the budget is of the whole app", () => {
+    setup({ budget });
+    fireEvent.click(within(table()).getByRole("button", { name: "nov 26" }));
+    expect(screen.getByText("Montos de nov 26")).toBeTruthy();
+    expect(months()).toEqual(["nov 26", "dic 26 (en curso)"]);
+    fireEvent.click(screen.getByRole("button", { name: "Visa" }));
+    expect(screen.queryByRole("region", { name: "Historia de las partes" })).toBeNull();
+  });
+
+  it("is not there without a budget", () => {
+    setup({ budget: { income: 0, groups: [] } });
+    expect(screen.queryByRole("region", { name: "Historia de las partes" })).toBeNull();
+  });
+});
+
 describe("the net worth", () => {
   const bank = {
     id: "a1",
@@ -681,6 +733,11 @@ describe("the net worth", () => {
       ),
     );
     expect(history.textContent).toMatch(/todo al dólar oficial de hoy/);
+    // And account by account, below it.
+    expect(within(panel()).getByRole("heading", { name: "Historia de las cuentas" })).toBeTruthy();
+    expect(
+      within(panel()).getByRole("list", { name: "Las cuentas del gráfico" }).textContent,
+    ).toMatch(/Banco \+\$\s15\.000/);
   });
 
   it("has no history without a month that is over", async () => {

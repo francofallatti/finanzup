@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { assignToGroup, availableIncome, budgetHistory, budgetIncome, budgetSummary, groupAmount, groupsByCategory, leftFor, mergeInBudget, monthExpenses, monthIncome, monthInstallments, monthProjection, monthSpending, removeFromBudget, reservedMoves, takesTooMuch, withoutReserved } from './budget.js'
+import { assignToGroups, availableIncome, budgetHistory, budgetIncome, budgetSummary, groupAmount, groupsByCategory, leftFor, monthExpenses, monthIncome, monthInstallments, monthProjection, monthSpending, reservedMoves, takesTooMuch, withoutReserved } from './budget.js'
+import { mergeInBudget, removeFromBudget } from './budgetMonths.js'
 
 const TODAY = '2026-11-12'
 // Closes on the 25th and is paid on the 5th of the next month.
@@ -155,8 +156,8 @@ describe('the money of the reserved accounts', () => {
       move('2026-10-04', 'fund', 'stocks', 1, 1000),
     ]
     expect(reservedMoves(transfers, accounts)).toEqual([
-      { date: '2026-10-01', amount: 100, currency: 'USD' },
-      { date: '2026-10-02', amount: -60000, currency: 'ARS' },
+      { date: '2026-10-01', accountId: 'stocks', amount: 100, currency: 'USD' },
+      { date: '2026-10-02', accountId: 'fund', amount: -60000, currency: 'ARS' },
     ])
   })
 
@@ -320,41 +321,40 @@ describe('budgetHistory', () => {
       { id: 'g2', name: 'Fijos', color: '#60a5fa', amount: 500, categoryIds: ['services'] },
     ],
   }
-  const at = (month, income, spent = {}) => ({ month, income, received: income, spending: new Map(Object.entries(spent)) })
+  const at = (month, income, spent = {}) => ({ month, income, received: income, groups: budget.groups, spending: new Map(Object.entries(spent)) })
 
   it('compares each month with what the part was worth in it, and leaves the open one out of the count', () => {
     const { months, groups } = budgetHistory(
-      budget,
       categories,
       [at('2026-09', 1000, { fun: 150, power: 500 }), at('2026-10', 2000, { fun: 50 }), at('2026-11', 1000, { fun: 900 })],
       '2026-11',
     )
     expect(months.map(({ month, open }) => [month, open])).toEqual([['2026-09', false], ['2026-10', false], ['2026-11', true]])
-    expect(groups[0]).toMatchObject({ name: 'Ocio', compared: 2, overCount: 1, average: 100 })
+    expect(groups[0]).toMatchObject({ name: 'Ocio', compared: 2, count: 1, average: 100, total: { spent: 200, budgeted: 300 } })
     expect(groups[0].points.map(({ spent, budgeted, over }) => [spent, budgeted, over])).toEqual([
       [150, 100, true],
       [50, 200, false],
       [900, 100, true],
     ])
     // Taking exactly what it is worth is not going over.
-    expect(groups[1]).toMatchObject({ compared: 2, overCount: 0, average: 250 })
+    expect(groups[1]).toMatchObject({ compared: 2, count: 0, average: 250 })
   })
 
   it('starts on the first month with something loaded', () => {
-    const history = budgetHistory(budget, categories, [at('2026-08', 0), at('2026-09', 0, { fun: 30 }), at('2026-10', 0)], '2026-11')
+    const history = budgetHistory(categories, [at('2026-08', 0), at('2026-09', 0, { fun: 30 }), at('2026-10', 0)], '2026-11')
     expect(history.months.map(({ month }) => month)).toEqual(['2026-09', '2026-10'])
     expect(history.groups[0].average).toBe(15)
   })
 
   it('does not say a share went over in a month without an income', () => {
-    const { groups } = budgetHistory(budget, categories, [at('2026-10', 0, { fun: 30, gas: 600 })], '2026-11')
-    expect(groups[0]).toMatchObject({ compared: 0, overCount: 0, points: [{ budgeted: null, over: null, spent: 30 }] })
-    expect(groups[1]).toMatchObject({ compared: 1, overCount: 1 })
+    const { groups } = budgetHistory(categories, [at('2026-10', 0, { fun: 30, gas: 600 })], '2026-11')
+    expect(groups[0]).toMatchObject({ compared: 0, count: 0, total: null, points: [{ budgeted: null, over: null, spent: 30 }] })
+    expect(groups[1]).toMatchObject({ compared: 1, count: 1 })
   })
 
   it('is null without a month that is over, or without parts', () => {
-    expect(budgetHistory(budget, categories, [at('2026-10', 0), at('2026-11', 1000, { fun: 1 })], '2026-11')).toBeNull()
-    expect(budgetHistory({ income: 0, groups: [] }, categories, [at('2026-10', 1000)], '2026-11')).toBeNull()
+    expect(budgetHistory(categories, [at('2026-10', 0), at('2026-11', 1000, { fun: 1 })], '2026-11')).toBeNull()
+    expect(budgetHistory(categories, [{ ...at('2026-10', 1000), groups: [] }], '2026-11')).toBeNull()
   })
 })
 
@@ -384,15 +384,15 @@ describe('mergeInBudget', () => {
   })
 })
 
-describe('assignToGroup', () => {
+describe('assignToGroups', () => {
   it('puts a category in a part, taking it out of the one that had it', () => {
     const fixed = { id: 'g1', name: 'Fijos', color: '#60a5fa', percent: 50, categoryIds: ['services'] }
     const fun = { id: 'g2', name: 'Ocio', color: '#f87171', amount: 200, categoryIds: ['fun'] }
-    const lists = (budget) => budget.groups.map((group) => group.categoryIds)
-    const budget = { income: 1000, groups: [fixed, fun] }
-    expect(assignToGroup(budget, 'food', 'g2')).toEqual({ income: 1000, groups: [fixed, { ...fun, categoryIds: ['fun', 'food'] }] })
-    expect(lists(assignToGroup(budget, 'services', 'g2'))).toEqual([[], ['fun', 'services']])
-    expect(lists(assignToGroup(budget, 'fun', 'g2'))).toEqual([['services'], ['fun']])
+    const lists = (groups) => groups.map((group) => group.categoryIds)
+    const groups = [fixed, fun]
+    expect(assignToGroups(groups, 'food', 'g2')).toEqual([fixed, { ...fun, categoryIds: ['fun', 'food'] }])
+    expect(lists(assignToGroups(groups, 'services', 'g2'))).toEqual([[], ['fun', 'services']])
+    expect(lists(assignToGroups(groups, 'fun', 'g2'))).toEqual([['services'], ['fun']])
   })
 })
 

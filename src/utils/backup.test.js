@@ -540,7 +540,9 @@ describe('the backup of the budget', () => {
     groups: [
       { id: 'g1', name: 'Gastos fijos', color: '#60a5fa', percent: 50, categoryIds: ['cat-a', 'cat-b'], limits: [{ categoryId: 'cat-b', amount: 80000 }] },
       { id: 'g2', name: 'Ocio, salidas', color: '#f472b6', amount: 120000, categoryIds: [] },
+      { id: 'g3', name: 'Vacaciones', color: '#4ade80', percent: 10, categoryIds: [], saving: { accountId: 'a1', goal: 2000, by: '2027-07' } },
     ],
+    past: [{ until: '2026-09', groups: [{ id: 'g2', name: 'Ocio, salidas', color: '#f472b6', amount: 90000, categoryIds: ['cat-a'] }] }],
   }
   const backup = budgetToBackup(budget)
 
@@ -571,7 +573,7 @@ describe('the backup of the budget', () => {
     const changed = { budget: [{ income: 950000 }], groups: [budget.groups[0]] }
     expect(summarizeRestore(backup, changed)).toEqual({
       budget: { total: 1, added: 0, changed: 1, removed: 0 },
-      groups: { total: 1, added: 0, changed: 0, removed: 1 },
+      groups: { total: 1, added: 0, changed: 0, removed: 2 },
     })
   })
 })

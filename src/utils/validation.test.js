@@ -401,6 +401,27 @@ describe('isValidBudget', () => {
     expect(withGroup({ categoryIds: ['k1', 5] })).toBe(false)
   })
 
+  it('takes parts for saving, without categories', () => {
+    const { limits: _, ...rest } = group
+    const saves = (saving, changes = {}) => isValidBudget({ income: 0, groups: [{ ...rest, categoryIds: [], saving, ...changes }] })
+    expect(saves({ accountId: 'a1' })).toBe(true)
+    expect(saves({ since: '2026-12', goal: 100, by: '2027-07' })).toBe(true)
+    expect(saves({ accountId: 'a1' }, { categoryIds: ['k1'] })).toBe(false)
+    for (const wrong of [null, {}, { accountId: 'a1', since: '2026-12' }, { since: '2026-13' }, { accountId: 'a1', goal: 0 }, { accountId: 'a1', by: '2027-07' }, { accountId: 'a1', other: 1 }]) {
+      expect(saves(wrong)).toBe(false)
+    }
+  })
+
+  it('takes the parts of the past months, in order', () => {
+    const past = (...list) => isValidBudget({ income: 0, groups: [], past: list })
+    expect(past({ until: '2026-10', groups: [group] }, { until: '2026-11', groups: [] })).toBe(true)
+    expect(past()).toBe(false)
+    expect(past({ until: '2026-11', groups: [] }, { until: '2026-11', groups: [] })).toBe(false)
+    expect(past({ until: '2026-1', groups: [] })).toBe(false)
+    expect(past({ until: '2026-11', groups: [group, group] })).toBe(false)
+    expect(past(null)).toBe(false)
+  })
+
   it('takes limits for the categories of the part, one each', () => {
     const withLimits = (limits) => isValidBudget({ income: 1000, groups: [{ ...group, limits }] })
     expect(withLimits([{ categoryId: 'k1', amount: 5000 }, { categoryId: 'k2', amount: 10 }])).toBe(true)

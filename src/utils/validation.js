@@ -83,6 +83,22 @@ const areValidLimits = (limits, categoryIds) =>
   ) &&
   allDifferent(limits.map((limit) => limit.categoryId))
 
+const YEAR_MONTH = /^\d{4}-(0[1-9]|1[0-2])$/
+
+// What makes a part of the budget one for saving (utils/savings.js): it is filled by the
+// account `accountId` or by what is left `since` a month, one of the two, and it can have a
+// `goal` and the month it is for (`by`). It has no categories.
+const isValidSaving = (saving, group) =>
+  saving !== null &&
+  typeof saving === 'object' &&
+  Object.keys(saving).every((key) => ['accountId', 'since', 'goal', 'by'].includes(key)) &&
+  (saving.accountId === undefined) !== (saving.since === undefined) &&
+  isOptional(saving.accountId, isText) &&
+  isOptional(saving.since, (month) => YEAR_MONTH.test(month)) &&
+  isOptional(saving.goal, isPositive) &&
+  isOptional(saving.by, (month) => saving.goal !== undefined && YEAR_MONTH.test(month)) &&
+  group.categoryIds.length === 0
+
 // A part of the budget: its categories count against its fixed `amount` or its `percent`
 // of the income, exactly one of the two.
 const isValidBudgetGroup = (group) =>
@@ -96,21 +112,41 @@ const isValidBudgetGroup = (group) =>
   isOptional(group.percent, (percent) => isPositive(percent) && percent <= 100) &&
   Array.isArray(group.categoryIds) &&
   group.categoryIds.every(isText) &&
-  isOptional(group.limits, (limits) => areValidLimits(limits, group.categoryIds))
+  isOptional(group.limits, (limits) => areValidLimits(limits, group.categoryIds)) &&
+  isOptional(group.saving, (saving) => isValidSaving(saving, group))
 
 const allDifferent = (values) => new Set(values).size === values.length
 
-// The budget (budget.json): the income of a month and the parts it is split in. A category
-// is in one part at most.
+// The parts of a month. A category is in one of them at most.
+const areValidGroups = (groups) =>
+  Array.isArray(groups) &&
+  groups.every(isValidBudgetGroup) &&
+  allDifferent(groups.map((group) => group.id)) &&
+  allDifferent(groups.flatMap((group) => group.categoryIds))
+
+// The parts of the past months (optional, never empty), the oldest first, each up to a month.
+const areValidPastGroups = (past) =>
+  Array.isArray(past) &&
+  past.length > 0 &&
+  past.every(
+    (each, index) =>
+      each !== null &&
+      typeof each === 'object' &&
+      Object.keys(each).sort().join() === 'groups,until' &&
+      YEAR_MONTH.test(each.until) &&
+      (index === 0 || each.until > past[index - 1]?.until) &&
+      areValidGroups(each.groups),
+  )
+
+// The budget (budget.json): the income of a month, the parts it is split in and the ones
+// the past months had (utils/budgetMonths.js).
 export const isValidBudget = (budget) =>
   budget !== null &&
   typeof budget === 'object' &&
-  Object.keys(budget).sort().join() === 'groups,income' &&
+  Object.keys(budget).every((key) => ['income', 'groups', 'past'].includes(key)) &&
   isAmount(budget.income) &&
-  Array.isArray(budget.groups) &&
-  budget.groups.every(isValidBudgetGroup) &&
-  allDifferent(budget.groups.map((group) => group.id)) &&
-  allDifferent(budget.groups.flatMap((group) => group.categoryIds))
+  areValidGroups(budget.groups) &&
+  isOptional(budget.past, areValidPastGroups)
 
 // The target allocation of the portfolio (targets.json): none (an empty list), or parts that
 // add up to 100%, all by asset type or all by asset, each one once.

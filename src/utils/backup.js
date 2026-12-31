@@ -65,9 +65,10 @@ const MOVEMENT_FIELDS = ['id', 'date', 'time', 'type', 'amount', 'description', 
 // The movements that repeat go with the movements (`repeating` in their backup).
 const MOVEMENT_RULE_FIELDS = ['id', 'type', 'description', 'amount', 'currency', 'categoryId', 'accountId', 'day', 'last']
 // The budget is one object (`{ income, groups }`), and a backup holds lists: its income goes
-// as the one item of `budget` and its parts in `groups` (`budgetToBackup`).
-const BUDGET_FIELDS = ['income']
-const GROUP_FIELDS = ['id', 'name', 'color', 'amount', 'percent', 'categoryIds', 'limits']
+// as the one item of `budget`, with the parts of the past months, and its parts in `groups`
+// (`budgetToBackup`).
+const BUDGET_FIELDS = ['income', 'past']
+const GROUP_FIELDS = ['id', 'name', 'color', 'amount', 'percent', 'categoryIds', 'limits', 'saving']
 // Each kind of backup: its records (`key` is where their items go in the backup and `id` the
 // field that tells them apart) and the columns of its file. A file without one of the `optional` columns (one exported before
 // the field existed) is still read.
@@ -134,8 +135,8 @@ const KINDS = {
       group: { key: 'groups', id: 'id', fields: GROUP_FIELDS },
     },
     columns: ['record', ...GROUP_FIELDS, ...BUDGET_FIELDS],
-    // A file from before the limits by category.
-    optional: ['limits'],
+    // A file from before the limits by category, the parts for saving or the past ones.
+    optional: ['limits', 'saving', 'past'],
     file: 'budget-backup',
   },
 }
@@ -146,8 +147,8 @@ export const BACKUP_KINDS = Object.keys(KINDS)
 export const backupKeys = (kind) => Object.values(KINDS[kind].records).map(({ key }) => key)
 
 // The budget as its backup holds it, and back.
-export const budgetToBackup = ({ income, groups }) => ({ budget: [{ income }], groups })
-export const backupToBudget = ({ budget, groups }) => ({ income: budget[0].income, groups })
+export const budgetToBackup = ({ groups, ...budget }) => ({ budget: [budget], groups })
+export const backupToBudget = ({ budget, groups }) => ({ ...budget[0], groups })
 
 // The kinds a backup has data of: more than one is a mix, and can't be restored.
 const kindsIn = (backup) =>
@@ -183,7 +184,9 @@ const NUMERIC = new Set([
 // Fields that are either `true` or missing: they go as `true` in their cell.
 const FLAGS = new Set(['reserved', 'archived'])
 // Fields that hold a list: they go as JSON in their cell.
-const LISTS = new Set(['statements', 'payments', 'categoryIds', 'limits', 'keywords', 'patterns'])
+const LISTS = new Set(['statements', 'payments', 'categoryIds', 'limits', 'keywords', 'patterns', 'past'])
+// The ones that are an object, written the same way.
+const OBJECTS = new Set(['saving'])
 const NUMBER = /^-?\d+(\.\d+)?(e[+-]?\d+)?$/i
 // The mark some editors put at the start of a UTF-8 file.
 const BOM = 0xfeff
@@ -197,9 +200,9 @@ const INCOMPLETE = 'El archivo está incompleto: no llega hasta el final del bac
 // A missing field is an empty cell and an empty text is `""`, so the two come back apart.
 function toCell(value, field) {
   if (value === undefined) return ''
-  const isList = LISTS.has(field)
-  const fits = isList
-    ? Array.isArray(value)
+  const isJson = LISTS.has(field) || OBJECTS.has(field)
+  const fits = isJson
+    ? Array.isArray(value) === LISTS.has(field) && typeof value === 'object'
     : FLAGS.has(field)
       ? value === true
       : NUMERIC.has(field)
@@ -208,7 +211,7 @@ function toCell(value, field) {
   if (!fits) {
     throw new Error(`No se puede exportar "${field}": tiene un valor que el backup no sabe guardar`)
   }
-  const text = isList ? JSON.stringify(value) : String(value)
+  const text = isJson ? JSON.stringify(value) : String(value)
   return text === '' || /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text
 }
 
@@ -284,7 +287,7 @@ function readCells(text) {
 }
 
 function fromCell({ text, quoted }, field, line) {
-  if (LISTS.has(field)) {
+  if (LISTS.has(field) || OBJECTS.has(field)) {
     try {
       return JSON.parse(text)
     } catch {

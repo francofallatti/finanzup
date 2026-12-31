@@ -2492,8 +2492,35 @@ tbody tr:hover {
 }
 
 /* How each part went in the last months (BudgetHistory.jsx). */
+.budget-history__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+
 .budget-history h3 {
-  margin: 0 0 12px;
+  margin: 0;
+}
+
+/* The one of the statistics can have years: the names stay while the months scroll. */
+.budget-history--whole {
+  margin-bottom: 32px;
+}
+
+.budget-history--whole tr > :first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--bg);
+}
+
+.budget-history--whole td,
+.budget-history--whole th {
+  min-width: 110px;
+  padding-right: 16px;
 }
 
 .budget-history__scroll {
@@ -2620,6 +2647,54 @@ tbody tr:hover {
 
 .budget-group__bar.is-near span {
   background: #facc15;
+}
+
+/* Which months a change of the parts counts in. */
+.budget__scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 16px;
+  font-size: 13px;
+}
+
+/* The goal of a part for saving (SavingGroup.jsx), and what its form says about it. */
+.budget-group__goal {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.budget-group__goal-title {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.budget-goal-hint {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.budget-goal-hint .link-button {
+  font-size: 13px;
+}
+
+.budget-group__left.up,
+.budget-group__left .up {
+  color: var(--up);
+}
+
+.budget-group__left.down {
+  color: var(--down);
 }
 
 /* The limit of a category, in a line of its own under its row. */
@@ -4259,6 +4334,13 @@ h3 .categories__spent {
   }
 }
 
+/* The title, the range and the date go one under the other when they don't fit. */
+.accounts-history__header {
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.stats-overview > .card,
 .stats-overview > .stats-overview__history {
   grid-column: 1 / -1;
   min-width: 0;

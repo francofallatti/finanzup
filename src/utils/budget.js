@@ -1,5 +1,7 @@
 // The budget (budget.json): the income of a month split in parts ("Gastos fijos", "Ocio"),
-// each with the categories that count against it. Nothing derived is saved: what was spent
+// each with the categories that count against it, or for saving (utils/savings.js). The parts
+// can change from one month to another (utils/budgetMonths.js): here `budget` is always the one
+// of a month, `{ income, groups }`. Nothing derived is saved: what was spent
 // comes from the expenses of the cards and the movements of the expense manager, and the
 // income from those movements.
 import { NEARLY_FULL, addMonths, installmentPlan, monthOf, rateOn, ratesOf, recurringDate, usedShare } from './cards.js'
@@ -66,7 +68,7 @@ export function monthInstallments(expenses, cards, month, today, dollars) {
 // The cents in pesos of a movement of the expense manager. One in dollars counts at the
 // official dollar of its day, or today's when that one is not known; without any, as 0.
 // `dollars` is what statementRate takes.
-const centsOf = ({ amount, currency, date }, dollars) => {
+export const centsOf = ({ amount, currency, date }, dollars) => {
   const rate = currency === 'USD' ? (rateOn(dollars?.history?.official, date) ?? dollars?.official ?? 0) : 1
   return Math.round(amount * rate * 100)
 }
@@ -199,19 +201,20 @@ export function withoutReserved(movements, accounts) {
   return movements.filter((movement) => !reserved.has(movement.accountId))
 }
 
-// What the transfers put in the reserved accounts, as `{ date, amount, currency }`: positive
-// when it was set aside and negative when it came back. It is what the account that is not
-// reserved gave or got, in its currency. Between two reserved ones, or two that are not,
-// nothing changes.
-export function reservedMoves(transfers, accounts) {
-  const reserved = reservedIds(accounts)
+// What the transfers put in the reserved accounts, as `{ date, accountId, amount, currency }`:
+// positive when it was set aside in `accountId` and negative when it came back. It is what the
+// account that is not reserved gave or got, in its currency. Between two reserved ones, or two
+// that are not, nothing changes. The ones in `saving` (the accounts the parts of the month save
+// in) count as reserved too.
+export function reservedMoves(transfers, accounts, saving = []) {
+  const reserved = new Set([...reservedIds(accounts), ...saving])
   const byId = new Map(accounts.map((account) => [account.id, account]))
   return transfers
     .filter(({ fromId, toId }) => reserved.has(fromId) !== reserved.has(toId))
     .map(({ date, fromId, toId, amount, received }) =>
       reserved.has(toId)
-        ? { date, amount, currency: byId.get(fromId)?.currency }
-        : { date, amount: -(received ?? amount), currency: byId.get(toId)?.currency },
+        ? { date, accountId: toId, amount, currency: byId.get(fromId)?.currency }
+        : { date, accountId: fromId, amount: -(received ?? amount), currency: byId.get(toId)?.currency },
     )
 }
 
@@ -252,7 +255,11 @@ const standing = (spent, worth) => {
 // biggest first. `limit` is null, or how the category stands against its own one: its
 // `amount` and the same fields as the part, counting also the subcategories that go with it.
 // `free` is the income no part has taken.
-export function budgetSummary(budget, categories, spending) {
+// A part for saving is filled with `saved` (savedByGroup, by its id) or, the first one that
+// saves what is left, with the income that was neither spent nor saved. It is good news when
+// it gets full: it is never `near` nor `over`, but `met`. What it takes is not `spent`: the
+// ones that save in an account add up in `saved`.
+export function budgetSummary(budget, categories, spending, saved = new Map()) {
   const categoryOf = new Map(categories.map((category) => [category.id, category]))
   const listedIn = new Map(budget.groups.flatMap((group) => group.categoryIds.map((id) => [id, group.id])))
   const groupOf = (category) => listedIn.get(category.id) ?? listedIn.get(category.parentId) ?? null
@@ -283,18 +290,27 @@ export function budgetSummary(budget, categories, spending) {
   if (uncategorized > 0) unassigned.push({ category: null, spent: round(uncategorized) })
 
   const total = (list) => round(list.reduce((sum, item) => sum + item.spent, 0))
+  const loose = { spent: total(unassigned), items: unassigned.sort(bySpent) }
+  const spent = round([...items.values()].reduce((sum, own) => sum + total(own), loose.spent))
+  const inAccounts = round([...saved.values()].reduce((sum, amount) => sum + amount, 0))
+  const rest = budget.groups.find(({ saving }) => saving?.since)
+  const filled = (group) => (group === rest ? Math.max(0, round(budget.income - spent - inAccounts)) : (saved.get(group.id) ?? 0))
   const groups = budget.groups.map((group) => {
     const own = items.get(group.id).sort(bySpent)
     const budgeted = groupAmount(group, budget.income)
+    if (group.saving) {
+      const amount = filled(group)
+      return { ...group, budgeted, spent: amount, remaining: round(budgeted - amount), over: false, near: false, met: amount >= budgeted, items: own }
+    }
     return { ...group, budgeted, ...standing(total(own), budgeted), items: own }
   })
   const budgeted = round(groups.reduce((sum, group) => sum + group.budgeted, 0))
-  const loose = { spent: total(unassigned), items: unassigned.sort(bySpent) }
   return {
     income: budget.income,
     budgeted,
     free: round(budget.income - budgeted),
-    spent: round(groups.reduce((sum, group) => sum + group.spent, loose.spent)),
+    spent,
+    saved: inAccounts,
     groups,
     unassigned: loose,
   }
@@ -310,74 +326,83 @@ export function withLimits(group, limits) {
   return limits.length ? { ...rest, limits } : rest
 }
 
-// The budget without the categories `ids`, which are being deleted: each one leaves its part,
-// with its limit.
-export const removeFromBudget = (budget, ids) => ({
-  ...budget,
-  groups: budget.groups.map((group) =>
+// The parts without the categories `ids`: each one leaves its part, with its limit.
+export const removeFromGroups = (groups, ids) =>
+  groups.map((group) =>
     withLimits(
       { ...group, categoryIds: group.categoryIds.filter((id) => !ids.includes(id)) },
       (group.limits ?? []).filter(({ categoryId }) => !ids.includes(categoryId)),
     ),
-  ),
-})
+  )
 
-// The budget with the category `id` in the part `groupId`, and out of any other.
-export const assignToGroup = (budget, id, groupId) => {
-  const without = removeFromBudget(budget, [id])
-  return {
-    ...without,
-    groups: without.groups.map((group) => (group.id === groupId ? { ...group, categoryIds: [...group.categoryIds, id] } : group)),
-  }
-}
+// The parts with the category `id` in the one `groupId`, and out of any other.
+export const assignToGroups = (groups, id, groupId) =>
+  removeFromGroups(groups, [id]).map((group) => (group.id === groupId ? { ...group, categoryIds: [...group.categoryIds, id] } : group))
 
-// The budget after the category `fromId` was merged into `toId`: the first one is gone from
+// The parts after the category `fromId` was merged into `toId`: the first one is gone from
 // its part. The second one stays where it was, with its own limit; if no part listed it, it
 // takes the place the first one had, and its limit.
-export function mergeInBudget(budget, fromId, toId) {
-  const listed = budget.groups.some((group) => group.categoryIds.includes(toId))
-  if (listed) return removeFromBudget(budget, [fromId])
+export function mergeInGroups(groups, fromId, toId) {
+  const listed = groups.some((group) => group.categoryIds.includes(toId))
+  if (listed) return removeFromGroups(groups, [fromId])
   const swap = (id) => (id === fromId ? toId : id)
-  return {
-    ...budget,
-    groups: budget.groups.map((group) =>
-      withLimits(
-        { ...group, categoryIds: group.categoryIds.map(swap) },
-        (group.limits ?? []).map((limit) => ({ ...limit, categoryId: swap(limit.categoryId) })),
-      ),
+  return groups.map((group) =>
+    withLimits(
+      { ...group, categoryIds: group.categoryIds.map(swap) },
+      (group.limits ?? []).map((limit) => ({ ...limit, categoryId: swap(limit.categoryId) })),
     ),
-  }
+  )
 }
 
-// How each part went month by month, against the parts of today (there is one budget for
-// every month). `months`, the oldest first, is `{ month, income, received, spending }`: what
-// there was to split, what came in and what monthExpenses gives. The months before the first
-// one with something loaded are left out, and null means there is no month that is over yet.
+// How each part went month by month, each month against the parts it had. `months`, the
+// oldest first, is `{ month, income, received, groups, spending, saved }`: what there was to
+// split, what came in, the parts, what monthExpenses gives and what savedByGroup gives. The
+// months before the first one with something loaded are left out, and null means there is no
+// month that is over yet, or no part.
 // Gives `{ months, groups }`: each month with its `open` (`current`, not over yet) and each
-// part with a point per month, `{ month, open, spent, budgeted, over }`. `budgeted` and `over`
-// are null in a month without an income to take the share of. `overCount` of `compared` months
-// went over and `average` is what it took per month; the open month is in none of the three.
-export function budgetHistory(budget, categories, months, current) {
+// part, the ones of the last month first, with a point per month: null when it was not there,
+// or `{ month, open, spent, budgeted, over, met }`. `budgeted` is null in a month without an
+// income to take the share of. `over` is for the parts that are spent and `met` for the ones
+// for saving (`saving`), null in the others and when there is nothing to compare with; what is
+// left of a month that is not over is not known (`spent` null). `count` of `compared` months
+// went over (or were met) and `average` is what it took per month; the open month is in none.
+// `total` is all it took against all it was worth in the compared months (null without any).
+export function budgetHistory(categories, months, current) {
   const first = months.findIndex(({ received, spending }) => received > 0 || [...spending.values()].some((spent) => spent > 0))
   const used = first < 0 ? [] : months.slice(first).map((each) => ({ ...each, open: each.month >= current }))
-  if (!budget.groups.length || !used.some(({ open }) => !open)) return null
+  const parts = new Map()
+  for (const { groups } of used.toReversed()) for (const group of groups) if (!parts.has(group.id)) parts.set(group.id, group)
+  if (!parts.size || !used.some(({ open }) => !open)) return null
 
-  const summaries = used.map(({ income, spending }) => budgetSummary({ ...budget, income }, categories, spending))
-  const groups = budget.groups.map(({ id, name, color, percent }, index) => {
+  const summaries = used.map(({ income, groups, spending, saved }) => budgetSummary({ income, groups }, categories, spending, saved))
+  const groups = [...parts.values()].map(({ id, name, color, saving }) => {
     const points = used.map(({ month, open, income }, at) => {
-      const { spent, budgeted } = summaries[at].groups[index]
-      const known = percent === undefined || income > 0
-      return { month, open, spent, budgeted: known ? budgeted : null, over: known ? spent > budgeted : null }
+      const group = summaries[at].groups.find((other) => other.id === id)
+      if (!group) return null
+      const known = group.percent === undefined || income > 0
+      const unknown = open && group.saving?.since !== undefined
+      return {
+        month,
+        open,
+        spent: unknown ? null : group.spent,
+        budgeted: known ? group.budgeted : null,
+        over: known && !group.saving ? group.over : null,
+        met: known && group.saving && !unknown ? group.met : null,
+      }
     })
-    const closed = points.filter(({ open }) => !open)
+    const closed = points.filter((point) => point && !point.open)
+    const compared = closed.filter(({ over, met }) => (saving ? met : over) !== null)
+    const sum = (field) => round(compared.reduce((all, point) => all + point[field], 0))
     return {
       id,
       name,
       color,
+      saving: Boolean(saving),
       points,
-      compared: closed.filter(({ over }) => over !== null).length,
-      overCount: closed.filter(({ over }) => over).length,
-      average: round(closed.reduce((sum, { spent }) => sum + spent, 0) / closed.length),
+      total: compared.length ? { spent: sum('spent'), budgeted: sum('budgeted') } : null,
+      compared: compared.length,
+      count: closed.filter(({ over, met }) => (saving ? met : over)).length,
+      average: closed.length ? round(closed.reduce((sum, { spent }) => sum + spent, 0) / closed.length) : null,
     }
   })
   return { months: used.map(({ month, open, income }) => ({ month, open, income })), groups }
